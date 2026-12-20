@@ -139,9 +139,11 @@ export const manwonInputNames = {
 export type ManwonKey = keyof typeof manwonInputNames;
 
 export const reviewStep = conditionQuestions.length;
+/** `key`는 이벤트 기록에 쓰는 이름이다. 바꾸면 이전 기록과 이어지지 않는다. */
 const conditionGroups = [
-  { title: '희망 지역', steps: [ConditionStep.REGION] },
+  { key: 'region', title: '희망 지역', steps: [ConditionStep.REGION] },
   {
+    key: 'household',
     title: '우리 부부',
     steps: [
       ConditionStep.MARRIAGE,
@@ -150,12 +152,13 @@ const conditionGroups = [
       ConditionStep.CHILDREN,
     ],
   },
-  { title: '주택·소득·자산', steps: [ConditionStep.INCOME, ConditionStep.ASSETS] },
+  { key: 'finance', title: '주택·소득·자산', steps: [ConditionStep.INCOME, ConditionStep.ASSETS] },
   {
+    key: 'residence',
     title: '거주지·기타',
     steps: [ConditionStep.RESIDENCE, ConditionStep.PARTNER_RESIDENCE, ConditionStep.EXTRA],
   },
-  { title: '나의 집과 일', steps: youthSteps },
+  { key: 'youth', title: '나의 집과 일', steps: youthSteps },
 ] as const;
 
 const emptyProfile = {
@@ -219,7 +222,7 @@ export function conditionSteps(profile: ConditionPatch | null) {
 /** 가구에 맞춘 질문 묶음. 보이는 질문이 없는 묶음은 뺀다. */
 export function conditionGroupsFor(
   profile: ConditionPatch | HouseholdProfile | null,
-): { title: string; steps: readonly number[] }[] {
+): { key: string; title: string; steps: readonly number[] }[] {
   const available = conditionSteps(profile);
   const partnered = hasPartner(profile?.marriage_status);
   return conditionGroups

@@ -11,6 +11,7 @@ import {
   reviewStep,
 } from '@/features/household-profiles/lib/conditionDraft';
 import { ConditionsOrigin } from '@/features/household-profiles/lib/conditionsOrigin';
+import ConditionFlowVisit from '@/features/household-profiles/ui/ConditionFlowVisit';
 import HouseholdProfileForm from '@/features/household-profiles/ui/HouseholdProfileForm';
 import HouseholdProfileFormSkeleton from '@/features/household-profiles/ui/HouseholdProfileFormSkeleton';
 import {
@@ -113,28 +114,32 @@ async function ConditionsContent({ searchParams }: Props) {
       ? item
       : undefined;
   return (
-    <HouseholdProfileForm
-      // 다른 탭에서 로그인하거나 로그아웃했으면 새 폼으로 다시 연다.
-      key={`${account ? 'account' : 'guest'}:${draft.version}:${editItem}`}
-      applied={profile}
-      initialDraft={draft.draft}
-      initialVersion={draft.version}
-      item={editItem}
-      exitPath={exitPath}
-      exitLabel={
-        origin === ConditionsOrigin.MAP
-          ? '지도로'
-          : origin === ConditionsOrigin.CALENDAR
-            ? '캘린더로'
-            : toHousing
-              ? notice
-                ? '공고 상세로'
-                : '공고 목록으로'
-              : '마이페이지로'
-      }
-      afterSave={afterSave}
-      editPath={editPath}
-      guest={!account}
-    />
+    <>
+      <ConditionFlowVisit />
+      <HouseholdProfileForm
+        // 다른 탭에서 로그인하거나 로그아웃했으면 새 폼으로 다시 연다.
+        key={`${account ? 'account' : 'guest'}:${draft.version}:${editItem}`}
+        applied={profile}
+        initialDraft={draft.draft}
+        initialVersion={draft.version}
+        item={editItem}
+        exitPath={exitPath}
+        exitLabel={
+          origin === ConditionsOrigin.MAP
+            ? '지도로'
+            : origin === ConditionsOrigin.CALENDAR
+              ? '캘린더로'
+              : toHousing
+                ? notice
+                  ? '공고 상세로'
+                  : '공고 목록으로'
+                : '마이페이지로'
+        }
+        afterSave={afterSave}
+        editPath={editPath}
+        origin={origin ?? (fromHousing ? ConditionsOrigin.HOUSING : 'direct')}
+        guest={!account}
+      />
+    </>
   );
 }

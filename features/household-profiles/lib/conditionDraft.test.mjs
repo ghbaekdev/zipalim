@@ -308,6 +308,12 @@ test('group titles follow the household', () => {
   assert.equal(conditionGroupsFor(singleOlder).at(-1).title, '거주지·기타');
 });
 
+test('step names for event tracking stay the same for every household', () => {
+  const keys = (profile) => conditionGroupsFor(profile).map(({ key }) => key);
+  assert.deepEqual(keys(married), ['region', 'household', 'finance', 'residence']);
+  assert.deepEqual(keys(singleYouth), ['region', 'household', 'finance', 'residence', 'youth']);
+});
+
 test('a youth answer of other is not read as a marriage status', () => {
   const values = conditionSummary({ housing_conditions: { currentHousing: 'other' } }, 10).map(
     ({ value }) => value,

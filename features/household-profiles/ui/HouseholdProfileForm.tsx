@@ -4,7 +4,7 @@ import { ChevronLeft } from 'lucide-react';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useRef, useState, useTransition } from 'react';
+import { type FormEvent, useEffect, useRef, useState, useTransition } from 'react';
 
 import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
 
@@ -23,6 +23,12 @@ import {
   reviewStep,
 } from '../lib/conditionDraft';
 import { ConditionDraftIntent } from '../model/conditionDraftIntent';
+import {
+  setConditionFlowLeaving,
+  trackConditionsComplete,
+  trackConditionStepDone,
+  trackConditionStepView,
+} from '../model/conditionFlowTracking';
 import { updateConditionDraft } from '../model/updateConditionDraft';
 import ConditionAnswers from './ConditionAnswers';
 import ConditionQuestionFields from './ConditionQuestionFields';
@@ -39,6 +45,8 @@ type Props = {
   exitLabel: string;
   afterSave: string;
   editPath: string;
+  /** 조건 입력을 시작한 화면. 이벤트 기록에만 쓴다. */
+  origin: string;
   /** 로그인하지 않았으면 답을 계정 대신 이 브라우저에 담는다. */
   guest?: boolean;
 };
@@ -64,6 +72,7 @@ export default function HouseholdProfileForm({
   exitLabel,
   afterSave,
   editPath,
+  origin,
   guest = false,
 }: Props) {
   const router = useRouter();
@@ -106,6 +115,13 @@ export default function HouseholdProfileForm({
   const formRef = useRef<HTMLFormElement>(null);
   const retry = useRef<{ id: string; payload: string } | null>(null);
 
+  // 한 항목만 고치거나 확인 단계에서 되돌아가 고치는 것은 단계 진행으로 세지 않는다.
+  const trackedStep =
+    item !== undefined || editingReview ? null : step === reviewStep ? 'review' : group?.key;
+  useEffect(() => {
+    if (trackedStep) trackConditionStepView({ origin, guest }, trackedStep);
+  }, [trackedStep, origin, guest]);
+
   function move(next: number, towards: StepDirection) {
     setState(null);
     setDirection(towards);
@@ -134,12 +150,19 @@ export default function HouseholdProfileForm({
     const requestId = retry.current?.payload === payload ? retry.current.id : crypto.randomUUID();
     retry.current = { id: requestId, payload };
 
+    const finishing =
+      intent === ConditionDraftIntent.APPLY || intent === ConditionDraftIntent.DISCARD;
+    let finished = false;
+    if (finishing) setConditionFlowLeaving(true);
     setPendingIntent(intent);
     try {
       const result = await updateConditionDraft({ intent, version, requestId, step, guest }, form);
       setState(result);
       if (result.error !== null) return;
       retry.current = null;
+      finished = finishing;
+      if (trackedStep) trackConditionStepDone({ origin, guest }, trackedStep, intent);
+      if (intent === ConditionDraftIntent.APPLY) trackConditionsComplete({ origin, guest });
       if (
         intent === ConditionDraftIntent.APPLY ||
         intent === ConditionDraftIntent.APPLY_ITEM ||
@@ -163,6 +186,7 @@ export default function HouseholdProfileForm({
     } catch {
       setState({ error: '조건을 저장하지 못했어요. 다시 시도해 주세요.' });
     } finally {
+      if (finishing && !finished) setConditionFlowLeaving(false);
       setPendingIntent(null);
     }
   }
