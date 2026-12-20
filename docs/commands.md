@@ -88,6 +88,7 @@ MYHOME_PYTHON=.cache/myhome-venv/bin/python node --env-file=.env.local scripts/m
 - 세 기관의 공식 공고에서 본문 PDF와 공급주택목록·임대조건 PDF/XLSX 별첨을 찾아 주소, 해시, 쪽수를 카탈로그에 적는다. 내용 정리는 Muse가 한다. 원문을 확보하지 못해도 목록과 공식 공고 링크는 표시하고, 확보하지 못한 이유는 실행 기록의 표에 나온다.
 - GH 게시글에 파일명이 서로 다른 공고문 PDF가 여러 개면(단지별 공고문) 첫 파일이 본문, 나머지가 별첨이다. 모두 정정본이어도 같다. 정정본 여러 개와 정정 전 공고문이 섞여 있으면 짝을 알 수 없어 원문 없이 남긴다.
 - 기관이 공고문을 HWP로만 올린 공고는 HWP를 LibreOffice(H2Orestart 확장)로 PDF로 바꿔 Supabase Storage의 `housing-documents` 버킷에 올리고, 그 주소를 원문으로 쓴다(`pdfConverted: true`). 공고문이 여러 개면 첫 파일이 본문, 나머지가 별첨이다. 변환본 이름은 HWP의 SHA-256이라 같은 HWP는 한 번만 바꾼다. 변환본에서 한글이 절반 이상의 쪽에서 읽히지 않으면(확장·한글 글꼴 누락) 올리지 않고 `HWP 공고문을 PDF로 바꾸지 못했어요.`로 남긴다. PDF가 있는 공고는 바꾸지 않는다. `--publish`로 실행할 때만 동작하고, 로컬에서는 `soffice`가 PATH에 있거나 `MYHOME_SOFFICE`로 경로를 지정해야 한다.
+- Muse는 마이홈 파일을 직접 받지 못한다. `--publish` 실행은 아직 정리하지 않은 접수 중·예정 공고의 마이홈 PDF를 같은 버킷에 원본 SHA-256 이름으로 복사하고, 주소를 카탈로그의 `pdfCopies`에 적는다. 이 주소는 Muse 대기 목록에만 쓰고 화면은 공식 주소를 쓴다. 복사하지 못하면 다음 실행에 다시 시도한다.
 - 운영 DB에 `20261214000200_housing_documents_bucket.sql`을 SQL Editor로 적용한다. 적용 전이면 변환본을 올리지 못해 HWP 공고가 원문 없이 남는다.
 - 같은 SHA-256의 원본과 쪽별 글자(`text.json`)는 한 번만 저장하고 재사용한다. 이 글자는 숫자 대조에만 쓴다. 정정공고 링크를 따라가고 실패한 원문 확인은 재시도 대상에 남긴다.
 - 운영 DB에 `20261122000100_myhome_catalog.sql`과 `20261206000000_housing_detail_publication.sql`을 적용한다. `--publish`는 기존 카탈로그와 로컬 목록을 이어받아 화면용 목록을 Supabase에 게시한다.

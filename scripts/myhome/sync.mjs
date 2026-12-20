@@ -7,6 +7,7 @@ import {
   isCapitalArea,
   isHousingDetailTarget,
 } from '../../entities/housing-notices/lib/isHousingDetailTarget.ts';
+import { copyMyhomeDocuments } from './document-copies.mjs';
 import { processPdf, readDocument } from './document-files.mjs';
 import { createHwpConverter } from './hwp-conversion.mjs';
 import { readJson, writeAtomic } from './json-files.mjs';
@@ -121,6 +122,19 @@ async function updateBoardSchedules(ordered, touched, today, now) {
   }
 }
 
+/** Muse 대기 목록과 같은 기준으로 정리 여부를 판단하는 데 쓰는 열 */
+async function readDetailVersions(client) {
+  const { data, error } = await client
+    .from('housing_notice_details')
+    .select(
+      'notice_slug, document_version, schema_version, tenure, first_location:result->locations->0, unresolved:result->unresolved',
+    )
+    .order('organized_at', { ascending: false })
+    .limit(1000);
+  if (error) throw new Error(`상세 조회 실패: ${error.message}`);
+  return data;
+}
+
 export async function sync(directory, parseLimit, publish, selected) {
   const configured = process.env.DATA_GO_KR_SERVICE_KEY?.trim();
   if (!configured) throw new Error('DATA_GO_KR_SERVICE_KEY가 필요합니다.');
@@ -196,6 +210,12 @@ export async function sync(directory, parseLimit, publish, selected) {
       throw new Error('다른 작업이 카탈로그를 갱신했어요. 최신 목록으로 다시 실행해 주세요.');
     publicationRevision = data;
   };
+  const uploadPdf = async (file, bytes) => {
+    const { error } = await client.storage
+      .from('housing-documents')
+      .upload(file, bytes, { contentType: 'application/pdf', upsert: true });
+    if (error) throw new Error(`PDF 저장 실패: ${error.message}`);
+  };
   // 변환본은 게시할 때만 Storage에 올릴 수 있다. 로컬 실행은 HWP 공고를 그대로 둔다.
   const convertHwp =
     client &&
@@ -203,12 +223,7 @@ export async function sync(directory, parseLimit, publish, selected) {
       base: convertedDocumentBase(),
       directory,
       parse: async (bytes) => (await processPdf(directory, bytes, readDocument)).result,
-      upload: async (file, bytes) => {
-        const { error } = await client.storage
-          .from('housing-documents')
-          .upload(file, bytes, { contentType: 'application/pdf', upsert: true });
-        if (error) throw new Error(`변환본 저장 실패: ${error.message}`);
-      },
+      upload: uploadPdf,
     });
   const changed = (notice) =>
     catalog.get(notice.slug)?.documentRevision !== notice.documentRevision ||
@@ -253,6 +268,20 @@ export async function sync(directory, parseLimit, publish, selected) {
         result.documentRevision && result.documentRevision !== notice.documentRevision;
       Object.assign(notice, result, { checkedAt, documentFailedAt: undefined });
       if (newRevision || result.pdfStatus === 'cancelled') await publishCatalog();
+    }
+  }
+  if (client) {
+    try {
+      const { copied, failed } = await copyMyhomeDocuments(ordered, {
+        base: convertedDocumentBase(),
+        directory,
+        now,
+        readDetails: () => readDetailVersions(client),
+        upload: uploadPdf,
+      });
+      if (copied || failed) console.log(`마이홈 원문 사본 ${copied}건 저장 · 실패 ${failed}건`);
+    } catch (error) {
+      console.warn(`마이홈 원문 사본을 만들지 못했어요: ${error.message}`);
     }
   }
   const snapshot = { fetchedAt: checkedAt, notices: ordered };

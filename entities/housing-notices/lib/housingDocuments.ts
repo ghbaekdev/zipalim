@@ -48,6 +48,14 @@ export function housingDocuments(notice: MyhomeCatalogItem): HousingDocument[] {
   ];
 }
 
+/** Muse가 내려받을 문서. 사본이 있으면 공식 주소 대신 사본 주소를 준다. */
+export function downloadableHousingDocuments(notice: MyhomeCatalogItem): HousingDocument[] {
+  return housingDocuments(notice).map((document) => ({
+    ...document,
+    url: notice.pdfCopies?.[document.documentHash] ?? document.url,
+  }));
+}
+
 /** 본문·별첨 내용이나 정정본이 바뀌면 달라지는 값. 원문이 확정되지 않았으면 null */
 export function housingDocumentVersion(notice: MyhomeCatalogItem): string | null {
   const [main, ...annexes] = housingDocuments(notice);

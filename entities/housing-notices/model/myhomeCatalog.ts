@@ -73,6 +73,8 @@ export type MyhomeCatalogItem = {
     format?: string;
     pageCount?: number | null;
   }[];
+  /** 문서 해시별 Storage 사본 주소. 공식 주소에서 파일을 받지 못하는 Muse에게만 준다. */
+  pdfCopies?: Record<string, string>;
   pdfAnnexPending?: boolean;
   pdfOriginalPending?: boolean;
   /** 공고문을 확보하지 못한 이유 */

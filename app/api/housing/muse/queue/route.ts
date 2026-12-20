@@ -1,7 +1,7 @@
 import { getHousingQueueInput } from '@/entities/housing-notices/api/getHousingQueueInput';
 import { getMuseTaskInstructions } from '@/entities/housing-notices/api/getMuseTaskInstructions';
 import {
-  housingDocuments,
+  downloadableHousingDocuments,
   housingDocumentVersion,
 } from '@/entities/housing-notices/lib/housingDocuments';
 import {
@@ -41,7 +41,7 @@ export async function GET(request: Request) {
         supplyType: notice.supplyType,
         announceDate: notice.announceDate,
         officialUrl: notice.resolvedOfficialUrl ?? notice.officialUrl,
-        documents: housingDocuments(notice),
+        documents: downloadableHousingDocuments(notice),
       })),
     });
   } catch (error) {

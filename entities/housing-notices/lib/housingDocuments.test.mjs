@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { housingDocuments, housingDocumentVersion } from './housingDocuments.ts';
+import {
+  downloadableHousingDocuments,
+  housingDocuments,
+  housingDocumentVersion,
+} from './housingDocuments.ts';
 
 const hash = (letter) => letter.repeat(64);
 const notice = (fields) => ({
@@ -53,6 +57,18 @@ test('lists the notice body first and keeps the page count of each PDF', () => {
   assert.equal(housingDocuments(notice({ pdfPageCount: undefined }))[0].pageCount, null);
   for (const pdfStatus of ['no_text', 'linked'])
     assert.equal(housingDocuments(notice({ pdfStatus })).length, 3, pdfStatus);
+});
+
+test('a stored copy replaces only the download address of the matching file', () => {
+  const copied = notice({
+    pdfCopies: { [hash('a')]: 'https://storage.example/a.pdf', [hash('z')]: 'https://old.example' },
+  });
+  assert.deepEqual(
+    downloadableHousingDocuments(copied).map(({ url }) => url),
+    ['https://storage.example/a.pdf', 'https://apply.lh.or.kr/1', 'https://apply.lh.or.kr/2'],
+  );
+  assert.equal(housingDocuments(copied)[0].url, 'https://apply.lh.or.kr/main.pdf');
+  assert.equal(housingDocumentVersion(copied), housingDocumentVersion(notice()));
 });
 
 test('a notice whose official documents are not settled has no documents and no version', () => {
