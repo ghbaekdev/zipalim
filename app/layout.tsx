@@ -48,6 +48,8 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
+const GA_MEASUREMENT_ID = 'G-6PKY1V2DWN';
+
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   const structuredData = siteJsonLd();
   return (
@@ -59,11 +61,11 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
               window.dataLayer = window.dataLayer || [];
               function gtag() { window.dataLayer.push(arguments); }
               gtag('js', new Date());
-              window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+              gtag('config', '${GA_MEASUREMENT_ID}');
             `,
           }}
         />
-        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-M27S2BFL" />
+        <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} />
         {/* 구글 광고를 잠시 꺼 둔다. 다시 켤 때 shared/ui/AdSlot.tsx의 주석도 함께 푼다.
         <script
           async
