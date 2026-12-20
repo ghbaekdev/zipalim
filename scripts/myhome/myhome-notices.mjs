@@ -1,6 +1,29 @@
-const MYHOME = 'https://apis.data.go.kr/1613000/HWSPR02/';
+import { setTimeout as delay } from 'node:timers/promises';
 
-export async function fetchMyhome(kind, startMonth, endMonth, key) {
+const MYHOME = 'https://apis.data.go.kr/1613000/HWSPR02/';
+const RETRIES = 1;
+const RETRY_DELAY = 3_000;
+
+/** 연결이 끊기거나 서버가 바쁘면 한 번 더 받는다. 주소에 서비스 키가 있어 오류에는 원인 코드만 남긴다. */
+async function fetchPage(url, name, page, wait) {
+  for (let attempt = 0; ; attempt++) {
+    let failure;
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+      if (response.ok) return response;
+      failure = `마이홈 ${name} HTTP ${response.status}`;
+      if (response.status !== 429 && response.status < 500) throw new Error(failure);
+    } catch (error) {
+      if (failure) throw error;
+      failure = `마이홈 ${name} 요청 실패 (페이지 ${page}, ${error.cause?.code ?? error.name})`;
+    }
+    if (attempt >= RETRIES) throw new Error(failure);
+    console.warn(`${failure} · 다시 시도`);
+    await wait(RETRY_DELAY);
+  }
+}
+
+export async function fetchMyhome(kind, startMonth, endMonth, key, wait = delay) {
   const grouped = new Map();
   const pageSize = 100;
   for (let page = 1; ; page++) {
@@ -13,13 +36,7 @@ export async function fetchMyhome(kind, startMonth, endMonth, key) {
       numOfRows: String(pageSize),
     }).toString();
 
-    let response;
-    try {
-      response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
-    } catch {
-      throw new Error(`마이홈 ${kind.endpoint} 요청 실패 (페이지 ${page})`);
-    }
-    if (!response.ok) throw new Error(`마이홈 ${kind.endpoint} HTTP ${response.status}`);
+    const response = await fetchPage(url, kind.endpoint, page, wait);
     const { response: result } = await response.json();
     const code = String(result?.header?.resultCode);
     const body = result?.body;
