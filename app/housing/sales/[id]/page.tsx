@@ -39,6 +39,9 @@ import Skeleton from '@/shared/ui/Skeleton';
 import { requestTime } from '../../../_lib/requestTime';
 import { pageMetadata, saleNoticePath, structuredPage } from '../../../_lib/seo';
 
+// 검색 로봇이 받는 첫 HTML에 공고 본문이 바로 있도록 로딩 화면 없이 기다린다 (docs/patterns.md)
+export const instant = false;
+
 type Props = PageProps<'/housing/sales/[id]'>;
 
 async function findSale(id: string) {

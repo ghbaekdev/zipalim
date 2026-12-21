@@ -9,7 +9,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: ['/', `${withdrawalStatusPath}$`, `${withdrawalStatusPath}?`],
-      disallow: ['/api/', '/auth/', '/my-page'],
+      // 공고마다 /login?next=… 주소가 달라 로봇이 공고 대신 로그인 화면을 돌지 않게 한다.
+      disallow: ['/api/', '/auth/', '/login', '/my-page'],
     },
     sitemap: siteOrigin ? new URL('/sitemap.xml', siteOrigin).href : undefined,
   };

@@ -71,6 +71,9 @@ import {
   structuredPage,
 } from '../../_lib/seo';
 
+// 검색 로봇이 받는 첫 HTML에 공고 본문이 바로 있도록 로딩 화면 없이 기다린다 (docs/patterns.md)
+export const instant = false;
+
 export async function generateMetadata({
   params,
 }: PageProps<'/housing/[slug]'>): Promise<Metadata> {

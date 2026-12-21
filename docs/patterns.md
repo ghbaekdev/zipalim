@@ -79,8 +79,9 @@ app/{route}/page.tsx                      — 같은 컴포넌트를 Suspense fa
 ```
 
 - 제목·설명·탭처럼 고정된 글자는 스켈레톤 대신 그대로 그린다. 설명 문구는 View 파일에서 상수로 export해 함께 쓴다.
-- 공용 조각: `shared/ui/Skeleton`(막대), `LoadingSkeleton`(목록·카탈로그 행), `PageLoading`(제목 + 본문), `DetailPageLoading`(공고 상세)
+- 공용 조각: `shared/ui/Skeleton`(막대), `LoadingSkeleton`(목록·카탈로그 행), `PageLoading`(제목 + 본문)
 - `loading.tsx`는 하위 경로까지 감싼다. 하위 경로의 모양이 다르면 route group으로 나눈다(예: `app/my-page/(overview)/loading.tsx`).
+- 공고 상세(`/housing/[slug]`, `/housing/sales/[id]`)는 검색 로봇이 받는 첫 HTML에 본문이 있어야 하므로 로딩 화면을 두지 않고 `export const instant = false`로 기다린다. 상위인 `app/housing`에도 `loading.tsx`를 두지 않고, 목록의 로딩은 `page.tsx`의 Suspense fallback으로만 보여준다.
 - 버튼이 요청을 기다리는 동안은 `<Button pending>`으로 스피너를 띄운다. 저장 뒤 `router.push`·`router.refresh`는 `useTransition`으로 감싸 이동이 끝날 때까지 pending을 유지한다.
 
 ## 입력 폼 패턴
