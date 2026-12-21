@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'rea
 import { cn } from '@/shared/lib/cn';
 import type { Bounds } from '@/shared/lib/geo/bounds';
 import { clusterPoints } from '@/shared/lib/kakao/clusterPoints';
+import { holdWheelWhileZooming } from '@/shared/lib/kakao/holdWheelWhileZooming';
 import { loadKakaoMap } from '@/shared/lib/kakao/loadKakaoMap';
 import { type MapPoint, MapPointTone, pinSize } from '@/shared/lib/kakao/mapPoint';
 import {
@@ -107,6 +108,12 @@ export default function KakaoMap({
     map.setDraggable(interactive);
     map.setZoomable(interactive);
   }, [map, interactive]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!sdk || !map || !container || !interactive) return;
+    return holdWheelWhileZooming(sdk, map, container);
+  }, [sdk, map, interactive]);
 
   // 처음 맞출 때는 바로, 그다음부터는 부드럽게(동작 줄이기 설정이면 바로) 옮긴다.
   const fittedRef = useRef<{ key: string | null; moved: boolean } | null>(null);
