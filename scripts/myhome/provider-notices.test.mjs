@@ -3,10 +3,12 @@ import test from 'node:test';
 
 import {
   fetchLhNotices,
+  fetchShNotices,
   fetchSocoNotices,
   mergeNotices,
   parseGhBoard,
   parseShBoard,
+  parseShHomepage,
   parseSocoBoard,
   readApplicationPeriod,
 } from './provider-notices.mjs';
@@ -30,6 +32,116 @@ test('SH keeps original SH IDs and distinguishes announcement dates from result 
     },
   );
   assert.deepEqual(readApplicationPeriod('신청기간: 2026.11.30. ~ 2025.12.04.', '2026-11-19'), {});
+});
+
+const shHomepageRow = (id, title, date) => `<tr><td>1751</td>
+  <td class="txtL"><a href="#" onclick="javascript:getDetailView('${id}');return false;">
+    <span class="icoNew">NEW</span> ${title}</a></td>
+  <td>미리내집공급부</td><td class="num">${date}</td><td class="num">10</td></tr>`;
+const shHomepage = (rows) =>
+  `<table><tbody>${rows}</tbody></table><table><tbody><tr><td>안내</td></tr></tbody></table>`;
+
+test('SH homepage board keeps recruitment notices with the same IDs as the portal', () => {
+  const { notices, dates } = parseShHomepage(
+    shHomepage(
+      [
+        shHomepageRow(
+          315160,
+          '제9차 장기전세주택2(미리내집) 입주자 모집 공고(2026. 12. 21.)',
+          '2026-12-21',
+        ),
+        shHomepageRow(
+          315111,
+          '제7차 장기전세주택2(2026.4.24.공고) 예비 2차 입주대상자 발표',
+          '2026-12-18',
+        ),
+        shHomepageRow(
+          312658,
+          '2027년 강남주거안심종합센터 희망돌보미(사무지원) 모집공고',
+          '2026-11-02',
+        ),
+        shHomepageRow(
+          312297,
+          '장기안심주택 2027년 2월 재계약 대상자 입주자격 심사결과',
+          '2026-10-30',
+        ),
+      ].join(''),
+    ),
+    '임대',
+  );
+  assert.deepEqual(dates, ['2026-12-21', '2026-12-18', '2026-11-02', '2026-10-30']);
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].slug, 'sh-315160');
+  assert.equal(notices[0].title, '제9차 장기전세주택2(미리내집) 입주자 모집 공고(2026. 12. 21.)');
+  assert.equal(notices[0].supplyType, '장기전세주택');
+  assert.equal(notices[0].announceDate, '2026-12-21');
+  assert.equal(
+    notices[0].officialUrl,
+    'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=315160',
+  );
+  assert.throws(() => parseShHomepage('<table></table>', '임대'), /SH 홈페이지/);
+});
+
+function mockSh(t, { portalFails = false, homepageFails = false } = {}) {
+  const portalRow = `<tr><td>1</td><td>수요자맞춤형</td><td>동작구 신혼부부 입주자 모집 공고</td>
+    <td class="td4">2026-12-14</td><td>-</td><td>모집중</td><td>공급부</td>
+    <td><a href="https://www.i-sh.co.kr/view.do?seq=314821">바로가기</a></td></tr>`;
+  const pages = [];
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-21T10:00:00Z') });
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const url = new URL(input);
+    if (url.hostname === 'housing.seoul.go.kr') {
+      if (portalFails) return new Response('', { status: 503 });
+      const row = url.pathname.includes('publicLease') ? portalRow : '';
+      return new Response(
+        `<table><thead><tr><th>공고게시일</th></tr></thead><tbody>${row}</tbody></table>`,
+      );
+    }
+    if (homepageFails) return new Response('', { status: 503 });
+    const page = Number(url.searchParams.get('page'));
+    if (url.searchParams.get('multi_itm_seq') === '1')
+      return new Response(shHomepage(shHomepageRow(1, '분양주택 당첨자 발표', '2026-01-01')));
+    pages.push(page);
+    return new Response(
+      shHomepage(
+        page === 1
+          ? shHomepageRow(315160, '제9차 미리내집 입주자 모집 공고', '2026-12-21') +
+              shHomepageRow(314821, '동작구 신혼부부 입주자 모집 공고', '2026-12-14')
+          : shHomepageRow(300000 + page, '행복주택 입주자 모집공고', '2026-08-28'),
+      ),
+    );
+  });
+  return pages;
+}
+
+test('SH adds notices the portal has not listed yet and stops at the first old page', async (t) => {
+  const pages = mockSh(t);
+  const notices = await fetchShNotices('2026-07-01');
+  assert.deepEqual(notices.map(({ slug }) => slug).sort(), ['sh-314821', 'sh-315160']);
+  const listed = notices.find(({ slug }) => slug === 'sh-314821');
+  assert.equal(listed.noticeStatus, '모집중');
+  assert.equal(listed.supplyType, '수요자맞춤형');
+  assert.deepEqual(pages, [1, 2]);
+});
+
+test('SH continues with the other source when one fails and fails when both do', async (t) => {
+  await t.test('homepage down', async (t) => {
+    mockSh(t, { homepageFails: true });
+    const notices = await fetchShNotices('2026-07-01');
+    assert.deepEqual(
+      notices.map(({ slug }) => slug),
+      ['sh-314821'],
+    );
+  });
+  await t.test('portal down', async (t) => {
+    mockSh(t, { portalFails: true });
+    assert.equal((await fetchShNotices('2026-07-01')).length, 2);
+  });
+  await t.test('both down', async (t) => {
+    mockSh(t, { portalFails: true, homepageFails: true });
+    await assert.rejects(fetchShNotices('2026-07-01'), /503/);
+  });
 });
 
 test('GH board accepts housing offerings and ignores private sales and result notices', () => {

@@ -3,6 +3,10 @@ import { load } from 'cheerio';
 import { documentProvider } from './provider-documents.mjs';
 
 const SH_BOARD = 'https://housing.seoul.go.kr/site/main/sh/';
+const SH_HOMEPAGE = 'https://www.i-sh.co.kr/app/lay2/program/S48T1581C563/www/brd/m_247/list.do';
+const SH_DETAIL = 'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do';
+// 포털이 늦게 싣거나 빠뜨린 공고만 보완하므로 접수 중일 만한 기간만 읽는다.
+const SH_HOMEPAGE_DAYS = 60;
 const GH_BOARD = 'https://www.gh.or.kr/gh/announcement-of-salerental001.do';
 const GH_APPLY = 'https://apply.gh.or.kr/sb/sr/';
 const LH_DETAIL = 'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do';
@@ -66,6 +70,11 @@ function agencyNotice(officialSource, id, fields) {
   };
 }
 
+function shRegions(title) {
+  const district = title.match(/(?:^|[\s[(])([가-힣]{1,6}구)(?=[\s),])/u)?.[1];
+  return [district ? `서울특별시 ${district}` : '서울특별시'];
+}
+
 export function parseShBoard(html, kind) {
   const $ = load(html);
   const dates = [];
@@ -86,7 +95,6 @@ export function parseShBoard(html, kind) {
     const id = url.searchParams.get('seq');
     if (url.hostname !== 'www.i-sh.co.kr' || !/^\d+$/.test(id ?? '')) return;
     url.protocol = 'https:';
-    const district = title.match(/(?:^|[\s[(])([가-힣]{1,6}구)(?=[\s),])/u)?.[1];
     notices.push(
       agencyNotice('sh', id, {
         kind,
@@ -94,7 +102,7 @@ export function parseShBoard(html, kind) {
         supplier: 'SH',
         supplyType: clean(cells.eq(1).text()),
         noticeStatus: kind === '임대' ? clean(cells.eq(5).text()) : '',
-        regions: [district ? `서울특별시 ${district}` : '서울특별시'],
+        regions: shRegions(title),
         announceDate,
         officialUrl: url.href,
       }),
@@ -107,6 +115,53 @@ export function parseShBoard(html, kind) {
       .map((_, link) => $(link).attr('href'))
       .get(),
   };
+}
+
+/** 홈페이지 목록에는 공급유형 칸이 없어 제목에서 읽는다. */
+function shType(title) {
+  if (/미리내집/.test(title) && !/일반주택형/.test(title)) return '장기전세주택';
+  return (
+    title.match(
+      /(?:장기전세주택|매입임대주택|장기안심주택|희망하우징|행복주택|청년안심주택|전세임대|영구임대주택|국민임대주택|재개발임대주택|두레주택|사회주택|도시형생활주택|수요자맞춤형)/,
+    )?.[0] ?? ''
+  );
+}
+
+/** SH 홈페이지의 공고 및 공지. 포털과 같은 글 번호(seq)를 쓴다. */
+export function parseShHomepage(html, kind) {
+  const $ = load(html);
+  const dates = [];
+  const notices = [];
+  $('table a[onclick*="getDetailView"]').each((_, node) => {
+    const link = $(node);
+    const id = link.attr('onclick').match(/getDetailView\('(\d+)'\)/)?.[1];
+    const announceDate = link
+      .closest('tr')
+      .children('td')
+      .toArray()
+      .map((cell) => clean($(cell).text()))
+      // 1751 같은 글 번호도 date()로는 날짜가 되므로 형식을 먼저 본다.
+      .find((text) => /^\d{4}-\d{2}-\d{2}$/.test(text));
+    if (!id || !announceDate) return;
+    dates.push(announceDate);
+    link.find('.icoNew').remove();
+    const title = clean(link.text());
+    // 이 게시판에는 직원·봉사자 모집과 재계약 심사 안내도 올라온다.
+    if (!housingRecruitment(title) || /희망돌보미|채용|재계약|심사\s*결과/.test(title)) return;
+    notices.push(
+      agencyNotice('sh', id, {
+        kind,
+        title,
+        supplier: 'SH',
+        supplyType: kind === '분양' ? '주택분양' : shType(title),
+        regions: shRegions(title),
+        announceDate,
+        officialUrl: `${SH_DETAIL}?seq=${id}`,
+      }),
+    );
+  });
+  if (!dates.length) throw new Error('SH 홈페이지 공고 목록을 찾을 수 없습니다.');
+  return { notices, dates };
 }
 
 function ghType(title) {
@@ -179,7 +234,42 @@ async function readBoard(initialUrl, parse, pageParameter, step, from) {
   throw new Error('공고 목록 페이지 한도 초과');
 }
 
+async function readShHomepage(category, kind, from) {
+  const notices = [];
+  for (let page = 1; page <= 40; page++) {
+    const url = new URL(SH_HOMEPAGE);
+    url.search = new URLSearchParams({ multi_itm_seq: category, page: String(page) });
+    const result = parseShHomepage(await readHtml(url), kind);
+    notices.push(...result.notices.filter(({ announceDate }) => announceDate >= from));
+    if (result.dates.every((value) => value < from)) return notices;
+  }
+  throw new Error('SH 홈페이지 공고 목록 페이지 한도 초과');
+}
+
+async function fetchShHomepage(from) {
+  const recent = new Date(Date.now() - SH_HOMEPAGE_DAYS * 86400000).toISOString().slice(0, 10);
+  const start = recent > from ? recent : from;
+  const listings = await Promise.all([
+    readShHomepage('2', '임대', start),
+    readShHomepage('1', '분양', start),
+  ]);
+  return listings.flat();
+}
+
+/** 포털은 SH 공고를 늦게 싣거나 빠뜨려 홈페이지 목록으로 보완한다. 같은 공고는 상태가 있는 포털 것을 쓴다. */
 export async function fetchShNotices(from) {
+  const [portal, homepage] = await Promise.allSettled([fetchShPortal(from), fetchShHomepage(from)]);
+  if (portal.status === 'rejected' && homepage.status === 'rejected') throw portal.reason;
+  if (portal.status === 'rejected') console.warn(`SH 포털 조회 실패: ${portal.reason.message}`);
+  if (homepage.status === 'rejected')
+    console.warn(`SH 홈페이지 조회 실패: ${homepage.reason.message}`);
+  const notices = new Map();
+  for (const notice of [...(homepage.value ?? []), ...(portal.value ?? [])])
+    notices.set(notice.slug, notice);
+  return [...notices.values()];
+}
+
+async function fetchShPortal(from) {
   const rent = `${SH_BOARD}publicLease/list?cp=1`;
   const sale = `${SH_BOARD}publicSale/list?cp=1`;
   const listings = await Promise.all([
