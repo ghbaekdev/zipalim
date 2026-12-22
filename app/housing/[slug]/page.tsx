@@ -13,6 +13,7 @@ import HousingAssessmentPanel from '@/widgets/housing-notice-details/ui/HousingA
 import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
 import { toFinderHomes } from '@/features/home-finder/lib/toFinderHomes';
 import { HOME_FINDER_SECTION, priceBasis } from '@/features/home-finder/model/homeFinder';
+import ConvertibleHomeFinder from '@/features/home-finder/ui/ConvertibleHomeFinder';
 import HomeFinderCard from '@/features/home-finder/ui/HomeFinderCard';
 import {
   housingConditionPath,
@@ -27,6 +28,8 @@ import { housingCalendarPath } from '@/features/notice-calendar/lib/housingCalen
 import NoticeCalendarLink from '@/features/notice-calendar/ui/NoticeCalendarLink';
 import ShareNoticeButton from '@/features/notice-sharing/ui/ShareNoticeButton';
 import { toBenefitViewer } from '@/features/personalized-benefits/lib/toBenefitViewer';
+import { toRentConversion } from '@/features/rent-conversions/lib/toRentConversion';
+import { RentConversionKind } from '@/features/rent-conversions/model/rentConversion';
 import { saleSearchParams } from '@/features/sale-filters/lib/saleSearchParams';
 import SaveNoticeButton from '@/features/saved-housing-notices/ui/SaveNoticeButton';
 
@@ -265,8 +268,13 @@ async function noticeMapState({ notice, row, now }: NoticeLocationsProps) {
 /** 주소 사전을 읽지 못하면 가까운 역만 빼고 그린다. */
 async function NoticeHomeFinder({ detail }: { detail: HousingDetail }) {
   const geocoded = await getGeocodedAddresses().catch(() => []);
+  const conversion = toRentConversion(detail);
+  const Finder =
+    conversion && conversion.kind !== RentConversionKind.BLOCKED
+      ? ConvertibleHomeFinder
+      : HomeFinderCard;
   return (
-    <HomeFinderCard
+    <Finder
       homes={toFinderHomes(detail.locations, geocoded)}
       basis={priceBasis(detail.facts.tenure)}
     />
