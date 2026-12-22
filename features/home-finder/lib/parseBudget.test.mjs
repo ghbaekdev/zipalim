@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseBudget } from './parseBudget.ts';
+import { budgetText, parseBudget } from './parseBudget.ts';
 
 const settled = (maxKrw) => ({ maxKrw, invalid: false });
 
@@ -24,4 +24,10 @@ test('빈칸과 0은 제한 없음이다', () => {
 test('숫자로 읽을 수 없으면 제한 없이 두고 알린다', () => {
   for (const text of ['.', '억', '-1', '3.5.1'])
     assert.deepEqual(parseBudget(text, 'deposit'), { maxKrw: null, invalid: true }, text);
+});
+
+test('예산을 다시 입력칸의 글자로 바꾼다', () => {
+  assert.equal(budgetText(350_000_000, 'deposit'), '3.5');
+  assert.equal(budgetText(250_000, 'rent'), '25');
+  assert.equal(budgetText(null, 'rent'), '');
 });

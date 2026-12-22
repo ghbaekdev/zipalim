@@ -49,3 +49,62 @@ export const HomeSort = {
   AREA: 'area',
 } as const;
 export type HomeSort = (typeof HomeSort)[keyof typeof HomeSort];
+
+const MANWON = 10_000;
+const EOK = 100_000_000;
+
+type PriceRule = {
+  /** '전세금'. 문구와 그래프 이름에 쓴다. */
+  name: string;
+  /** 입력칸의 단위 */
+  unitKrw: number;
+  /** 막대 하나의 폭 후보. 좁은 것부터 */
+  barSteps: number[];
+  /** 빠른 선택 금액을 내림할 단위. 넓은 것부터 */
+  quickSteps: number[];
+  /** "더 올리면"과, 결과가 없을 때 올려 볼 금액 */
+  raise: { krw: number; label: string };
+  emptyRaise: { krw: number; label: string };
+};
+
+export const PRICE_RULES: Record<PriceBasis, PriceRule> = {
+  [PriceBasis.DEPOSIT]: {
+    name: '전세금',
+    unitKrw: EOK,
+    barSteps: [1000, 2000, 5000, 10_000, 20_000].map((value) => value * MANWON),
+    quickSteps: [EOK, EOK / 2, EOK / 10],
+    raise: { krw: EOK / 2, label: '5천만원' },
+    emptyRaise: { krw: EOK, label: '1억원' },
+  },
+  [PriceBasis.RENT]: {
+    name: '월세',
+    unitKrw: MANWON,
+    barSteps: [1, 2, 5, 10, 20].map((value) => value * MANWON),
+    quickSteps: [10, 5, 1].map((value) => value * MANWON),
+    raise: { krw: 5 * MANWON, label: '5만원' },
+    emptyRaise: { krw: 10 * MANWON, label: '10만원' },
+  },
+};
+
+export type PriceAxis = {
+  startKrw: number;
+  stepKrw: number;
+  /** 막대 수 */
+  size: number;
+  /** 가장 비싼 집 */
+  maxKrw: number;
+  /** 마지막 막대가 그보다 비싼 집까지 모두 담는지 */
+  overflow: boolean;
+};
+
+/** 사용자가 바꾸는 조건. GA4에도 이 값만 보낸다. */
+export const ChangeKind = {
+  REGION: 'region',
+  AREA: 'area',
+  SUPPLY: 'supply',
+  BUDGET: 'budget',
+} as const;
+export type ChangeKind = (typeof ChangeKind)[keyof typeof ChangeKind];
+
+/** 조건 하나를 바꾸면 나오는 집 수와, 바꾼 뒤의 조건 */
+export type HomeChange = { kind: ChangeKind; label: string; count: number; filters: HomeFilters };
