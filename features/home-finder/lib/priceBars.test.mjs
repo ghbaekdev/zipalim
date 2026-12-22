@@ -51,6 +51,19 @@ test('예산이 막대 중간이면 그 비율만큼만 칠한다', () => {
   assert.ok(filled(JEONSE, 8 * EOK).at(-1) < 100);
 });
 
+test('예산이 막대 시작 금액과 같아도 살 수 있는 집이 있으면 칠한다', () => {
+  const homes = deposits(3, 3, 3, 3.5, 4, 4);
+  const [first, ...rest] = filled(homes, 3 * EOK);
+  assert.ok(first > 0 && first < 100);
+  assert.ok(rest.every((percent) => percent === 0));
+  const next = filled(homes, 3.5 * EOK);
+  const at = priceBars(priceAxis(homes, 'deposit'), homes, 'deposit', null);
+  const start = priceAxis(homes, 'deposit');
+  const index = Math.floor((3.5 * EOK - start.startKrw) / start.stepKrw);
+  assert.equal(at[index].count, 1);
+  assert.ok(next[index] > 0);
+});
+
 test('금액을 모르는 집은 막대에서 뺀다', () => {
   const homes = [...deposits(3), { depositKrw: null, monthlyRentKrw: null }];
   const bars = priceBars(priceAxis(homes, 'deposit'), homes, 'deposit', null);
