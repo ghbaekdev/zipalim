@@ -219,3 +219,15 @@ curl -H "Authorization: Bearer <토큰>" https://<사이트 주소>/api/housing/
 
 - 응답의 `sent`는 보낸 알림, `skipped`는 다른 실행이 이미 보낸 알림, `failed`는 어느 기기에도 닿지 않아 다음 실행이 다시 보낼 알림, `failedUsers`는 처리하다 오류가 난 사람 수다.
 - 아이폰은 홈 화면에 추가한 앱에서만 알림을 켤 수 있다.
+
+## 게시된 공고에 전환 조건 채우기
+
+새 공고의 보증금·월세 전환 조건은 Muse가 상세를 정리할 때 함께 적는다. 이미 게시된 공고는 공고문 PDF와 대조한 값을 `scripts/myhome/rent-conversions.json`에 적고 아래 스크립트로 채운다.
+
+```bash
+node --env-file=.env.local scripts/myhome/rent-conversions.mjs
+node --env-file=.env.local scripts/myhome/rent-conversions.mjs --apply --backup <경로>
+```
+
+- 첫 명령은 표만 출력한다. 표를 확인한 뒤에만 `--apply`를 쓰고, 전환 계산기가 배포된 뒤에 실행한다.
+- 원문이 정정됐거나 검사 오류가 있는 공고는 쓰지 않고 이유를 표에 적는다. 쓰기 전 상세는 `--backup` 파일에 남는다.

@@ -1,0 +1,352 @@
+[
+  {
+    "slug": "rent-21656",
+    "documentVersion": "[\"ddb865f8ffcee830b400507f32bed3f2a903b4f5b7ee9608910991077eb68e64\",[\"4fbcfd882980d057d8feb53f616dac39675090b33c73fc10adcf4fda47d2ca98\"],\"lh:2015122300021191\"]",
+    "conversion": {
+      "allowed": true,
+      "increase": {
+        "ratePercent": 6,
+        "maxRentShare": null
+      },
+      "decrease": {
+        "ratePercent": 3.5,
+        "maxDepositShare": null
+      },
+      "stepKrw": 1000000,
+      "notes": [],
+      "source": {
+        "documentHash": "ddb865f8ffcee830b400507f32bed3f2a903b4f5b7ee9608910991077eb68e64",
+        "page": 4
+      }
+    },
+    "unitLimits": [
+      {
+        "place": "부천옥길 행복주택",
+        "supplyType": "대학생 계층",
+        "houseType": "16A",
+        "depositKrw": 26856000,
+        "minDepositKrw": 4856000,
+        "maxDepositKrw": 36856000
+      },
+      {
+        "place": "부천옥길 행복주택",
+        "supplyType": "청년 계층",
+        "houseType": "16A",
+        "depositKrw": 28436000,
+        "minDepositKrw": 5436000,
+        "maxDepositKrw": 39436000
+      },
+      {
+        "place": "부천옥길 행복주택",
+        "supplyType": "신혼부부·한부모가족",
+        "houseType": "36A·36B",
+        "depositKrw": 69624000,
+        "minDepositKrw": 11624000,
+        "maxDepositKrw": 103624000
+      },
+      {
+        "place": "부천상동 행복주택",
+        "supplyType": "대학생 계층",
+        "houseType": "16A",
+        "depositKrw": 41408000,
+        "minDepositKrw": 7408000,
+        "maxDepositKrw": 61408000
+      },
+      {
+        "place": "부천상동 행복주택",
+        "supplyType": "청년 계층",
+        "houseType": "16A",
+        "depositKrw": 43844000,
+        "minDepositKrw": 7844000,
+        "maxDepositKrw": 64844000
+      },
+      {
+        "place": "부천상동 행복주택",
+        "supplyType": "대학생 계층",
+        "houseType": "26A",
+        "depositKrw": 63369000,
+        "minDepositKrw": 10369000,
+        "maxDepositKrw": 94369000
+      },
+      {
+        "place": "부천상동 행복주택",
+        "supplyType": "청년 계층",
+        "houseType": "26A",
+        "depositKrw": 67096000,
+        "minDepositKrw": 11096000,
+        "maxDepositKrw": 100096000
+      },
+      {
+        "place": "부천상동 행복주택",
+        "supplyType": "청년 계층",
+        "houseType": "36A",
+        "depositKrw": 91789000,
+        "minDepositKrw": 14789000,
+        "maxDepositKrw": 136789000
+      },
+      {
+        "place": "부천상동 행복주택",
+        "supplyType": "신혼부부·한부모가족",
+        "houseType": "36A",
+        "depositKrw": 101988000,
+        "minDepositKrw": 16988000,
+        "maxDepositKrw": 151988000
+      },
+      {
+        "place": "부천상동 행복주택",
+        "supplyType": "신혼부부·한부모가족",
+        "houseType": "44",
+        "depositKrw": 122860000,
+        "minDepositKrw": 19860000,
+        "maxDepositKrw": 183860000
+      },
+      {
+        "place": "부천도당 행복주택",
+        "supplyType": "신혼부부",
+        "houseType": "44A",
+        "depositKrw": 87144000,
+        "minDepositKrw": 14144000,
+        "maxDepositKrw": 130144000
+      },
+      {
+        "place": "부천중동 행복주택",
+        "supplyType": "청년 계층 소득無",
+        "houseType": "16A",
+        "depositKrw": 24918000,
+        "minDepositKrw": 4918000,
+        "maxDepositKrw": 32918000
+      },
+      {
+        "place": "부천중동 행복주택",
+        "supplyType": "청년 계층 소득有",
+        "houseType": "16A",
+        "depositKrw": 26384000,
+        "minDepositKrw": 4384000,
+        "maxDepositKrw": 35384000
+      },
+      {
+        "place": "부천중동 행복주택",
+        "supplyType": "신혼부부",
+        "houseType": "36A",
+        "depositKrw": 68220000,
+        "minDepositKrw": 11220000,
+        "maxDepositKrw": 102220000
+      },
+      {
+        "place": "브라운스톤 원종",
+        "supplyType": "대학생 계층",
+        "houseType": "26A",
+        "depositKrw": 47586000,
+        "minDepositKrw": 7586000,
+        "maxDepositKrw": 70586000
+      },
+      {
+        "place": "브라운스톤 원종",
+        "supplyType": "청년 계층",
+        "houseType": "26A",
+        "depositKrw": 50385000,
+        "minDepositKrw": 8385000,
+        "maxDepositKrw": 75385000
+      }
+    ]
+  },
+  {
+    "slug": "rent-21657",
+    "documentVersion": "[\"cc8b0bfe784ab363dac211c2e38f2363f976597ae07a413afaca39b986f26b27\",[\"2a1afabc32aa392f1932df95608489085b8110391a1394d75f67f76d270d8eee\"],null]",
+    "conversion": {
+      "allowed": true,
+      "increase": {
+        "ratePercent": 6,
+        "maxRentShare": 0.6
+      },
+      "decrease": null,
+      "stepKrw": 100000,
+      "notes": [
+        "월세는 주택별 하한기준액 아래로 낮아지지 않아요. 하한기준액은 공고문에 없어 LH에 확인해야 해요."
+      ],
+      "source": {
+        "documentHash": "cc8b0bfe784ab363dac211c2e38f2363f976597ae07a413afaca39b986f26b27",
+        "page": 2
+      }
+    },
+    "unitLimits": []
+  },
+  {
+    "slug": "rent-21658",
+    "documentVersion": "[\"4dba4bcac3e3727354ee2f0e03486f37146a9d4b319a7642fbf4ea3653178d23\",[\"8e00314d0f9601e5ecbea3dcfa4d3723f191e40a65c8c275980a8d26e7b2e0ff\"],null]",
+    "conversion": {
+      "allowed": true,
+      "increase": {
+        "ratePercent": 6,
+        "maxRentShare": 0.6
+      },
+      "decrease": null,
+      "stepKrw": 100000,
+      "notes": [
+        "월세는 주택별 하한기준액 아래로 낮아지지 않아요. 하한기준액은 공고문에 없어 LH에 확인해야 해요."
+      ],
+      "source": {
+        "documentHash": "4dba4bcac3e3727354ee2f0e03486f37146a9d4b319a7642fbf4ea3653178d23",
+        "page": 2
+      }
+    },
+    "unitLimits": []
+  },
+  {
+    "slug": "rent-21681",
+    "documentVersion": "[\"f6a7eaeb92847f38ccd34398f5d3b5e4aa14b897b84063cf2f653dc92774d200\",[],null]",
+    "conversion": {
+      "allowed": true,
+      "increase": {
+        "ratePercent": 6,
+        "maxRentShare": null
+      },
+      "decrease": {
+        "ratePercent": 3.5,
+        "maxDepositShare": null
+      },
+      "stepKrw": 1000000,
+      "notes": [],
+      "source": {
+        "documentHash": "f6a7eaeb92847f38ccd34398f5d3b5e4aa14b897b84063cf2f653dc92774d200",
+        "page": 3
+      }
+    },
+    "unitLimits": [
+      {
+        "place": "과천주암 C2블록 신혼희망타운 행복주택",
+        "supplyType": "우선공급",
+        "houseType": "46A",
+        "depositKrw": 199600000,
+        "minDepositKrw": 31600000,
+        "maxDepositKrw": 294600000
+      },
+      {
+        "place": "과천주암 C2블록 신혼희망타운 행복주택",
+        "supplyType": "일반공급",
+        "houseType": "46A",
+        "depositKrw": 199600000,
+        "minDepositKrw": 31600000,
+        "maxDepositKrw": 294600000
+      },
+      {
+        "place": "과천주암 C2블록 신혼희망타운 행복주택",
+        "supplyType": "우선공급",
+        "houseType": "55A",
+        "depositKrw": 241200000,
+        "minDepositKrw": 38200000,
+        "maxDepositKrw": 356200000
+      },
+      {
+        "place": "과천주암 C2블록 신혼희망타운 행복주택",
+        "supplyType": "일반공급",
+        "houseType": "55A",
+        "depositKrw": 241200000,
+        "minDepositKrw": 38200000,
+        "maxDepositKrw": 356200000
+      },
+      {
+        "place": "과천주암 C2블록 신혼희망타운 행복주택",
+        "supplyType": "주거약자용 우선공급",
+        "houseType": "55AS",
+        "depositKrw": 241200000,
+        "minDepositKrw": 38200000,
+        "maxDepositKrw": 356200000
+      },
+      {
+        "place": "과천주암 C2블록 신혼희망타운 행복주택",
+        "supplyType": "주거약자용 일반공급",
+        "houseType": "55AS",
+        "depositKrw": 241200000,
+        "minDepositKrw": 38200000,
+        "maxDepositKrw": 356200000
+      },
+      {
+        "place": "과천주암 C2블록 신혼희망타운 행복주택",
+        "supplyType": "우선공급",
+        "houseType": "55B",
+        "depositKrw": 241200000,
+        "minDepositKrw": 38200000,
+        "maxDepositKrw": 356200000
+      },
+      {
+        "place": "과천주암 C2블록 신혼희망타운 행복주택",
+        "supplyType": "일반공급",
+        "houseType": "55B",
+        "depositKrw": 241200000,
+        "minDepositKrw": 38200000,
+        "maxDepositKrw": 356200000
+      },
+      {
+        "place": "과천주암 C2블록 신혼희망타운 행복주택",
+        "supplyType": "우선공급",
+        "houseType": "55C",
+        "depositKrw": 241200000,
+        "minDepositKrw": 38200000,
+        "maxDepositKrw": 356200000
+      },
+      {
+        "place": "과천주암 C2블록 신혼희망타운 행복주택",
+        "supplyType": "일반공급",
+        "houseType": "55C",
+        "depositKrw": 241200000,
+        "minDepositKrw": 38200000,
+        "maxDepositKrw": 356200000
+      }
+    ]
+  },
+  {
+    "slug": "sh-314821",
+    "documentVersion": "[\"9af481418aacd1b6880ac589b516bf19e7b1d2c637be967ff03f9a59a8bf4aa3\",[],null]",
+    "conversion": {
+      "allowed": true,
+      "increase": {
+        "ratePercent": 6.7,
+        "maxRentShare": 0.6
+      },
+      "decrease": null,
+      "stepKrw": null,
+      "notes": [
+        "전환은 1년에 한 번만 할 수 있어요.",
+        "공고문에 전환 단위가 없어 100만원 단위로 계산했어요."
+      ],
+      "source": {
+        "documentHash": "9af481418aacd1b6880ac589b516bf19e7b1d2c637be967ff03f9a59a8bf4aa3",
+        "page": 7
+      }
+    },
+    "unitLimits": []
+  },
+  {
+    "slug": "sh-315082",
+    "documentVersion": "[\"0853028409952cad2220658c7e4d5a98ee331cf82aeb34b10d6b18fc80eb1e41\",[],null]",
+    "conversion": {
+      "allowed": true,
+      "increase": null,
+      "decrease": null,
+      "stepKrw": null,
+      "notes": ["전환 비율과 조건은 계약할 때 최종 확정돼요."],
+      "source": {
+        "documentHash": "0853028409952cad2220658c7e4d5a98ee331cf82aeb34b10d6b18fc80eb1e41",
+        "page": 8
+      }
+    },
+    "unitLimits": []
+  },
+  {
+    "slug": "lh-2015122300021213",
+    "documentVersion": "[\"85684676216833eeb038848fc07ee45babab934364d680aa72bb4e88ae4f65f8\",[],null]",
+    "conversion": {
+      "allowed": false,
+      "increase": null,
+      "decrease": null,
+      "stepKrw": null,
+      "notes": [],
+      "source": {
+        "documentHash": "85684676216833eeb038848fc07ee45babab934364d680aa72bb4e88ae4f65f8",
+        "page": 10
+      }
+    },
+    "unitLimits": []
+  }
+]
