@@ -311,3 +311,53 @@ test('a 전세 unit with an empty monthly rent is only a warning', () => {
   );
   assert.ok(!monthly.warnings.some((w) => w.includes('monthlyRentKrw')));
 });
+
+/** 전환 조건이 있는 월세 공고. 보증금 5천만원, 최소 1천만원, 최대 7천만원 */
+const convertible = (change = () => {}) =>
+  validResult((r) => {
+    r.facts.tenure = '월세';
+    r.facts.conversion = {
+      allowed: true,
+      increase: { ratePercent: 6, maxRentShare: 0.6 },
+      decrease: { ratePercent: 3.5, maxDepositShare: null },
+      stepKrw: 1000000,
+      notes: ['전환은 연 1회만 할 수 있어요.'],
+      source,
+    };
+    const unit = { ...location.units[0], minDepositKrw: 10000000, maxDepositKrw: 70000000 };
+    r.locations = [{ ...location, units: [unit] }];
+    change(r.facts.conversion, unit);
+  });
+
+test('accepts conversion terms and deposit limits', () => {
+  assert.deepEqual(checkHousingDetail(convertible(), notice).errors, []);
+  const noDeposit = convertible((_, unit) => (unit.depositKrw = null));
+  assert.deepEqual(checkHousingDetail(noDeposit, notice).errors, []);
+  const blocked = convertible((c) =>
+    Object.assign(c, { allowed: false, increase: null, decrease: null }),
+  );
+  assert.deepEqual(checkHousingDetail(blocked, notice).errors, []);
+});
+
+test('accepts a result without conversion terms', () => {
+  const result = validResult((r) => (r.facts.conversion = null));
+  assert.deepEqual(checkHousingDetail(result, notice).errors, []);
+});
+
+const brokenConversion = {
+  'the rate is zero': (c) => (c.increase.ratePercent = 0),
+  'the rate is over 20': (c) => (c.decrease.ratePercent = 21),
+  'the rent share is written as a percent': (c) => (c.increase.maxRentShare = 60),
+  'the deposit share is zero': (c) => (c.decrease.maxDepositShare = 0),
+  'the step is zero': (c) => (c.stepKrw = 0),
+  'a note is not text': (c) => (c.notes = [1]),
+  'the source is missing': (c) => delete c.source,
+  'a direction is missing instead of null': (c) => delete c.decrease,
+  'a blocked conversion has a rate': (c) => (c.allowed = false),
+  'the maximum deposit is below the deposit': (_, unit) => (unit.maxDepositKrw = 40000000),
+  'the minimum deposit is above the deposit': (_, unit) => (unit.minDepositKrw = 60000000),
+};
+for (const [name, change] of Object.entries(brokenConversion))
+  test(`rejects conversion terms when ${name}`, () => {
+    assert.equal(checkHousingDetail(convertible(change), notice).errors.length, 1);
+  });

@@ -289,6 +289,36 @@ export function checkHousingDetail(result: unknown, notice: Notice) {
     }
   }
 
+  function checkConversion(value: unknown) {
+    const where = 'facts.conversion';
+    if (value == null) return;
+    if (!isRecord(value)) return fail(where, '객체 또는 null이에요.');
+    if (typeof value.allowed !== 'boolean') fail(`${where}.allowed`, 'true/false예요.');
+    for (const [key, shareKey] of [
+      ['increase', 'maxRentShare'],
+      ['decrease', 'maxDepositShare'],
+    ]) {
+      const direction = value[key];
+      if (direction === null) continue;
+      if (!isRecord(direction)) {
+        fail(`${where}.${key}`, '객체 또는 null이에요.');
+        continue;
+      }
+      const { ratePercent: rate, [shareKey]: share } = direction;
+      if (!(typeof rate === 'number' && rate > 0 && rate <= 20))
+        fail(`${where}.${key}.ratePercent`, '0 초과 20 이하 숫자예요. 연 6%면 6이에요.');
+      if (share !== null && !(typeof share === 'number' && share > 0 && share <= 1))
+        fail(`${where}.${key}.${shareKey}`, '0 초과 1 이하 숫자 또는 null이에요. 60%면 0.6이에요.');
+    }
+    if (value.allowed === false && (value.increase || value.decrease))
+      fail(where, '전환할 수 없으면 increase와 decrease가 모두 null이에요.');
+    if (!isWon(value.stepKrw) || value.stepKrw === 0)
+      fail(`${where}.stepKrw`, '원 단위 양의 정수 또는 null이에요.');
+    if (!Array.isArray(value.notes) || !value.notes.every(isText))
+      fail(`${where}.notes`, '문자열 배열이에요(없으면 []).');
+    checkSource(where, value.source);
+  }
+
   function checkFacts(facts: unknown) {
     if (!isRecord(facts)) return fail('facts', '없어요.');
     if (!tenures.includes(facts.tenure))
@@ -323,6 +353,7 @@ export function checkHousingDetail(result: unknown, notice: Notice) {
     checkAssets(facts.assets);
     checkCosts(facts.costs, facts.tenure);
     checkRequirements(facts);
+    checkConversion(facts.conversion);
 
     const area = record(facts.exclusiveAreaM2);
     for (const key of ['min', 'max']) {
@@ -388,6 +419,20 @@ export function checkHousingDetail(result: unknown, notice: Notice) {
         if (!isCount(unit.count, 100_000)) fail(`${unitWhere}.count`, '정수 또는 null이에요.');
         for (const key of ['depositKrw', 'monthlyRentKrw', 'salePriceKrw'])
           if (!isWon(unit[key])) fail(`${unitWhere}.${key}`, '원 단위 정수 또는 null이에요.');
+        const { depositKrw: deposit } = unit;
+        for (const [key, side] of [
+          ['minDepositKrw', 1],
+          ['maxDepositKrw', -1],
+        ] as const) {
+          const limit = unit[key] ?? null;
+          if (!isWon(limit)) fail(`${unitWhere}.${key}`, '원 단위 정수 또는 null이에요.');
+          else if (
+            typeof limit === 'number' &&
+            typeof deposit === 'number' &&
+            (limit - deposit) * side > 0
+          )
+            fail(`${unitWhere}.${key}`, `기본 보증금(${deposit})과 앞뒤가 맞지 않아요.`);
+        }
         if (tenure !== HousingTenure.SALE && unit.salePriceKrw != null)
           fail(`${unitWhere}.salePriceKrw`, '분양이 아닌 공고에는 분양가가 없어요.');
         // 지어내게 하지 않도록 경고만 한다. 지도는 전세 공고의 빈 월세를 0으로 읽는다.

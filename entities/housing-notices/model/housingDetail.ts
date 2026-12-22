@@ -80,6 +80,19 @@ export type HousingSection = {
   blocks: HousingBlock[];
 };
 
+/** 보증금과 월세를 서로 바꾸는 조건. 비율은 0~1, 이율은 연 %다. */
+export type HousingConversion = {
+  allowed: boolean;
+  /** 보증금을 올려 월세를 낮춘다. 안 되거나 이율을 모르면 null */
+  increase: { ratePercent: number; maxRentShare: number | null } | null;
+  /** 보증금을 낮춰 월세를 올린다. 안 되거나 이율을 모르면 null */
+  decrease: { ratePercent: number; maxDepositShare: number | null } | null;
+  stepKrw: number | null;
+  /** 숫자로 담지 못하는 조건. 화면에 그대로 보여준다. */
+  notes: string[];
+  source: HousingSource;
+};
+
 /** 조건 검색용 값. 금액은 원 단위이고, 공고문에서 분명하지 않으면 null이다. */
 export type HousingFacts = {
   tenure: HousingTenure;
@@ -121,6 +134,8 @@ export type HousingFacts = {
     salePriceMaxKrw: number | null;
   };
   exclusiveAreaM2: { min: number | null; max: number | null };
+  /** 없거나 null이면 공고문에서 전환 조건을 확인하지 못했다. */
+  conversion?: HousingConversion | null;
 };
 
 /** 이 규격 버전보다 낮은 상세는 `locations`가 없어 다시 정리한다. */
@@ -135,6 +150,9 @@ export type HousingLocationUnit = {
   /** 이 주소·공급 유형·주택형의 모집 호수 */
   count: number | null;
   depositKrw: number | null;
+  /** 공고 표에 적힌 전환 한도. 없으면 null이거나 키가 없다. */
+  minDepositKrw?: number | null;
+  maxDepositKrw?: number | null;
   monthlyRentKrw: number | null;
   salePriceKrw: number | null;
 };
