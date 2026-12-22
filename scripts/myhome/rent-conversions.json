@@ -157,12 +157,12 @@
       "allowed": true,
       "increase": {
         "ratePercent": 6,
-        "maxRentShare": 0.6
+        "maxRentShare": null
       },
       "decrease": null,
       "stepKrw": 100000,
       "notes": [
-        "월세는 주택별 하한기준액 아래로 낮아지지 않아요. 하한기준액은 공고문에 없어 LH에 확인해야 해요."
+        "월세의 60%까지 보증금으로 바꿀 수 있지만, 월세는 주택별 하한기준액 아래로 낮아지지 않아요. 하한기준액이 공고문에 없어 LH에 확인해야 해요."
       ],
       "source": {
         "documentHash": "cc8b0bfe784ab363dac211c2e38f2363f976597ae07a413afaca39b986f26b27",
@@ -178,12 +178,12 @@
       "allowed": true,
       "increase": {
         "ratePercent": 6,
-        "maxRentShare": 0.6
+        "maxRentShare": null
       },
       "decrease": null,
       "stepKrw": 100000,
       "notes": [
-        "월세는 주택별 하한기준액 아래로 낮아지지 않아요. 하한기준액은 공고문에 없어 LH에 확인해야 해요."
+        "월세의 60%까지 보증금으로 바꿀 수 있지만, 월세는 주택별 하한기준액 아래로 낮아지지 않아요. 하한기준액이 공고문에 없어 LH에 확인해야 해요."
       ],
       "source": {
         "documentHash": "4dba4bcac3e3727354ee2f0e03486f37146a9d4b319a7642fbf4ea3653178d23",
@@ -306,10 +306,7 @@
       },
       "decrease": null,
       "stepKrw": null,
-      "notes": [
-        "전환은 1년에 한 번만 할 수 있어요.",
-        "공고문에 전환 단위가 없어 100만원 단위로 계산했어요."
-      ],
+      "notes": ["전환은 1년에 한 번만 할 수 있어요."],
       "source": {
         "documentHash": "9af481418aacd1b6880ac589b516bf19e7b1d2c637be967ff03f9a59a8bf4aa3",
         "page": 7

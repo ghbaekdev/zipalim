@@ -9,7 +9,8 @@ export type ConvertibleUnit = {
 };
 export type ConversionTerms = Pick<HousingConversion, 'increase' | 'decrease' | 'stepKrw'>;
 
-const DEFAULT_STEP_KRW = 1_000_000;
+/** 공고문에 전환 단위가 없을 때 쓰는 단위 */
+export const DEFAULT_STEP_KRW = 1_000_000;
 const RENT_UNIT_KRW = 10;
 
 /** 단위 아래를 버린다. 나누어떨어지는 값이 부동소수점 때문에 한 칸 모자라지 않게 조금 더한다. */

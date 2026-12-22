@@ -1,13 +1,13 @@
 'use client';
 
 import type { ConversionTerms } from '@/entities/housing-notices/lib/convertRent';
-import { formatKrw } from '@/entities/housing-notices/lib/formatHousingFacts';
 
 import Badge from '@/shared/ui/Badge';
 import Checkbox from '@/shared/ui/Checkbox';
 import Label from '@/shared/ui/Label';
 import Select, { SelectItem } from '@/shared/ui/Select';
 
+import { describeTerms } from '../lib/describeTerms';
 import type { RentCalculation } from '../model/rentConversion';
 import { RentConversionKind } from '../model/rentConversion';
 import { useRentConversion } from '../model/useRentConversion';
@@ -131,7 +131,7 @@ export default function RentCalculator({ calculation }: Props) {
             <p>
               {manual
                 ? '관리비 별도 · 한도는 공급 기관에 확인해 주세요.'
-                : `관리비 별도 · ${describeTerms(terms, range.stepKrw)} (공고문 기준)`}
+                : `관리비 별도 · ${describeTerms(terms)}`}
             </p>
             <p>
               계약 시점에 임대조건이 바뀔 수 있어요. 대출 가능 여부와 한도는 은행에서 확인해 주세요.
@@ -141,16 +141,6 @@ export default function RentCalculator({ calculation }: Props) {
       )}
     </div>
   );
-}
-
-function describeTerms({ increase, decrease }: ConversionTerms, stepKrw: number) {
-  return [
-    increase && `증액 연 ${increase.ratePercent}%`,
-    decrease && `감액 연 ${decrease.ratePercent}%`,
-    `${formatKrw(stepKrw)} 단위`,
-  ]
-    .filter(Boolean)
-    .join(', ');
 }
 
 type LimitsProps = { terms: ConversionTerms; min: number; max: number };

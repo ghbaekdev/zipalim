@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
+import { depositRange } from '../../entities/housing-notices/lib/convertRent.ts';
 import { applyConversion } from './rent-conversions.mjs';
 
 const unit = (houseType, depositKrw) => ({
@@ -39,4 +41,15 @@ test('맞는 주택형이 없는 한도가 있으면 던진다', () => {
     () => applyConversion(result, { conversion, unitLimits: [{ ...limit, depositKrw: 2_001 }] }),
     /26A/,
   );
+});
+
+test('월세 하한을 모르는 공고는 증액 범위를 추정하지 않는다', async () => {
+  const entries = JSON.parse(await readFile(new URL('rent-conversions.json', import.meta.url)));
+  const floored = entries.filter(({ conversion }) =>
+    conversion.notes.some((note) => note.includes('하한기준액')),
+  );
+  assert.equal(floored.length, 2);
+  const home = { depositKrw: 1_000_000, monthlyRentKrw: 250_000 };
+  for (const { slug, conversion } of floored)
+    assert.equal(depositRange(home, conversion).maxKrw, home.depositKrw, slug);
 });
