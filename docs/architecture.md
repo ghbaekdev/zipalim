@@ -74,6 +74,7 @@ app → views → widgets → features → entities → shared
 | `geocoded-addresses` (주소 좌표 사전)                   | ✓        | —        | —       | —     | (`/map`, `/api/housing/muse/results`)                              |
 | `saved-housing-notices` (관심 공고)                     | ✓        | ✓        | —       | —     | `/my-page`, `/housing`, `/housing/sales/[id]`, `/map`, `/calendar` |
 | `notice-sharing` (공고 공유)                            | —        | ✓        | —       | —     | `/housing/[slug]`, `/housing/sales/[id]`, `/map`                   |
+| `home-finder` (공고 안에서 내게 맞는 집 찾기)           | —        | ✓        | —       | —     | `/housing/[slug]`                                                  |
 | `rent-conversions` (보증금·월세 전환 계산기)            | —        | ✓        | —       | —     | `/housing/[slug]`                                                  |
 | `notice-calendar` (공고 캘린더)                         | —        | ✓        | —       | ✓     | `/calendar`                                                        |
 | `calendar-feeds` (캘린더 연결)                          | ✓        | ✓        | —       | —     | `/my-page`, `/api/calendar/*`                                      |

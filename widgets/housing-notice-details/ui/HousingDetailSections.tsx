@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 
+import { HOME_FINDER_SECTION } from '@/features/home-finder/model/homeFinder';
 import { RENT_CONVERSION_SECTION } from '@/features/rent-conversions/model/rentConversion';
 
 import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
@@ -24,6 +25,8 @@ import Table, {
   TableRow,
 } from '@/shared/ui/Table';
 
+import type { DetailExtra } from '../lib/detailExtras';
+import { placeExtras } from '../lib/detailExtras';
 import { middleAdIndex } from '../lib/middleAdIndex';
 import HousingSourceLink from './HousingSourceLink';
 
@@ -34,6 +37,8 @@ type Props = {
   children?: ReactNode;
   /** "단지 개요" 섹션의 본문 아래에 넣을 내용. 예: 주택 위치 미리보기 */
   overviewExtra?: ReactNode;
+  /** 주택 섹션 뒤에 넣을 집 찾기 카드. 주택 섹션이 없으면 섹션들 앞에 넣는다. */
+  homeFinder?: ReactNode;
   /** 비용 섹션 뒤에 넣을 보증금·월세 전환 계산기. 비용 섹션이 없으면 섹션들 앞에 넣는다. */
   rentConversion?: ReactNode;
 };
@@ -43,15 +48,23 @@ export default function HousingDetailSections({
   documents,
   children,
   overviewExtra,
+  homeFinder,
   rentConversion,
 }: Props) {
-  const adIndex = middleAdIndex(detail.sections, Boolean(rentConversion));
-  const hasCosts = detail.sections.some(({ id }) => id === HousingSectionId.COSTS);
-  const contents = detail.sections.flatMap(({ id, title }) => [
-    { id: `detail-${id}`, title },
-    ...(rentConversion && id === HousingSectionId.COSTS ? [RENT_CONVERSION_SECTION] : []),
-  ]);
-  if (rentConversion && !hasCosts) contents.unshift(RENT_CONVERSION_SECTION);
+  const extras = { homeFinder: Boolean(homeFinder), rentConversion: Boolean(rentConversion) };
+  const adIndex = middleAdIndex(detail.sections, extras);
+  const { lead, after } = placeExtras(detail.sections, extras);
+  const cards: Record<DetailExtra['id'], ReactNode> = {
+    [HOME_FINDER_SECTION.id]: homeFinder,
+    [RENT_CONVERSION_SECTION.id]: rentConversion,
+  };
+  const contents = [
+    ...lead,
+    ...detail.sections.flatMap(({ id, title }) => {
+      const extra = after[id];
+      return [{ id: `detail-${id}`, title }, ...(extra ? [extra] : [])];
+    }),
+  ];
   return (
     <>
       <DetailCard id="detail-summary" title="핵심 요약">
@@ -80,7 +93,9 @@ export default function HousingDetailSections({
           ))}
         </ol>
       </nav>
-      {!hasCosts && rentConversion}
+      {lead.map(({ id }) => (
+        <Fragment key={id}>{cards[id]}</Fragment>
+      ))}
       {detail.sections.map(({ id, title, source, blocks }, index) => (
         <Fragment key={id}>
           <DetailCard
@@ -103,7 +118,7 @@ export default function HousingDetailSections({
               <div className="mt-4">{overviewExtra}</div>
             )}
           </DetailCard>
-          {id === HousingSectionId.COSTS && rentConversion}
+          {after[id] && cards[after[id].id]}
           {index === adIndex && (
             <AdSlot placement={AdPlacement.DETAIL_MIDDLE} className="min-[90rem]:hidden" />
           )}

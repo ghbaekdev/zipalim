@@ -28,9 +28,34 @@ test('전환 계산기는 비용 섹션 바로 뒤에 번호 없이 넣는다', 
     { id: 'costs', title: '임대조건' },
     { id: 'notes', title: '유의' },
   ];
-  const toc = housingDetailToc({ sections: withCosts, unresolved: [] }, true);
+  const toc = housingDetailToc({ sections: withCosts, unresolved: [] }, { rentConversion: true });
   const index = toc.findIndex(({ id }) => id === 'detail-costs');
   assert.deepEqual(toc[index + 1], item);
   assert.equal(toc[index + 2].number, '04');
-  assert.deepEqual(housingDetailToc({ sections, unresolved: [] }, true)[3], item);
+  assert.deepEqual(
+    housingDetailToc({ sections, unresolved: [] }, { rentConversion: true })[3],
+    item,
+  );
+});
+
+test('집 찾기는 주택 섹션 뒤, 전환 계산기는 비용 섹션 뒤에 둔다', () => {
+  const both = { homeFinder: true, rentConversion: true };
+  const order = (list) =>
+    housingDetailToc({ sections: list, unresolved: [] }, both)
+      .slice(2, -1)
+      .map(({ id, number }) => (number ? `${number} ${id}` : id));
+  assert.deepEqual(order([...sections, { id: 'costs', title: '임대조건' }]), [
+    'housing-match',
+    '01 detail-overview',
+    '02 detail-units',
+    'home-finder',
+    '03 detail-costs',
+    'rent-conversion',
+  ]);
+  assert.deepEqual(order([{ id: 'overview', title: '단지 개요' }]), [
+    'housing-match',
+    'home-finder',
+    'rent-conversion',
+    '01 detail-overview',
+  ]);
 });

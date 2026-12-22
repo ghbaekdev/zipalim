@@ -23,5 +23,11 @@ test('본문이 짧거나 마땅한 곳이 없으면 두지 않는다', () => {
 
 test('전환 계산기 바로 아래에는 두지 않는다', () => {
   const list = sections('overview', 'units', 'costs', 'eligibility', 'notes');
-  assert.equal(middleAdIndex(list, true), 3);
+  assert.equal(middleAdIndex(list, { rentConversion: true }), 3);
+});
+
+test('집 찾기 카드 바로 아래에는 두지 않는다', () => {
+  const list = sections('overview', 'costs', 'units', 'eligibility', 'notes');
+  assert.equal(middleAdIndex(list), 2);
+  assert.equal(middleAdIndex(list, { homeFinder: true }), 3);
 });

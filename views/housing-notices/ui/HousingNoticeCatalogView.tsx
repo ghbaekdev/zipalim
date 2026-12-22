@@ -6,6 +6,7 @@ import HousingSourceLink from '@/widgets/housing-notice-details/ui/HousingSource
 import HousingNoticeHeader from '@/widgets/housing-notice-headers/ui/HousingNoticeHeader';
 import NoticeActionBar from '@/widgets/housing-notice-headers/ui/NoticeActionBar';
 
+import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
 import { toRentConversion } from '@/features/rent-conversions/lib/toRentConversion';
 import RentConversionCard from '@/features/rent-conversions/ui/RentConversionCard';
 
@@ -46,6 +47,8 @@ type Props = {
   comparison?: ReactNode;
   /** 상세의 "단지 개요" 아래에 넣을 주택 위치 미리보기 */
   locationPreview?: ReactNode;
+  /** 단지가 많은 공고의 집 찾기 카드 */
+  homeFinder?: ReactNode;
   benefitControl: ReactNode;
 };
 
@@ -62,6 +65,7 @@ export default function HousingNoticeCatalogView({
   calendarLink,
   comparison,
   locationPreview,
+  homeFinder,
   benefitControl,
 }: Props) {
   const { summary, locations } = formatHousingLocations(
@@ -93,7 +97,13 @@ export default function HousingNoticeCatalogView({
       <div className={cn(detail ? 'hub-detail' : 'hub-reading', 'hub-page-content sm:pt-6')}>
         <div className="px-1 max-lg:mb-1 lg:col-span-2 lg:-mb-2">{backLink}</div>
         {detail && (
-          <PageToc title="공고 목차" items={housingDetailToc(detail, Boolean(conversion))} />
+          <PageToc
+            title="공고 목차"
+            items={housingDetailToc(detail, {
+              homeFinder: isHomeFinderTarget(detail),
+              rentConversion: Boolean(conversion),
+            })}
+          />
         )}
         <article className="relative grid min-w-0 gap-3 sm:gap-4">
           <HousingNoticeHeader
@@ -149,6 +159,7 @@ export default function HousingNoticeCatalogView({
               detail={detail}
               documents={documents}
               overviewExtra={locationPreview}
+              homeFinder={homeFinder}
               rentConversion={
                 conversion && (
                   <RentConversionCard

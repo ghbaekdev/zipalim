@@ -10,6 +10,10 @@ import HousingBenefitResults from '@/widgets/benefit-results/ui/HousingBenefitRe
 import LocationPreview from '@/widgets/housing-map-panels/ui/LocationPreview';
 import HousingAssessmentPanel from '@/widgets/housing-notice-details/ui/HousingAssessmentPanel';
 
+import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
+import { toFinderHomes } from '@/features/home-finder/lib/toFinderHomes';
+import { HOME_FINDER_SECTION, priceBasis } from '@/features/home-finder/model/homeFinder';
+import HomeFinderCard from '@/features/home-finder/ui/HomeFinderCard';
 import {
   housingConditionPath,
   housingSearchParams,
@@ -47,7 +51,7 @@ import { housingApplicationStatus } from '@/entities/housing-notices/lib/housing
 import { housingDocuments } from '@/entities/housing-notices/lib/housingDocuments';
 import { housingNoticeJsonLd } from '@/entities/housing-notices/lib/housingNoticeJsonLd';
 import { isHousingDetailTarget } from '@/entities/housing-notices/lib/isHousingDetailTarget';
-import type { HousingFacts } from '@/entities/housing-notices/model/housingDetail';
+import type { HousingDetail, HousingFacts } from '@/entities/housing-notices/model/housingDetail';
 import { MyhomePdfStatus } from '@/entities/housing-notices/model/myhomeCatalog';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import { MyhomeKind } from '@/entities/housing-notices/model/types';
@@ -203,6 +207,14 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
             </Suspense>
           )
         }
+        homeFinder={
+          detail &&
+          isHomeFinderTarget(detail) && (
+            <Suspense fallback={<HomeFinderLoading />}>
+              <NoticeHomeFinder detail={detail} />
+            </Suspense>
+          )
+        }
         benefitControl={benefitControl}
       />
     </>
@@ -248,6 +260,25 @@ async function noticeMapState({ notice, row, now }: NoticeLocationsProps) {
     geocoded,
     now,
   });
+}
+
+/** 주소 사전을 읽지 못하면 가까운 역만 빼고 그린다. */
+async function NoticeHomeFinder({ detail }: { detail: HousingDetail }) {
+  const geocoded = await getGeocodedAddresses().catch(() => []);
+  return (
+    <HomeFinderCard
+      homes={toFinderHomes(detail.locations, geocoded)}
+      basis={priceBasis(detail.facts.tenure)}
+    />
+  );
+}
+
+function HomeFinderLoading() {
+  return (
+    <DetailCard {...HOME_FINDER_SECTION}>
+      <LoadingSkeleton variant="preview" rows={5} label="이 공고의 집을 불러오는 중이에요." />
+    </DetailCard>
+  );
 }
 
 /** 캘린더와 같은 자료로 판단한다. 하나라도 읽지 못하면 날짜가 어긋날 수 있어 링크를 뺀다. */
