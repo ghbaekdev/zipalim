@@ -34,11 +34,9 @@ export default function LoginLoading() {
           로그인 정보를 확인하는 중이에요.
         </p>
         <div className="short:pt-4 mx-auto mt-auto grid w-full max-w-md gap-2 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="short:sm:auto-cols-fr short:sm:grid-flow-col grid gap-2">
+          <div className="grid gap-2">
             <Skeleton className="h-[3.375rem] w-full rounded-[0.875rem]" />
-            {/* 네이버 로그인 버튼 자리. 버튼을 다시 켤 때 함께 켠다.
             <Skeleton className="h-[3.375rem] w-full rounded-[0.875rem]" />
-            */}
           </div>
           <div className="flex min-h-11 items-center justify-center">
             <Skeleton className="h-4 w-32" />

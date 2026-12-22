@@ -6,8 +6,7 @@ import { accountPath } from '@/shared/lib/auth/returnPath';
 import AppScreen from '@/shared/ui/AppScreen';
 import Button from '@/shared/ui/Button';
 import KakaoSymbol from '@/shared/ui/KakaoSymbol';
-
-// import NaverSymbol from '@/shared/ui/NaverSymbol';
+import NaverSymbol from '@/shared/ui/NaverSymbol';
 
 const messages = {
   [AuthIssue.CANCELLED]: '로그인을 취소했어요. 언제든 다시 시도할 수 있어요.',
@@ -93,8 +92,7 @@ export default function LoginView({ next, issue }: LoginViewProps) {
             {message}
           </p>
         )}
-        {/* 세로가 짧고 폭이 넉넉하면 로그인 버튼을 한 줄에 나란히 놓는다. */}
-        <div className="short:sm:auto-cols-fr short:sm:grid-flow-col grid gap-2">
+        <div className="grid gap-2">
           <form method="post" action="/auth/kakao">
             <input type="hidden" name="next" value={next} />
             <Button
@@ -105,7 +103,6 @@ export default function LoginView({ next, issue }: LoginViewProps) {
               카카오 로그인
             </Button>
           </form>
-          {/* 네이버 로그인 검수가 끝나면 다시 켠다. 검수 전에는 등록된 아이디만 로그인된다.
           <form method="post" action="/auth/naver">
             <input type="hidden" name="next" value={next} />
             <Button
@@ -116,7 +113,6 @@ export default function LoginView({ next, issue }: LoginViewProps) {
               네이버 로그인
             </Button>
           </form>
-          */}
         </div>
         <Link
           href={backPath}
