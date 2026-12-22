@@ -30,3 +30,22 @@ export const homePrice = (
   { depositKrw, monthlyRentKrw }: Pick<FinderHome, 'depositKrw' | 'monthlyRentKrw'>,
   basis: PriceBasis,
 ) => (basis === PriceBasis.DEPOSIT ? depositKrw : monthlyRentKrw);
+
+/** 전용면적 구간. min 이상 max 미만 */
+export type AreaBand = { id: string; label: string; min: number; max: number };
+
+/** 비어 있거나 null인 조건은 거르지 않는다. */
+export type HomeFilters = {
+  maxKrw: number | null;
+  area: AreaBand | null;
+  regions: string[];
+  supplies: string[];
+};
+
+export const HomeSort = {
+  PRICE: 'price',
+  DEPOSIT: 'deposit',
+  STATION: 'station',
+  AREA: 'area',
+} as const;
+export type HomeSort = (typeof HomeSort)[keyof typeof HomeSort];
