@@ -20,3 +20,8 @@ test('본문이 짧거나 마땅한 곳이 없으면 두지 않는다', () => {
   assert.equal(middleAdIndex(sections('overview', 'units', 'costs', 'notes')), -1);
   assert.equal(middleAdIndex(sections('units', 'costs', 'overview', 'howToApply', 'notes')), -1);
 });
+
+test('전환 계산기 바로 아래에는 두지 않는다', () => {
+  const list = sections('overview', 'units', 'costs', 'eligibility', 'notes');
+  assert.equal(middleAdIndex(list, true), 3);
+});

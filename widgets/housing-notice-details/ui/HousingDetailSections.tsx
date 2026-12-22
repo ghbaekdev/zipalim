@@ -1,6 +1,8 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 
+import { RENT_CONVERSION_SECTION } from '@/features/rent-conversions/model/rentConversion';
+
 import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
 import { HousingBlockType, HousingSectionId } from '@/entities/housing-notices/model/housingDetail';
 import type {
@@ -23,6 +25,7 @@ import Table, {
 } from '@/shared/ui/Table';
 
 import { middleAdIndex } from '../lib/middleAdIndex';
+import HousingSourceLink from './HousingSourceLink';
 
 type Props = {
   detail: HousingDetail;
@@ -31,6 +34,8 @@ type Props = {
   children?: ReactNode;
   /** "단지 개요" 섹션의 본문 아래에 넣을 내용. 예: 주택 위치 미리보기 */
   overviewExtra?: ReactNode;
+  /** 비용 섹션 뒤에 넣을 보증금·월세 전환 계산기. 비용 섹션이 없으면 섹션들 앞에 넣는다. */
+  rentConversion?: ReactNode;
 };
 
 export default function HousingDetailSections({
@@ -38,8 +43,15 @@ export default function HousingDetailSections({
   documents,
   children,
   overviewExtra,
+  rentConversion,
 }: Props) {
-  const adIndex = middleAdIndex(detail.sections);
+  const adIndex = middleAdIndex(detail.sections, Boolean(rentConversion));
+  const hasCosts = detail.sections.some(({ id }) => id === HousingSectionId.COSTS);
+  const contents = detail.sections.flatMap(({ id, title }) => [
+    { id: `detail-${id}`, title },
+    ...(rentConversion && id === HousingSectionId.COSTS ? [RENT_CONVERSION_SECTION] : []),
+  ]);
+  if (rentConversion && !hasCosts) contents.unshift(RENT_CONVERSION_SECTION);
   return (
     <>
       <DetailCard id="detail-summary" title="핵심 요약">
@@ -56,10 +68,10 @@ export default function HousingDetailSections({
       {/* 넓은 화면에서는 왼쪽 목차(PageToc)가 대신한다. */}
       <nav aria-label="공고 상세 목차" className="hub-card p-5 sm:px-8 lg:hidden">
         <ol className="flex flex-wrap gap-2 text-sm">
-          {detail.sections.map(({ id, title }) => (
+          {contents.map(({ id, title }) => (
             <li key={id}>
               <a
-                href={`#detail-${id}`}
+                href={`#${id}`}
                 className="bg-hub-filter-surface text-hub-muted hover:bg-hub-filter-hover inline-flex min-h-11 items-center rounded-[0.625rem] px-3 font-semibold"
               >
                 {title}
@@ -68,20 +80,21 @@ export default function HousingDetailSections({
           ))}
         </ol>
       </nav>
+      {!hasCosts && rentConversion}
       {detail.sections.map(({ id, title, source, blocks }, index) => (
         <Fragment key={id}>
           <DetailCard
             id={`detail-${id}`}
             title={title}
             number={index + 1}
-            aside={<SourceLink source={source} documents={documents} />}
+            aside={<HousingSourceLink source={source} documents={documents} />}
           >
             <div className="mt-2 space-y-4">
               {blocks.map((block, blockIndex) => (
                 <div key={blockIndex}>
                   <DetailBlock block={block} label={title} />
                   {block.source && !sameSource(block.source, source) && (
-                    <SourceLink source={block.source} documents={documents} />
+                    <HousingSourceLink source={block.source} documents={documents} />
                   )}
                 </div>
               ))}
@@ -90,6 +103,7 @@ export default function HousingDetailSections({
               <div className="mt-4">{overviewExtra}</div>
             )}
           </DetailCard>
+          {id === HousingSectionId.COSTS && rentConversion}
           {index === adIndex && (
             <AdSlot placement={AdPlacement.DETAIL_MIDDLE} className="min-[90rem]:hidden" />
           )}
@@ -189,25 +203,6 @@ function DetailBlock({ block, label }: DetailBlockProps) {
         </ExpandableTable>
       );
   }
-}
-
-type SourceLinkProps = { source: HousingSource; documents: HousingDocument[] };
-
-/** 주소는 결과가 아니라 수집한 공고의 원문 목록에서 찾는다. */
-function SourceLink({ source, documents }: SourceLinkProps) {
-  const document = documents.find(({ documentHash }) => documentHash === source.documentHash);
-  if (!document) return null;
-  return (
-    <a
-      href={source.page ? `${document.url}#page=${source.page}` : document.url}
-      target="_blank"
-      rel="noreferrer"
-      title={document.main ? undefined : document.title}
-      className="text-hub-subtle hover:text-hub-ink inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
-    >
-      {document.main ? '원문' : '별첨'} {source.page ? `p.${source.page}` : source.sheet}
-    </a>
-  );
 }
 
 function sameSource(a: HousingSource, b: HousingSource) {

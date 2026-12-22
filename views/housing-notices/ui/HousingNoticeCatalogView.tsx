@@ -2,8 +2,12 @@ import type { ReactNode } from 'react';
 
 import { housingDetailToc } from '@/widgets/housing-notice-details/lib/housingDetailToc';
 import HousingDetailSections from '@/widgets/housing-notice-details/ui/HousingDetailSections';
+import HousingSourceLink from '@/widgets/housing-notice-details/ui/HousingSourceLink';
 import HousingNoticeHeader from '@/widgets/housing-notice-headers/ui/HousingNoticeHeader';
 import NoticeActionBar from '@/widgets/housing-notice-headers/ui/NoticeActionBar';
+
+import { toRentConversion } from '@/features/rent-conversions/lib/toRentConversion';
+import RentConversionCard from '@/features/rent-conversions/ui/RentConversionCard';
 
 import {
   formatHousingPeriod,
@@ -76,6 +80,8 @@ export default function HousingNoticeCatalogView({
     : undefined;
   const documents = housingDocuments(notice);
   const [pdf] = documents;
+  const conversion = detail && toRentConversion(detail);
+  const conversionSource = detail?.facts.conversion?.source;
   const sources = new Map(
     (notice.aliases ?? []).flatMap(({ slug, officialUrl: url }) =>
       url && url !== officialUrl ? [[url, slug] as const] : [],
@@ -86,7 +92,9 @@ export default function HousingNoticeCatalogView({
     <main data-action-bar className="hub-page">
       <div className={cn(detail ? 'hub-detail' : 'hub-reading', 'hub-page-content sm:pt-6')}>
         <div className="px-1 max-lg:mb-1 lg:col-span-2 lg:-mb-2">{backLink}</div>
-        {detail && <PageToc title="공고 목차" items={housingDetailToc(detail)} />}
+        {detail && (
+          <PageToc title="공고 목차" items={housingDetailToc(detail, Boolean(conversion))} />
+        )}
         <article className="relative grid min-w-0 gap-3 sm:gap-4">
           <HousingNoticeHeader
             saveControl={saveControl}
@@ -141,6 +149,18 @@ export default function HousingNoticeCatalogView({
               detail={detail}
               documents={documents}
               overviewExtra={locationPreview}
+              rentConversion={
+                conversion && (
+                  <RentConversionCard
+                    conversion={conversion}
+                    source={
+                      conversionSource && (
+                        <HousingSourceLink source={conversionSource} documents={documents} />
+                      )
+                    }
+                  />
+                )
+              }
             >
               {comparison}
             </HousingDetailSections>
