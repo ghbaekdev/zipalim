@@ -37,9 +37,10 @@ export default function Page() {
 }
 
 async function NoticeCalendar() {
+  // 공고 목록이 페이지 캐시에 하루 동안 굳지 않게, 요청을 받은 뒤에 읽는다.
+  const now = await requestTime();
   // 상세·위치·분양·주소 사전을 못 불러와도 카탈로그만으로 화면은 연다.
-  const [now, catalog, details, locations, snapshot, geocoded, account] = await Promise.all([
-    requestTime(),
+  const [catalog, details, locations, snapshot, geocoded, account] = await Promise.all([
     getMyhomeCatalog(),
     getHousingDetails().catch(() => []),
     getHousingLocations().catch(() => []),

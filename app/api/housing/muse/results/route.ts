@@ -61,7 +61,7 @@ async function geocodeLocations(slug: string, locations: HousingDetail['location
       GEOCODE_LIMIT,
     );
     if (!result) return;
-    if (result.saved > 0) revalidateTag(GEOCODED_ADDRESSES_CACHE_TAG, 'max');
+    if (result.saved > 0) revalidateTag(GEOCODED_ADDRESSES_CACHE_TAG, { expire: 0 });
     if (result.failed > 0) console.error(`주소 좌표 조회 실패 ${slug}: ${result.failed}건`);
   } catch (error) {
     console.error(`주소 좌표 저장 실패 ${slug}:`, error);
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
     const accepted = errors.length === 0;
     if (accepted) {
       await publishHousingDetail(notice, version, result as HousingDetail);
-      revalidateTag(HousingCacheTag.DETAILS, 'max');
+      revalidateTag(HousingCacheTag.DETAILS, { expire: 0 });
       const { locations } = result as HousingDetail;
       after(() => geocodeLocations(notice.slug, locations));
     }

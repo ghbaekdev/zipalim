@@ -27,9 +27,10 @@ export default function Page() {
 }
 
 async function Sales() {
+  // 공고 목록이 페이지 캐시에 하루 동안 굳지 않게, 요청을 받은 뒤에 읽는다.
+  const now = await requestTime();
   // 청약홈과 공급기관 공고 가운데 한쪽만 불러와도 목록을 보여준다.
-  const [now, snapshot, catalog, household] = await Promise.all([
-    requestTime(),
+  const [snapshot, catalog, household] = await Promise.all([
     getSaleSnapshot().catch(() => null),
     getMyhomeCatalog().catch(() => null),
     currentHousehold(),

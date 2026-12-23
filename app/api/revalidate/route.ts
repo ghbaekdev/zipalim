@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   )
     return noStore({ error: `tags는 ${[...CACHE_TAGS].join(', ')} 가운데에서 골라 주세요.` }, 400);
 
-  // 다음 방문자는 이전 값을 받고, 그동안 새 값을 받아 둔다.
-  for (const tag of tags) revalidateTag(tag, 'max');
+  // 'max'는 이전 값을 한 번 더 주고, 메모리 캐시가 그 값을 다시 10분 담는다. 바로 버린다.
+  for (const tag of tags) revalidateTag(tag, { expire: 0 });
   return noStore({ revalidated: tags });
 }

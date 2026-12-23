@@ -1,4 +1,3 @@
-import { connection } from 'next/server';
 import { Suspense } from 'react';
 
 import HousingNoticesLoading from '@/views/housing-notices/ui/HousingNoticesLoading';
@@ -15,6 +14,7 @@ import { getSavedHousingNotices } from '@/entities/saved-housing-notices/api/get
 
 import { koreanToday } from '@/shared/lib/koreanToday';
 
+import { requestTime } from '../_lib/requestTime';
 import { pageMetadata } from '../_lib/seo';
 
 export const metadata = pageMetadata(
@@ -32,8 +32,9 @@ export default function Page() {
 }
 
 async function HousingNotices() {
-  const [now, catalog, details, account] = await Promise.all([
-    getRequestTime(),
+  // 공고 목록이 페이지 캐시에 하루 동안 굳지 않게, 요청을 받은 뒤에 읽는다.
+  const now = await requestTime();
+  const [catalog, details, account] = await Promise.all([
     getMyhomeCatalog(),
     // 상세를 못 불러와도 카탈로그 정보로 목록은 보여준다.
     getHousingDetails().catch(() => []),
@@ -69,9 +70,4 @@ async function HousingNotices() {
       savedSlugs={saved && toCurrentSavedSlugs(catalog.notices, saved)}
     />
   );
-}
-
-async function getRequestTime() {
-  await connection();
-  return Date.now();
 }

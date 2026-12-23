@@ -119,13 +119,15 @@ const currentHousehold = cache(async function currentHousehold() {
 });
 
 /** 임대와 분양 가운데 한쪽만 불러와도 받은 쪽 공고를 쓴다. */
-const homeSources = cache(function homeSources() {
-  return Promise.all([
-    requestTime(),
+const homeSources = cache(async function homeSources() {
+  // 공고 목록이 페이지 캐시에 하루 동안 굳지 않게, 요청을 받은 뒤에 읽는다.
+  const now = await requestTime();
+  const [catalog, facts, snapshot] = await Promise.all([
     getMyhomeCatalog().catch(() => null),
     getHousingDetails().catch(() => []),
     getSaleSnapshot().catch(() => null),
   ]);
+  return [now, catalog, facts, snapshot] as const;
 });
 
 /** 첫 문장과 공고 카드가 같은 묶음을 쓴다. 임대와 분양을 모두 못 불러오면 null이다. */
