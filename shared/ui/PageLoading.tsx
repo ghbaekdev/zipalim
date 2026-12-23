@@ -31,7 +31,7 @@ export default function PageLoading({
       <div
         className={cn(width === 'reading' ? 'hub-reading' : 'hub-container', 'hub-page-content')}
       >
-        <PageHeading title={title} description={description}>
+        <PageHeading title={title} description={description} loading>
           {aside}
         </PageHeading>
         {children ?? <LoadingSkeleton label={label} />}

@@ -8,7 +8,11 @@ export default function NoticeCalendarLoading() {
   return (
     <main className="hub-page" aria-busy="true">
       <div className="hub-container hub-page-content">
-        <PageHeading title="공고 캘린더" description="임대·분양 공고의 접수 일정을 날짜로 봐요." />
+        <PageHeading
+          title="공고 캘린더"
+          description="임대·분양 공고의 접수 일정을 날짜로 봐요."
+          loading
+        />
         <div className="grid min-w-0 gap-3 sm:gap-4">
           <div className="flex flex-wrap gap-2">
             <Skeleton className="h-11.5 w-40 rounded-[0.875rem]" />

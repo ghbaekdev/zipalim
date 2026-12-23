@@ -15,7 +15,7 @@ export default function HousingMapLoading() {
       <div className="border-hub-line border-b md:hidden">
         <div className="grid h-12 grid-cols-[1fr_auto_1fr] items-center px-2">
           <Skeleton className="h-5 w-20 justify-self-start" />
-          <h1 className="text-base font-bold">{HOUSING_MAP_TITLE}</h1>
+          <p className="text-base font-bold">{HOUSING_MAP_TITLE}</p>
         </div>
         <div className="flex gap-1.5 overflow-hidden px-4 pb-2">
           {CHIP_WIDTHS.map((width, index) => (
@@ -30,7 +30,7 @@ export default function HousingMapLoading() {
             <span className="bg-hub-line mt-1 h-1 w-9 rounded-full" />
           </div>
           <div className="hidden px-5 pt-5 pb-3 md:block">
-            <h1 className="mb-3 text-xl font-bold tracking-[-0.03em]">{HOUSING_MAP_TITLE}</h1>
+            <p className="mb-3 text-xl font-bold tracking-[-0.03em]">{HOUSING_MAP_TITLE}</p>
             <div className="flex flex-wrap gap-1.5">
               {CHIP_WIDTHS.map((width, index) => (
                 <Skeleton key={index} className={`h-11 rounded-full ${width}`} />

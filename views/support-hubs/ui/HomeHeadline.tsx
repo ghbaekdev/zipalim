@@ -13,7 +13,8 @@ export default function HomeHeadline({ title }: Props) {
         <h1 className="hub-page-heading">{title}</h1>
       ) : (
         <>
-          <h1 className="sr-only">주택 공고 소식</h1>
+          {/* 본문이 스트리밍되면 HTML에 둘 다 남으므로 h1은 문장에만 쓴다. */}
+          <p className="sr-only">주택 공고 소식</p>
           <Skeleton className="bg-hub-line h-8.5 w-4/5 max-w-[30rem] rounded-lg sm:h-11.5" />
         </>
       )}

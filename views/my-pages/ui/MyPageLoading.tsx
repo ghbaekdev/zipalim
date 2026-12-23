@@ -7,7 +7,7 @@ export default function MyPageLoading() {
   return (
     <main className="hub-page" aria-busy="true">
       <div className="hub-container hub-page-content">
-        <h1 className="hub-page-heading px-1">{myPageTitle}</h1>
+        <p className="hub-page-heading px-1">{myPageTitle}</p>
         <p role="status" className="sr-only">
           계정 정보를 불러오는 중이에요.
         </p>

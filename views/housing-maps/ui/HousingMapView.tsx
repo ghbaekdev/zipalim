@@ -229,6 +229,8 @@ export default function HousingMapView({
 
   return (
     <main data-map-screen className="hub-page relative flex min-h-[560px] flex-col bg-white!">
+      {/* 보이는 제목은 모바일과 데스크톱에 따로 있어 h1은 여기 하나만 둔다. */}
+      <h1 className="sr-only">{HOUSING_MAP_TITLE}</h1>
       {!hasConditions && !conditionsFailed && (
         <ConditionsInvite
           continuePath={conditionsEntryPath(
@@ -250,7 +252,9 @@ export default function HousingMapView({
             <ArrowLeft aria-hidden="true" className="size-4" />
             뒤로
           </Link>
-          <h1 className="text-base font-bold">{HOUSING_MAP_TITLE}</h1>
+          <p aria-hidden="true" className="text-base font-bold">
+            {HOUSING_MAP_TITLE}
+          </p>
         </div>
         <MapFilterBar {...filterBarProps} scroll className="px-4 pb-2" />
       </div>
@@ -295,7 +299,9 @@ export default function HousingMapView({
           ) : (
             <>
               <div className="hidden px-5 pt-5 pb-3 md:block">
-                <h1 className="mb-3 text-xl font-bold tracking-[-0.03em]">{HOUSING_MAP_TITLE}</h1>
+                <p aria-hidden="true" className="mb-3 text-xl font-bold tracking-[-0.03em]">
+                  {HOUSING_MAP_TITLE}
+                </p>
                 <MapFilterBar {...filterBarProps} />
               </div>
               <div className="text-hub-muted md:border-hub-line flex shrink-0 items-center justify-between gap-3 py-1 pr-3 pl-5 text-sm md:border-t">

@@ -17,7 +17,11 @@ export default function PersonalizedBenefitsLoading() {
         >
           <ArrowLeft size={16} aria-hidden="true" /> 전체 지원 혜택
         </Link>
-        <PageHeading title="우리 집에 맞는 혜택" description={personalizedBenefitsDescription} />
+        <PageHeading
+          title="우리 집에 맞는 혜택"
+          description={personalizedBenefitsDescription}
+          loading
+        />
         <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]">
           <div aria-hidden="true" className="hub-card space-y-3 p-5 sm:p-7">
             <Skeleton className="h-6 w-24" />

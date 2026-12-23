@@ -11,13 +11,13 @@ export default function LoginLoading() {
         <div className="h-14" />
         <section className="mx-auto w-full max-w-md pt-2">
           <Skeleton className="bg-hub-filter-blue-surface short:hidden size-14 rounded-2xl" />
-          <h1 className="short:mt-0 mt-5 px-1 text-[1.75rem] leading-[1.3] font-extrabold tracking-[-0.03em]">
+          <p className="short:mt-0 mt-5 px-1 text-[1.75rem] leading-[1.3] font-extrabold tracking-[-0.03em]">
             {loginHeadline.map((line) => (
               <span key={line} className="block">
                 {line}
               </span>
             ))}
-          </h1>
+          </p>
           <ul className="hub-card short:mt-4 short:gap-3.5 short:sm:p-5 mt-6 grid gap-5 p-5 sm:p-7">
             {loginPerks.map(({ title, description }) => (
               <li key={title} className="grid grid-cols-[2.75rem_1fr] items-center gap-3.5">
