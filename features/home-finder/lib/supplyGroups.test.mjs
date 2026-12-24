@@ -308,6 +308,17 @@ test('다른 자격이 더 필요한 유형은 미리 고르지 않는다', () =
     assert.equal(plan.mode, 'supply');
     assert.equal(mine(plan, senior), null, type);
   }
+  // 모든 집이 주거약자용이면 빼지 않으므로 묶음 이름만으로는 알 수 없다
+  const accessible = finderPlan(
+    homesOf([
+      ['가', '고령자 주거약자', 26, 1, 1_000_000, 100_000],
+      ['나', '청년 주거약자', 26, 1, 1_000_000, 100_000],
+    ]),
+    happyTargets,
+    'rent',
+  );
+  assert.ok(groupNamed(accessible, '고령자'));
+  assert.equal(mine(accessible, senior), null);
   // 한부모가족은 함께 신청할 수 있는 사람을 넓힌다
   const wider = finderPlan(
     homesOf([

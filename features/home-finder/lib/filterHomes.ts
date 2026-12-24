@@ -25,6 +25,13 @@ export function filterHomes(
   });
 }
 
+/** 유형과 입주 시기만 적용한 집. 금액은 고른 구간의 것만 남는다. */
+export const homesInDivision = (
+  homes: FinderHome[],
+  { supplies, moveIn }: Pick<HomeFilters, 'supplies' | 'moveIn'>,
+  basis: PriceBasis,
+) => filterHomes(homes, { maxKrw: null, area: null, regions: [], supplies, moveIn }, basis);
+
 /** 낮을수록 앞에 온다. 값을 모르는 집은 맨 뒤, 같으면 단지 이름순이다. */
 export function sortHomes(homes: FinderHome[], sort: HomeSort, basis: PriceBasis): FinderHome[] {
   const rank = (home: FinderHome) => {

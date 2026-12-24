@@ -9,11 +9,11 @@ import PriceChart from './PriceChart';
 
 type Props = { finder: HomeFinder; basis: PriceBasis };
 
-/** 예산 입력, 가격대별 그래프, 빠른 선택. 금액을 아는 집이 없으면 그리지 않는다. */
+/** 예산 입력, 가격대별 그래프, 빠른 선택. 공고의 금액을 하나도 모르면 그리지 않는다. */
 export default function BudgetFilter({ finder, basis }: Props) {
   const { budget, filters, found } = finder;
   if (!budget) return null;
-  const { axis, bars, quick, raise } = budget;
+  const { chart, quick, raise } = budget;
   const rule = PRICE_RULES[basis];
   return (
     <div className="grid gap-2">
@@ -23,11 +23,13 @@ export default function BudgetFilter({ finder, basis }: Props) {
         invalid={finder.invalid}
         onChange={finder.changeText}
       />
-      <PriceChart
-        label={`${rule.name}별 집 수 그래프. 지금 예산 안에 ${found}개`}
-        axis={axis}
-        bars={bars}
-      />
+      {chart && (
+        <PriceChart
+          label={`${rule.name}별 집 수 그래프. 지금 예산 안에 ${found}개`}
+          axis={chart.axis}
+          bars={chart.bars}
+        />
+      )}
       <ChipGroup
         label={`${rule.name} 빠른 선택`}
         options={[

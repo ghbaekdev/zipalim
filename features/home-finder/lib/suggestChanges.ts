@@ -1,6 +1,6 @@
 import type { FinderHome, HomeChange, HomeFilters, PriceBasis } from '../model/homeFinder';
 import { ChangeKind, MOVE_IN_LABELS, PRICE_RULES, priceLabel } from '../model/homeFinder.ts';
-import { filterHomes } from './filterHomes.ts';
+import { filterHomes, homesInDivision } from './filterHomes.ts';
 import { sortedPrices } from './sortedPrices.ts';
 
 /** 맞는 집이 없을 때, 조건 하나만 바꿔 집이 나오는 방법. 집이 있으면 비운다. */
@@ -61,8 +61,7 @@ export function cheapestHint(
   /** 먼저 고른 유형 묶음의 이름 */
   groupLabel: string | null,
 ): string | null {
-  const inDivision = { maxKrw: null, area: null, regions: [], supplies, moveIn };
-  const [cheapest] = sortedPrices(filterHomes(homes, inDivision, basis), basis);
+  const [cheapest] = sortedPrices(homesInDivision(homes, { supplies, moveIn }, basis), basis);
   if (maxKrw === null || cheapest === undefined || cheapest <= maxKrw) return null;
   const supply = supplies.length > 1 ? '고른 유형' : supplies[0];
   const division = [groupLabel, moveIn && MOVE_IN_LABELS[moveIn], supply].filter(Boolean);

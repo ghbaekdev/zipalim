@@ -8,7 +8,7 @@ const FIT_RATIO = 0.85;
 /** 예산 안의 집이 있는 막대는 적어도 이만큼 칠해 결과 수와 어긋나 보이지 않게 한다. */
 const MIN_FILL_PERCENT = 20;
 
-/** 공고 전체 집으로 한 번 정하는 가로축. 금액을 아는 집이 하나 이상이어야 한다. */
+/** 고를 수 있는 집의 금액으로 정하는 가로축. 금액을 아는 집이 하나 이상이어야 한다. */
 export function priceAxis(homes: PricedHome[], basis: PriceBasis): PriceAxis {
   const prices = sortedPrices(homes, basis);
   const [min] = prices;

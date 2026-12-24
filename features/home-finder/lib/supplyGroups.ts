@@ -93,7 +93,10 @@ export function mySupplyGroup(
   const mine = profile && assetClassOf(rules, profile, asOf);
   if (!mine) return null;
   const [group, ...others] = groups.filter(({ label }) => labelClasses(label).includes(mine));
-  return group && !others.length && !extraRequirement.test(group.label) ? group : null;
+  if (!group || others.length) return null;
+  // 묶음 이름에는 주거약자용이 빠져 있어 유형 이름으로 본다.
+  const needsMore = group.types.some((type) => extraRequirement.test(type) || isAccessible(type));
+  return needsMore ? null : group;
 }
 
 /** 고른 묶음의 머리 숫자. 모르는 값의 칸은 뺀다. */
