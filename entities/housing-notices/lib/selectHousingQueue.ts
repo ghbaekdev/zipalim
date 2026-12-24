@@ -116,7 +116,8 @@ export function selectHousingQueue({
   ...input
 }: QueueInput & { publishedToday: number; limit?: number }) {
   const deadline = (notice: MyhomeCatalogItem) =>
-    housingApplicationPeriod(notice).closesAt ?? Number.MAX_SAFE_INTEGER;
+    housingApplicationPeriod(notice, findDetail(notice, input.details)?.facts).closesAt ??
+    Number.MAX_SAFE_INTEGER;
   return pendingHousingNotices(input)
     .sort(
       // 상세가 아예 없는 공고가 먼저, 옛 규격 재정리는 그 뒤. 수도권 밖 분양은 임대가 밀리지 않도록 뒤에 세운다.

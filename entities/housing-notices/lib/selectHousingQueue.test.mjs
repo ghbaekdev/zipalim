@@ -238,3 +238,34 @@ test('a notice whose published detail says the application is over is not queued
     'closed',
   );
 });
+
+test('notices are ordered by the closing date in their published detail', () => {
+  const undated = (slug) => notice(slug, { startsOn: null, endsOn: null });
+  const [a, b] = [undated('a'), undated('b')];
+  const detail = (item, closesAt) => ({
+    ...schemaRow(item, 2),
+    brief_lead: null,
+    facts: { application: { opensAt: '2026-12-01', closesAt } },
+  });
+  const details = [detail(a, '2026-12-20'), detail(b, '2026-12-15')];
+  assert.deepEqual(slugs({ notices: [a, b], details }), ['b', 'a']);
+});
+
+test('a detail from earlier documents does not close the corrected notice', () => {
+  const dates = { startsOn: null, endsOn: null };
+  const corrected = notice('gh-1', dates);
+  const previous = {
+    ...schemaRow(notice('gh-1', { ...dates, pdfHash: 'b'.repeat(64) }), 2),
+    brief_lead: null,
+    facts: { application: { opensAt: '2026-12-01', closesAt: '2026-12-11' } },
+  };
+  assert.deepEqual(slugs({ notices: [corrected], details: [previous] }), ['gh-1']);
+  assert.equal(
+    submissionOutcome(
+      input({ notices: [corrected], details: [previous] }),
+      'gh-1',
+      housingDocumentVersion(corrected),
+    ),
+    'accept',
+  );
+});
