@@ -50,6 +50,23 @@ function isMySizeTier(label: string, size: number, dualIncome: boolean | null | 
   );
 }
 
+/**
+ * '맞벌이 120% 이하·출산자녀 가산 120% 이하'처럼 `·`로 나눈 조각 하나가 맞벌이 여부와 비율을
+ * 자녀 조건 없이 적은 구간인지. 다른 가구원 수를 적은 조각일 수 있어 'N인'이 있으면 뺀다.
+ */
+function hasCompleteSegment(label: string, dualIncome: boolean | null | undefined) {
+  if (dualIncome == null || namesBothKinds(label)) return false;
+  return label
+    .split('·')
+    .some(
+      (segment) =>
+        (dualIncome ? isDualTier(segment) : isNonDualTier(segment)) &&
+        /\d\s*%\s*이하/.test(segment) &&
+        !isChildTier(segment) &&
+        !/\d+인/.test(segment),
+    );
+}
+
 /** 구간 이름에 하나만 적힌 면적 조건. '60㎡ 이하' */
 function areaOf(label: string) {
   const areas = [...label.matchAll(/(\d+(?:\.\d+)?)\s*㎡\s*(이하|초과)/g)];
@@ -239,7 +256,7 @@ function compareIncome(
 
   // 자녀·맞벌이처럼 해당 여부를 모르는 구간은 혼자서 적합의 근거가 되지 않는다.
   const certain = known.filter(({ label }) => {
-    if (isMySizeTier(label, size, dualIncome)) return true;
+    if (isMySizeTier(label, size, dualIncome) || hasCompleteSegment(label, dualIncome)) return true;
     if (isChildTier(label)) return false;
     if (isNonDualTier(label)) return dualIncome === false;
     return (dualIncome && isDualTier(label)) || !/맞벌이|배우자/.test(label);

@@ -1188,3 +1188,34 @@ test('only a same-kind tier with an amount table is replaced', () => {
   assert.equal(status2(higher), '부적합');
   assert.equal(status2(higher, { pregnant: true }), '확인 필요');
 });
+
+test('a segment complete by itself settles the row for its kind', () => {
+  const fits = nonDualRow(3, 9_000_000, true);
+  assert.equal(fits.status, '적합');
+  assert.deepEqual(fits.comparison, { value: 9_000_000, limit: 9802115 });
+  assert.equal(fits.requirement, '맞벌이 3인 월 980만원 이하');
+  const open = nonDualRow(3, 10_000_000, true);
+  assert.deepEqual([open.status, open.comparison], ['확인 필요', undefined]);
+  // 2인이면 가구원 수를 적은 구간이 먼저다
+  assert.equal(nonDualRow(2, 6_200_000, true).comparison.limit, 7626151);
+  assert.equal(nonDualRow(2, 8_000_000, true).status, '확인 필요');
+  assert.equal(nonDualRow(2, 12_000_000, true).status, '부적합');
+
+  // 낮은 구간이 함께 있어 혼자 정하지 못하면 확인 필요로 남는다
+  const limit = (label, dualIncome) => {
+    const lower = tier('자녀 1명', { 3: 5_000_000 });
+    return nonDualRow(3, 6_000_000, dualIncome, [lower, tier(label, { 3: 7_000_000 })]).comparison
+      ?.limit;
+  };
+  assert.equal(limit('외벌이 100% 이하·출산자녀 가산 110% 이하', false), 7_000_000);
+  assert.equal(limit('맞벌이 120% 이하·출산자녀 가산 120% 이하', null), undefined);
+  for (const label of [
+    '맞벌이 출산자녀 2인 이상 가산 140% 이하',
+    '맞벌이 자녀 1명 120% 이하·태아 포함',
+    '맞벌이·출산자녀 가산 120% 이하',
+    '일반 120% 이하·맞벌이 출산자녀 가산 120% 이하',
+    '맞벌이 2인 가구 120% 이하·출산자녀 가산 120% 이하',
+    '외벌이 100% 이하·맞벌이 120% 이하·출산자녀 가산 120% 이하',
+  ])
+    assert.equal(limit(label, true), undefined, label);
+});
