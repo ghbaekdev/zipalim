@@ -55,7 +55,8 @@ export function housingFactsLine({
   ];
 }
 
-function formatDate(value: string, yearShown?: string) {
+/** YYYY-MM-DD[THH:mm] → YYYY.MM.DD(요일) HH:mm. yearShown과 같은 연도는 뺀다. */
+export function formatDate(value: string, yearShown?: string) {
   const [date, time] = value.split('T');
   const [year, month, day] = date.split('-');
   const weekday = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];

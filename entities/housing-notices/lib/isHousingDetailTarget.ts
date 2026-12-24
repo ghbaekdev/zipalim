@@ -6,7 +6,8 @@ import { MyhomePdfStatus } from '../model/myhomeCatalog.ts';
 import { MyhomeKind } from '../model/types.ts';
 import { housingApplicationPeriod } from './housingApplicationPeriod.ts';
 
-const UNDATED_DAYS = 60;
+/** 마감을 모르는 공고를 접수 중으로 볼 수 있는 공고일 이후 날수 */
+export const UNDATED_DAYS = 60;
 
 export function isCapitalArea(notice: Pick<MyhomeCatalogItem, 'regions'>) {
   return notice.regions.some((region) => /^(서울|경기|인천)/.test(region.trim()));

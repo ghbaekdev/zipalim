@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { noticePeriod } from './noticePeriod.ts';
+
+const notice = (fields) => ({
+  slug: 'gh-1',
+  kind: '임대',
+  title: '행복주택 입주자 모집',
+  supplyType: '행복주택',
+  pdfStatus: 'parsed',
+  startsOn: '2026-12-10',
+  endsOn: '2026-12-16',
+  ...fields,
+});
+const detail = (application = {}) => ({
+  facts: { application: { opensAt: null, closesAt: null, methods: [], ...application } },
+  sections: [],
+});
+const at = (time) => Date.parse(`${time}:00+09:00`);
+const badge = (fields, time, extra = null) => noticePeriod(notice(fields), extra, at(time)).badge;
+
+test('before opening the badge counts down to the start date', () => {
+  assert.deepEqual(noticePeriod(notice(), null, at('2026-12-06T12:00')), {
+    text: '2026.12.10(목) ~ 12.16(수)',
+    badge: 'D-4',
+  });
+});
+
+test('while open the badge counts Korean days to the deadline', () => {
+  assert.equal(badge({}, '2026-12-12T00:00'), 'D-4');
+  assert.equal(badge({}, '2026-12-12T23:59'), 'D-4');
+  assert.equal(badge({}, '2026-12-16T23:00'), 'D-DAY');
+});
+
+test('the deadline time from the document ends the badge', () => {
+  const extracted = detail({ opensAt: '2026-12-10', closesAt: '2026-12-16T16:00' });
+  assert.equal(badge({}, '2026-12-16T15:59', extracted), 'D-DAY');
+  assert.equal(badge({}, '2026-12-16T16:01', extracted), null);
+});
+
+test('a period with one end unknown only counts down to a known start', () => {
+  assert.equal(badge({ endsOn: null }, '2026-12-06T12:00'), 'D-4');
+  assert.equal(badge({ endsOn: null }, '2026-12-12T12:00'), null);
+  assert.equal(badge({ startsOn: null }, '2026-12-12T12:00'), null);
+});
+
+test('an unknown period asks to check and has no badge', () => {
+  const unknown = noticePeriod(
+    notice({ startsOn: null, endsOn: null }),
+    detail(),
+    at('2026-12-12T12:00'),
+  );
+  assert.deepEqual(unknown, { text: '확인 필요', badge: null });
+});
+
+test('a rolling notice ignores the catalog end date', () => {
+  // sale-1434의 2027-04-30은 목록 게시 기한일 수 있다.
+  const sale = notice({ title: '선착순 분양', startsOn: '2026-08-12', endsOn: '2027-04-30' });
+  assert.deepEqual(noticePeriod(sale, detail(), at('2026-12-24T12:00')), {
+    text: '2026.08.12(수)부터 · 마감일 없음',
+    badge: '선착순',
+  });
+});
+
+test('a rolling notice with no start date only says it has no deadline', () => {
+  const sale = notice({ title: '선착순 분양', startsOn: null, endsOn: null });
+  assert.deepEqual(noticePeriod(sale, detail(), at('2026-12-24T12:00')), {
+    text: '마감일 없음',
+    badge: '선착순',
+  });
+});
