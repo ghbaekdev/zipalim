@@ -12,6 +12,7 @@ const unit = (fields = {}) => ({
   depositKrw: 300_000_000,
   monthlyRentKrw: 0,
   salePriceKrw: null,
+  tiers: [],
   ...fields,
 });
 const place = (name, address, units = [unit()]) => ({ name, address, units, source: {} });
@@ -46,6 +47,22 @@ test('주소나 월세가 다르면 다른 집이고 key도 다르다', () => {
   ]);
   assert.equal(result.length, 3);
   assert.equal(new Set(result.map(({ key }) => key)).size, 3);
+});
+
+test('첫 금액이 같아도 소득 구간이 다르면 다른 집이다', () => {
+  const tier = (supplyType, depositKrw) => ({ supplyType, depositKrw, monthlyRentKrw: 0 });
+  const tiers = (second) => [tier('1순위', 300_000_000), tier('2순위', second)];
+  const result = homes([
+    place('수서', '서울특별시 강남구 수서동 1', [
+      unit({ tiers: tiers(400_000_000) }),
+      unit({ tiers: tiers(500_000_000) }),
+    ]),
+  ]);
+  assert.deepEqual(
+    result.map((home) => home.tiers),
+    [tiers(400_000_000), tiers(500_000_000)],
+  );
+  assert.equal(new Set(result.map(({ key }) => key)).size, 2);
 });
 
 test('지역은 시군구이고, 다른 시도에 같은 이름이 있으면 시도를 붙인다', () => {

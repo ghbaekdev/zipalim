@@ -57,6 +57,7 @@ import { housingApplicationStatus } from '@/entities/housing-notices/lib/housing
 import { housingDocuments } from '@/entities/housing-notices/lib/housingDocuments';
 import { housingNoticeJsonLd } from '@/entities/housing-notices/lib/housingNoticeJsonLd';
 import { isHousingDetailTarget } from '@/entities/housing-notices/lib/isHousingDetailTarget';
+import { mergeTieredUnits } from '@/entities/housing-notices/lib/mergeTieredUnits';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import type { HousingDetail, HousingFacts } from '@/entities/housing-notices/model/housingDetail';
 import { MyhomePdfStatus } from '@/entities/housing-notices/model/myhomeCatalog';
@@ -289,7 +290,7 @@ async function NoticeHomeFinder({ detail }: { detail: HousingDetail }) {
       : HomeFinderCard;
   return (
     <Finder
-      homes={toFinderHomes(detail.locations, geocoded)}
+      homes={toFinderHomes(mergeTieredUnits(detail.locations), geocoded)}
       basis={priceBasis(detail.facts.tenure)}
     />
   );

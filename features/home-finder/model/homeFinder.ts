@@ -1,3 +1,4 @@
+import type { PriceTierAmount } from '../../../entities/housing-notices/lib/mergeTieredUnits';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
 
 /** 공고 상세에서 집 찾기 카드의 위치와 제목. 목차도 같은 값을 쓴다. */
@@ -7,7 +8,7 @@ export const HOME_FINDER_SECTION = { id: 'home-finder', title: '내게 맞는 �
 export const PriceBasis = { DEPOSIT: 'deposit', RENT: 'rent' } as const;
 export type PriceBasis = (typeof PriceBasis)[keyof typeof PriceBasis];
 
-/** 단지·주소·면적·금액이 같은 줄을 합친 집 */
+/** 단지·주소·면적·금액·구간이 같은 줄을 합친 집 */
 export type FinderHome = {
   /** 목록 안에서 겹치지 않는다. */
   key: string;
@@ -17,6 +18,8 @@ export type FinderHome = {
   exclusiveAreaM2: number | null;
   depositKrw: number | null;
   monthlyRentKrw: number | null;
+  /** 소득 구간·순위별 금액. 금액이 하나인 집은 비어 있다. */
+  tiers: PriceTierAmount[];
   /** 정확한 좌표를 모르면 null */
   station: { name: string; distanceM: number } | null;
   /** 공고문 이름 그대로. 호수를 모르면 null */

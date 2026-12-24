@@ -1,4 +1,5 @@
 import type { GeocodedAddress } from '@/entities/geocoded-addresses/model/types';
+import type { NoticePlace } from '@/entities/housing-notices/lib/mergeTieredUnits';
 import type { HousingLocation } from '@/entities/housing-notices/model/housingDetail';
 
 import { normalizeAddress } from '../../../entities/geocoded-addresses/lib/normalizeAddress.ts';
@@ -6,20 +7,18 @@ import { toMapPlace } from '../../housing-map/lib/toMapPlace.ts';
 import type { FinderHome } from '../model/homeFinder';
 
 /** 공고의 단지·주택형 줄을 집 목록으로 만든다. 주소 사전이 비어 있으면 역 없이 만든다. */
-export function toFinderHomes(
-  locations: HousingLocation[],
-  geocoded: GeocodedAddress[],
-): FinderHome[] {
+export function toFinderHomes(places: NoticePlace[], geocoded: GeocodedAddress[]): FinderHome[] {
   const dictionary = new Map(geocoded.map((entry) => [normalizeAddress(entry.address), entry]));
-  const regionName = regionNames(locations);
+  const regionName = regionNames(places);
   const homes = new Map<string, FinderHome>();
-  for (const { name, address, units } of locations) {
+  for (const { name, address, units } of places) {
     const { station } = toMapPlace(
       { name, address, units: [], sourcePage: null },
       dictionary.get(normalizeAddress(address)),
     );
-    for (const { supplyType, exclusiveAreaM2, count, depositKrw, monthlyRentKrw } of units) {
-      const amounts = { exclusiveAreaM2, depositKrw, monthlyRentKrw };
+    for (const { supplyType, count, ...unit } of units) {
+      const { exclusiveAreaM2, depositKrw, monthlyRentKrw, tiers } = unit;
+      const amounts = { exclusiveAreaM2, depositKrw, monthlyRentKrw, tiers };
       const key = JSON.stringify([name, address, ...Object.values(amounts)]);
       const home = homes.get(key) ?? {
         key,
