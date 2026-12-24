@@ -1,31 +1,14 @@
-import type { HousingDetail } from '@/entities/housing-notices/model/housingDetail';
+import { HOME_FINDER_SECTION } from '../../../features/home-finder/model/homeFinder.ts';
+import type { QuestionGroup } from './questionGroups';
 
-import type { TocItem } from '@/shared/ui/PageToc';
-
-import type { DetailExtra, DetailExtras } from './detailExtras';
-import { placeExtras } from './detailExtras.ts';
-
-const toItem = ({ id, title }: DetailExtra): TocItem => ({ id, label: title });
-
-/** 상세 화면에 나오는 순서와 같다. */
+/** 본문 위의 탭. 화면에 나오는 순서와 같다. */
 export function housingDetailToc(
-  { sections, unresolved }: Pick<HousingDetail, 'sections' | 'unresolved'>,
-  { match = true, ...extras }: Partial<DetailExtras> & { match?: boolean } = {},
-): TocItem[] {
-  const { lead, after } = placeExtras(sections, extras);
+  groups: QuestionGroup[],
+  { homeFinder }: { homeFinder: boolean },
+): { id: string; label: string }[] {
   return [
-    { id: 'notice-overview', label: '한눈에 보기' },
-    { id: 'detail-summary', label: '핵심 요약' },
-    ...(match ? [{ id: 'housing-match', label: '내 조건과 비교' }] : []),
-    ...lead.map(toItem),
-    ...sections.flatMap(({ id, title }, index) => {
-      const extra = after[id];
-      return [
-        { id: `detail-${id}`, label: title, number: String(index + 1).padStart(2, '0') },
-        ...(extra ? [toItem(extra)] : []),
-      ];
-    }),
-    ...(unresolved.length ? [{ id: 'detail-unresolved', label: '확인하지 못한 내용' }] : []),
-    { id: 'housing-support', label: '함께 볼 주거비 지원' },
+    { id: 'detail-summary', label: '요약' },
+    ...(homeFinder ? [{ id: HOME_FINDER_SECTION.id, label: '집 찾기' }] : []),
+    ...groups.map(({ id, tab }) => ({ id, label: tab })),
   ];
 }

@@ -2,7 +2,7 @@ import { ArrowLeft, ChevronDown } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
+import { cache, Suspense } from 'react';
 
 import HousingNoticeCatalogView from '@/views/housing-notices/ui/HousingNoticeCatalogView';
 
@@ -10,6 +10,7 @@ import HousingBenefitResults from '@/widgets/benefit-results/ui/HousingBenefitRe
 import LocationPreview from '@/widgets/housing-map-panels/ui/LocationPreview';
 import { assessmentSources } from '@/widgets/housing-notice-details/lib/assessmentSources';
 import HousingAssessmentPanel from '@/widgets/housing-notice-details/ui/HousingAssessmentPanel';
+import MatchHeadline from '@/widgets/housing-notice-details/ui/MatchHeadline';
 
 import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
 import { toFinderHomes } from '@/features/home-finder/lib/toFinderHomes';
@@ -47,6 +48,7 @@ import {
 import { getGeocodedAddresses } from '@/entities/geocoded-addresses/api/getGeocodedAddresses';
 import { getHouseholdProfile } from '@/entities/household-profiles/api/getHouseholdProfile';
 import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/getViewerHouseholdProfile';
+import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
 import { getHousingDetail } from '@/entities/housing-notices/api/getHousingDetail';
 import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
@@ -58,9 +60,10 @@ import { housingDocuments } from '@/entities/housing-notices/lib/housingDocument
 import { housingNoticeJsonLd } from '@/entities/housing-notices/lib/housingNoticeJsonLd';
 import { isHousingDetailTarget } from '@/entities/housing-notices/lib/isHousingDetailTarget';
 import { mergeTieredUnits } from '@/entities/housing-notices/lib/mergeTieredUnits';
+import { noticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
+import { NoticeState, noticeState } from '@/entities/housing-notices/lib/noticeState';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import type { HousingDetail, HousingFacts } from '@/entities/housing-notices/model/housingDetail';
-import { MyhomePdfStatus } from '@/entities/housing-notices/model/myhomeCatalog';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import { MyhomeKind } from '@/entities/housing-notices/model/types';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
@@ -116,20 +119,20 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
   const [now, row] = await Promise.all([requestTime(), getHousingDetail(notice).catch(() => null)]);
   const detail = row?.result;
   const applicationStatus = housingApplicationStatus(notice, detail?.facts, now);
+  const upcoming = applicationStatus === ApplicationStatus.UPCOMING;
+  const state = noticeState({ notice, detail, loadFailed: row === null, now });
+  const cancelled = state === NoticeState.CANCELLED;
   // 끝났거나 취소된 공고는 비교하지 않는다. 상세를 읽지 못했으면 정리 전이라고 말하지 않게 뺀다.
   const comparable =
-    applicationStatus !== ApplicationStatus.CLOSED &&
-    notice.pdfStatus !== MyhomePdfStatus.CANCELLED &&
-    row !== null &&
-    (detail || isHousingDetailTarget(notice, null, now));
-  const saveControl = (
-    <Suspense fallback={<Skeleton className="h-11 w-36 rounded-xl" />}>
-      <NoticeSaveControl slug={notice.slug} relatedSlugs={relatedSlugs} />
-    </Suspense>
-  );
+    state === NoticeState.ACTIVE ||
+    state === NoticeState.PREPARING ||
+    (state === NoticeState.CORRECTING && isHousingDetailTarget(notice, null, now));
+  // 취소·정정 중인 공고의 기간은 옛 값일 수 있어 보여주지 않는다.
+  const period =
+    cancelled || state === NoticeState.CORRECTING ? null : noticePeriod(notice, detail, now);
   const share = {
     title: notice.title,
-    period: formatHousingPeriod(notice, detail?.facts),
+    period: formatHousingPeriod(notice, detail?.facts) && period?.text,
     path: canonicalHousingNoticePath(notice),
     appKey: process.env.KAKAO_JAVASCRIPT_KEY,
   };
@@ -169,24 +172,32 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
       <HousingNoticeCatalogView
         notice={notice}
         detail={detail}
-        detailMessage={
-          row === null
-            ? '공고 상세를 불러오지 못했어요. 새로고침해 주세요.'
-            : missingDetail(notice, now)
-        }
+        state={state}
         applicationStatus={applicationStatus}
+        period={period}
+        listPath={listPath(notice)}
         backLink={
           <Suspense fallback={<NoticeListLink href={listPath(notice)} />}>
             <NoticeListReturn notice={notice} searchParams={searchParams} />
           </Suspense>
         }
-        saveControl={saveControl}
-        shareControl={<ShareNoticeButton {...share} />}
+        controls={
+          <>
+            {!cancelled && (
+              <Suspense fallback={<Skeleton className="h-12 rounded-xl" />}>
+                <NoticeSaveControl slug={notice.slug} relatedSlugs={relatedSlugs} />
+              </Suspense>
+            )}
+            <ShareNoticeButton {...share} />
+          </>
+        }
         barControls={
           <>
-            <Suspense fallback={<Skeleton className="size-13 rounded-[0.875rem]" />}>
-              <NoticeSaveControl slug={notice.slug} relatedSlugs={relatedSlugs} compact />
-            </Suspense>
+            {!cancelled && (
+              <Suspense fallback={<Skeleton className="size-13 rounded-[0.875rem]" />}>
+                <NoticeSaveControl slug={notice.slug} relatedSlugs={relatedSlugs} compact />
+              </Suspense>
+            )}
             <ShareNoticeButton {...share} compact />
           </>
         }
@@ -202,6 +213,14 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
             <NoticeCalendarButton slug={notice.slug} now={now} />
           </Suspense>
         }
+        matchLine={
+          comparable &&
+          detail && (
+            <Suspense fallback={<Skeleton className="h-13 rounded-[0.875rem] lg:hidden" />}>
+              <NoticeMatchLine notice={notice} detail={detail} upcoming={upcoming} now={now} />
+            </Suspense>
+          )
+        }
         comparison={
           comparable && (
             // 상세가 없으면 조건이 없는 사람에게는 카드가 없으므로 자리를 잡아 두지 않는다.
@@ -209,7 +228,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
               <NoticeAssessment
                 notice={notice}
                 detail={detail}
-                upcoming={applicationStatus === ApplicationStatus.UPCOMING}
+                upcoming={upcoming}
                 relatedSlugs={relatedSlugs}
                 now={now}
                 searchParams={searchParams}
@@ -318,22 +337,13 @@ async function NoticeCalendarButton({ slug, now }: { slug: string; now: number }
   return href ? <NoticeCalendarLink href={href} /> : null;
 }
 
-function missingDetail(notice: MyhomeCatalogItem, now: number) {
-  if (notice.pdfStatus === MyhomePdfStatus.CANCELLED) return '취소된 공고예요.';
-  if (notice.pdfStatus === MyhomePdfStatus.CORRECTION_PENDING)
-    return '정정공고의 최신 내용을 확인하고 있어요.';
-  return isHousingDetailTarget(notice, null, now) && housingDocuments(notice).length
-    ? '상세 정리 준비 중이에요. 그동안 공식 공고문에서 확인해 주세요.'
-    : '자세한 내용은 공식 공고문에서 확인해 주세요.';
-}
-
 /** 잠긴 카드와 높이를 맞춘다. */
 function AssessmentLoading() {
   return (
     <section
       id="housing-match"
       aria-labelledby="housing-match-heading"
-      className="bg-hub-filter-blue-surface min-h-[30.75rem] scroll-mt-4 rounded-[1.25rem] p-5 sm:min-h-[30.375rem] sm:rounded-3xl sm:p-8"
+      className="bg-hub-filter-blue-surface min-h-[30.75rem] scroll-mt-4 rounded-[1.25rem] p-5 sm:min-h-[30.375rem] sm:rounded-3xl sm:p-8 lg:p-5"
     >
       <h2 id="housing-match-heading" className="text-hub-blue-ink text-sm font-bold">
         내 조건과 비교
@@ -428,6 +438,36 @@ type NoticeAssessmentProps = Pick<NoticeBenefitsProps, 'notice' | 'now' | 'searc
   relatedSlugs: string[];
 };
 
+/** 머리의 한 줄과 내 조건 카드가 함께 쓴다. 조건이 없으면 profile이 null, 읽지 못하면 undefined다. */
+const getViewer = cache(async function getViewer() {
+  const account = await getCurrentAccount();
+  const profile = await getViewerHouseholdProfile(account?.id).catch(() => undefined);
+  return { account, profile };
+});
+
+type AssessmentInput = Pick<NoticeAssessmentProps, 'notice' | 'detail' | 'now'>;
+
+function assessForViewer({ notice, detail, now }: AssessmentInput, profile: HouseholdProfile) {
+  return keepAskableConditions(
+    assessHousingNotice(
+      detail?.facts,
+      profile,
+      notice.announceDate ?? koreanToday(now),
+      notice.regions,
+    ),
+    profile,
+  );
+}
+
+/** 조건을 읽지 못하면 아래 카드가 알리므로 뺀다. */
+async function NoticeMatchLine({ upcoming, ...input }: AssessmentInput & { upcoming: boolean }) {
+  const { profile } = await getViewer();
+  if (profile === undefined) return null;
+  return (
+    <MatchHeadline assessment={profile && assessForViewer(input, profile)} upcoming={upcoming} />
+  );
+}
+
 async function NoticeAssessment({
   notice,
   detail,
@@ -436,8 +476,10 @@ async function NoticeAssessment({
   now,
   searchParams,
 }: NoticeAssessmentProps) {
-  const [account, params] = await Promise.all([getCurrentAccount(), readListParams(searchParams)]);
-  const profile = await getViewerHouseholdProfile(account?.id).catch(() => undefined);
+  const [{ account, profile }, params] = await Promise.all([
+    getViewer(),
+    readListParams(searchParams),
+  ]);
   if (profile === undefined)
     return (
       <p id="housing-match" role="status" className="scroll-mt-4">
@@ -448,18 +490,7 @@ async function NoticeAssessment({
   const matchPath = `${housingNoticePath(notice.slug)}${params.size ? `?${params}` : ''}#housing-match`;
   return (
     <HousingAssessmentPanel
-      assessment={
-        profile &&
-        keepAskableConditions(
-          assessHousingNotice(
-            detail?.facts,
-            profile,
-            notice.announceDate ?? koreanToday(now),
-            notice.regions,
-          ),
-          profile,
-        )
-      }
+      assessment={profile && assessForViewer({ notice, detail, now }, profile)}
       hasDetail={Boolean(detail)}
       upcoming={upcoming}
       supplier={notice.supplier}

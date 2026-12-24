@@ -34,7 +34,8 @@ export function noticePeriod(
   detail: HousingDetail | null | undefined,
   now: number,
 ): { text: string; badge: string | null } {
-  if (isRollingNotice(notice, detail)) {
+  const closed = housingApplicationStatus(notice, detail?.facts, now) === ApplicationStatus.CLOSED;
+  if (!closed && isRollingNotice(notice, detail)) {
     // 카탈로그의 마감일은 목록 게시 기한일 수 있어 쓰지 않는다.
     const { opensAt } = housingApplicationDates(notice, detail?.facts);
     const text = opensAt ? `${formatDate(opensAt)}부터 · 마감일 없음` : '마감일 없음';

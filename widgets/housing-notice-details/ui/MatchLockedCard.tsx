@@ -23,7 +23,7 @@ export default function MatchLockedCard({ conditionPath, loginHref }: Props) {
     <section
       id="housing-match"
       aria-labelledby="housing-match-heading"
-      className="bg-hub-filter-blue-surface scroll-mt-4 rounded-[1.25rem] p-5 sm:rounded-3xl sm:p-8"
+      className="bg-hub-filter-blue-surface scroll-mt-4 rounded-[1.25rem] p-5 sm:rounded-3xl sm:p-8 lg:p-5"
     >
       <p className="text-hub-blue-ink flex items-center gap-1.5 text-sm font-bold">
         <LockKeyhole aria-hidden="true" className="size-4" />내 조건과 비교

@@ -107,6 +107,10 @@ app → views → widgets → features → entities → shared
 | 지원 혜택 필터 상태·순수 필터    | `features/benefit-filters/model/useBenefitFilters.ts`, `lib/filterBenefits.ts`           |
 | 지원 혜택 목록 조합·한 줄        | `views/benefits/ui/BenefitsCatalog.tsx`, `widgets/benefit-results/ui/BenefitRow.tsx`     |
 | 공고 상세 "내 조건과 비교"       | `widgets/housing-notice-details/ui/HousingAssessmentPanel.tsx`                           |
+| 공고 상세 배치                   | `views/housing-notices/ui/HousingNoticeCatalogView.tsx`                                  |
+| 공고 상세의 질문별 묶음          | `widgets/housing-notice-details/lib/questionGroups.ts`                                   |
+| 공고 상태별 화면 구분            | `entities/housing-notices/lib/noticeState.ts`                                            |
+| 본문 위 탭·현재 섹션             | `shared/ui/PageTabs.tsx`, `shared/lib/useCurrentSection.ts`                              |
 | 로그인 전 조건(쿠키) 읽기·검증   | `entities/household-profiles/lib/guestConditions.ts`, `api/getViewerHouseholdProfile.ts` |
 | 임대 목록 공고·저장 slug 변환    | `entities/housing-notices/lib/listRentalNotices.ts`, `toCurrentSavedSlugs.ts`            |
 | 캘린더 날짜별 공고·주소 파라미터 | `features/notice-calendar/lib/toCalendarNotices.ts`, `lib/calendarSearchParams.ts`       |

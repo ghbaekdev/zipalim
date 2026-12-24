@@ -84,7 +84,7 @@ function RentBar({ name, point, maxRentKrw }: RentBarProps) {
         </p>
         <span aria-hidden="true" className="mt-1 block h-2 rounded-full bg-white">
           <span
-            className="bg-hub-filter-blue-hover block h-full rounded-full"
+            className="bg-hub-control block h-full rounded-full"
             style={{ width: `${maxRentKrw ? (rentKrw / maxRentKrw) * 100 : 0}%` }}
           />
         </span>

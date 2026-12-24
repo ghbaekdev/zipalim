@@ -20,6 +20,11 @@ test('위쪽 기준선을 지난 마지막 섹션이 현재 위치다', () => {
   assert.equal(currentSection(sections(290), viewport()), 'b');
 });
 
+test('위에 고정된 막대가 있으면 기준선을 그만큼 내린다', () => {
+  assert.equal(currentSection(sections(180), viewport()), 'a');
+  assert.equal(currentSection(sections(180), viewport({ offset: 120 })), 'b');
+});
+
 test('끝까지 내리면 마지막 항목이 현재 위치다', () => {
   assert.equal(currentSection(sections(500), viewport({ remaining: 0 })), 'd');
 });

@@ -70,3 +70,11 @@ test('a rolling notice with no start date only says it has no deadline', () => {
     badge: '선착순',
   });
 });
+
+test('a closed rolling notice no longer says it takes applications without a deadline', () => {
+  const sale = notice({ title: '선착순 분양', startsOn: '2026-08-12', endsOn: '2026-12-20' });
+  assert.deepEqual(noticePeriod(sale, detail(), at('2026-12-24T12:00')), {
+    text: '2026.08.12(수) ~ 12.20(일)',
+    badge: null,
+  });
+});

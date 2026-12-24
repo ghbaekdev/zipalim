@@ -94,7 +94,7 @@ export default function MatchResultCard({
     >
       <div
         className={cn(
-          'p-5 text-white sm:px-8 sm:py-7',
+          'p-5 text-white sm:px-8 sm:py-7 lg:p-5',
           tone === MatchTone.BLOCKED ? 'bg-hub-ink' : 'bg-hub-filter-blue',
         )}
       >
@@ -125,7 +125,7 @@ export default function MatchResultCard({
           </div>
         )}
       </div>
-      <div className="px-5 pt-2 pb-3 sm:px-8 sm:pb-5">
+      <div className="px-5 pt-2 pb-3 sm:px-8 sm:pb-5 lg:px-5 lg:pb-3">
         {items.length > 0 && (
           <ul className="divide-hub-canvas divide-y">
             {items.map((item) => (
@@ -144,7 +144,7 @@ export default function MatchResultCard({
         </Link>
       </div>
       {loginHref && (
-        <div className="bg-hub-filter-blue-surface px-5 pt-4 pb-2 sm:px-8">
+        <div className="bg-hub-filter-blue-surface px-5 pt-4 pb-2 sm:px-8 lg:px-5">
           <p className="text-sm leading-relaxed">
             지금 조건은 이 브라우저에만 있어요. 로그인하면 저장하고 새 공고 알림도 받을 수 있어요.
           </p>

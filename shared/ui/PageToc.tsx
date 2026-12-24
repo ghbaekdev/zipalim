@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef } from 'react';
 
-import { currentSection } from '@/shared/lib/currentSection';
+import { useCurrentSection } from '@/shared/lib/useCurrentSection';
 
 export type TocItem = {
   /** 이동할 요소의 id */
@@ -16,11 +16,7 @@ type Props = { title: string; items: TocItem[] };
 /** 넓은 화면에서 본문 왼쪽에 고정되는 목차. hub-detail 안에 본문과 나란히 둔다. */
 export default function PageToc({ title, items }: Props) {
   const navRef = useRef<HTMLElement>(null);
-  const current = useSyncExternalStore(
-    subscribe,
-    () => readCurrent(items),
-    () => items[0]?.id,
-  );
+  const current = useCurrentSection(items.map(({ id }) => id));
 
   // 목차가 화면보다 길 때 현재 항목이 보이게 목차만 움직인다.
   useEffect(() => {
@@ -55,28 +51,5 @@ export default function PageToc({ title, items }: Props) {
         ))}
       </ol>
     </nav>
-  );
-}
-
-const events = ['scroll', 'resize', 'hashchange'] as const;
-
-function subscribe(onChange: () => void) {
-  events.forEach((event) => window.addEventListener(event, onChange, { passive: true }));
-  return () => events.forEach((event) => window.removeEventListener(event, onChange));
-}
-
-function readCurrent(items: TocItem[]) {
-  const { scrollHeight, clientHeight } = document.documentElement;
-  return currentSection(
-    // 늦게 도착하는 섹션은 아직 화면에 없을 수 있다.
-    items.flatMap(({ id }) => {
-      const element = document.getElementById(id);
-      return element ? [{ id, top: element.getBoundingClientRect().top }] : [];
-    }),
-    {
-      height: clientHeight,
-      remaining: scrollHeight - clientHeight - window.scrollY,
-      hash: window.location.hash.slice(1),
-    },
   );
 }
