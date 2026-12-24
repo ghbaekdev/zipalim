@@ -14,10 +14,14 @@
 
 [1단계의 Global Constraints](2026-12-24-notice-detail-1-match.md#global-constraints)를 그대로 따른다. 더해서:
 
-- Task 1~4는 한 브랜치(`feat/notice-brief`)로 한 번에 배포한다. 14:00(한국 시각) 작업이 도는 시간은 피한다. 중간 커밋을 따로 배포하지 않는다.
+- Task 1~8은 한 브랜치(`feat/notice-brief`)로 한 번에 배포한다. 14:00(한국 시각) 작업이 도는 시간은 피한다. 중간 커밋을 따로 배포하지 않는다.
 - `HOUSING_DETAIL_SCHEMA`는 2로 둔다. Muse 예약과 `muse-daily.md`는 바꾸지 않는다.
 - 새로 받는 결과에는 `brief`가 필수이고, 읽을 때는 없어도 된다.
 - 운영 DB에 직접 쓰지 않는다. 배포와 Muse 채팅 문장 보내기는 사용자가 한다.
+
+### 2단계를 마치고 더한 것 (2026-12-25)
+
+- 내부 용어가 섞인 문장의 거절과 숨김(Task 4), 쉬운 말과 마이너스옵션 지시(Task 5), 지도의 "부터"(Task 7), 청년의 소득별 금액(Task 8). 이유와 규칙은 스펙의 "3단계에 더한 것"에 있다.
 
 ### 스펙에 없어서 더한 것
 
@@ -91,12 +95,13 @@ type Report = {
   checkSource: (where: string, source: unknown) => void;
 };
 checkHousingBrief(brief: unknown, result: { facts: unknown; locations: unknown }, report: Report): void
-checkHousingDetail(result, notice, options?: { requireBrief?: boolean })   // 기본 true
+/** alreadyPublished: 이미 게시된 결과를 다시 검사할 때. brief가 없어도 되고(Task 2), 내부 용어도 보지 않는다(Task 4) */
+checkHousingDetail(result, notice, options?: { alreadyPublished?: boolean })   // 기본 false
 ```
 
 오류로 거절:
 
-- `brief`가 객체가 아님(`requireBrief: false`면 없거나 null인 것은 통과), 스펙의 11개 키 중 빠진 키가 있음.
+- `brief`가 객체가 아님(`alreadyPublished`면 없거나 null인 것은 통과), 스펙의 11개 키 중 빠진 키가 있음.
 - `lead`가 비었거나 200자 초과, `points`가 2~4개가 아니거나 `label`이 상수에 없거나 `text`가 120자 초과, `questions`·`selfChecks`가 3개 초과, 필요한 문자열이 빔.
 - `contractDepositPercent.value`와 `support.ratePercent`가 0 초과 100 이하가 아님. `depositOptions.percent`도 같다.
 - `source`가 필요한 항목에 없거나 쪽 번호가 범위 밖.
@@ -114,7 +119,7 @@ checkHousingDetail(result, notice, options?: { requireBrief?: boolean })   // �
 test('a new result needs a brief but an old one can still be rechecked', () => {
   const old = validResult((result) => delete result.brief);
   assert.match(checkHousingDetail(old, notice).errors.join(), /brief/);
-  assert.deepEqual(checkHousingDetail(old, notice, { requireBrief: false }).errors, []);
+  assert.deepEqual(checkHousingDetail(old, notice, { alreadyPublished: true }).errors, []);
 });
 
 test('a track must point at labels that exist in facts', () => {
@@ -131,7 +136,7 @@ test('a track must point at labels that exist in facts', () => {
 ```
 
 - [ ] **Step 2:** `node --test entities/housing-notices/lib/check*.test.mjs` → FAIL. 구현한 뒤 PASS. 규격이 어긋난 어떤 값에도 예외를 던지지 않는다(`brief`를 `[]`, `'x'`, `1`로 바꿔 단언).
-- [ ] **Step 3:** `rent-conversions.mjs`의 호출에 `{ requireBrief: false }`를 넘긴다. `node --test scripts/myhome/*.test.mjs` → PASS.
+- [ ] **Step 3:** `rent-conversions.mjs`의 호출에 `{ alreadyPublished: true }`를 넘긴다. `node --test scripts/myhome/*.test.mjs` → PASS.
 - [ ] **Step 4:** `git commit -m "feat(housing): check the notice brief against facts and homes"`
 
 ---
@@ -192,7 +197,37 @@ test('rejections before the published detail do not use up new attempts', () => 
 
 ---
 
-### Task 4: Muse 프롬프트와 문서
+### Task 4: 내부 용어와 마이너스옵션 금액 검사
+
+**Files:**
+
+- Create: `entities/housing-notices/lib/internalTerms.ts`
+- Modify: `entities/housing-notices/lib/checkHousingDetail.ts`, `entities/housing-notices/lib/checkHousingBrief.ts`, `views/housing-notices/ui/HousingNoticeCatalogView.tsx`과 전환 안내(`conversion.notes`)를 화면에 넘기는 곳
+- Test: `entities/housing-notices/lib/internalTerms.test.mjs`, `checkHousingDetail.test.mjs`, `checkHousingBrief.test.mjs`
+
+**Interfaces:**
+
+```ts
+/** 문장에 섞인 규격의 필드 이름과 null·true·false. 없으면 [] */
+internalTerms(text: string): string[]
+/** 내부 용어가 섞인 문장을 뺀다 */
+withoutInternalTerms(texts: string[]): string[]
+```
+
+- 필드 이름은 `HousingDetail`의 영어 이름이다: `locations`, `units`, `facts`, `costs`, `count`, `assets`, `income`, `incomeAssets`, `conversion`, `salePriceKrw`, `maxRentShare`, `recruitUnits`, `brief` 등. `facts.ageRange`처럼 점으로 이은 것도 잡는다. 앞뒤가 영문자면 다른 낱말이다.
+- `min`·`max`·`name`·`title`·`page`·`label`·`source`·`text`처럼 단지 이름이나 보통 문장에 나올 수 있는 낱말은 혼자서는 잡지 않는다. 웹 주소와 이메일 안의 글자, `PDF`, `TYPE`, `THE STUDIO 163`, `59A`, `jpg`도 잡지 않는다.
+- `checkHousingDetail`은 `summary`, `unresolved`, `facts.conversion.notes`, `facts.residency.note`와 `brief`의 화면에 나오는 모든 문장에 내부 용어가 있으면 거절한다. 오류에는 자리와 잡힌 낱말, "신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요."를 적는다. `alreadyPublished`면 보지 않는다. `sections`는 보지 않는다.
+- 분양이고 모든 집에 `salePriceKrw`가 있는데 `facts.costs.salePriceMinKrw`가 그중 가장 낮은 금액보다 낮으면 거절한다. 마이너스옵션 금액을 최저가로 적은 경우다. `alreadyPublished`면 보지 않는다.
+- 화면은 `unresolved`와 `conversion.notes`에서 내부 용어가 든 문장을 뺀다. 남은 것이 없으면 카드나 목록도 뺀다. 저장된 자료와 대기 목록 판정은 그대로 둔다.
+
+- [ ] **Step 1: 실패하는 테스트.** 위 규칙마다 하나씩. 잡는 예는 실제 문장을 쓴다: "locations의 공급대상별 count를 나누어 적을 수 없어 null로 두었어요.", "facts.ageRange의 min·max를 null로 뒀어요." 잡지 않는 예: "주택형별 평면도는 이 PDF에서는 확인하지 못했어요.", "jpg, png, pdf 중 하나로 적혀 있어", "THE STUDIO 163", "https://apply.lh.or.kr/units/notes".
+- [ ] **Step 2:** `node --test entities/housing-notices/lib/internalTerms.test.mjs entities/housing-notices/lib/check*.test.mjs` → FAIL. 구현한 뒤 PASS.
+- [ ] **Step 3:** 저장된 상세 86건(읽기 전용 사본)에 돌려 잡힌 문장과 잡히지 않은 영문 문장, 마이너스옵션 검사에 걸리는 공고를 보고서에 적는다. 잘못 걸리는 공고가 있으면 규칙을 좁힌다.
+- [ ] **Step 4:** `git commit -m "feat(housing): keep internal field names out of what readers see"`
+
+---
+
+### Task 5: Muse 프롬프트와 문서
 
 **Files:**
 
@@ -205,17 +240,18 @@ test('rejections before the published detail do not use up new attempts', () => 
   - `TrackRequirement`, `PaymentWhen`, `HomeSelection`, `BriefPointLabel`의 모든 값과 `HousingBrief`의 11개 키가 본문에 나온다.
 - [ ] **Step 2:** `node --test entities/housing-notices/lib/museTask.test.mjs` → FAIL.
 - [ ] **Step 3:** 스펙의 "`muse-task.md`에 넣을 문구" 세 가지를 글자 그대로 넣는다. (1) "순서" 4번 바꾸기, (2) 예시의 `"unresolved": [],` 바로 위에 `brief` 줄 넣기, (3) 파일 끝에 `### 화면용 요약 \`brief\`` 전체 붙이기. 스펙의 문구가 Task 2의 검사와 어긋나면 문구가 아니라 검사를 고친다.
+- [ ] **Step 3-1:** 스펙의 "3단계에 더한 것" 중 `muse-task.md`에 넣을 두 문구를 적힌 자리에 그대로 넣고, 본문에 있는지 테스트로 단언한다.
 - [ ] **Step 4:** `pnpm exec prettier --check entities/housing-notices/data/muse-task.md docs/commands.md`를 통과시키되, 바뀐 뒤에도 문구가 스펙과 같은지 diff로 본다.
 - [ ] **Step 5:** `docs/commands.md`의 Muse 절에 더한다: `brief`가 없는 접수 중·예정 공고는 상세 없는 공고 뒤에 다시 줄을 선다, 옛 상세는 새 결과가 통과할 때까지 화면과 지도에 남는다, 세 번 거절되면 `summary`를 계속 쓴다, 마감된 공고는 다시 정리하지 않는다, 바로 돌리려면 보낼 문장(스펙의 "Muse 채팅에 보낼 문장").
 - [ ] **Step 6:** 테스트 → PASS. `git commit -m "feat(muse): ask for a brief of every notice"`
 
 ---
 
-### Task 5: 요약 카드와 직접 확인할 조건
+### Task 6: 요약 카드와 직접 확인할 조건
 
 **Files:**
 
-- Modify: `widgets/housing-notice-details/ui/NoticeSummaryCard.tsx`, `MatchResultCard.tsx`, `HousingAssessmentPanel.tsx`, `features/home-finder/ui/HomeList.tsx`, `app/housing/[slug]/page.tsx`
+- Modify: `widgets/housing-notice-details/ui/NoticeSummaryCard.tsx`, `MatchResultCard.tsx`, `HousingAssessmentPanel.tsx`, `features/home-finder/ui/HomeList.tsx`와 그 위의 `HomeFinderCard.tsx`, `views/housing-notices/ui/HousingNoticeCatalogView.tsx`, `app/housing/[slug]/page.tsx`
 - Create: `widgets/housing-notice-details/ui/SelfCheckList.tsx`, `entities/housing-notices/lib/contractDeposit.ts`
 - Test: `entities/housing-notices/lib/contractDeposit.test.mjs`
 
@@ -227,16 +263,56 @@ test('rejections before the published detail do not use up new attempts', () => 
 - [ ] **Step 1:** `contractDeposit` 테스트: 255,060,000원의 10% → `계약금 약 2,551만원`, 금액이나 비율이 null → `null`, 결과가 1만원 미만 → `null`. FAIL → 구현 → PASS.
 - [ ] **Step 2: 요약 카드.** `brief`가 있으면 `lead`, `points`(이름표·문장·쪽 링크), `이런 점이 궁금하다면`과 `questions`(`details`로 접되 HTML에 둔다), `AI가 공고문을 읽고 정리했어요. 쪽 번호를 누르면 원문이 열려요.`를 보여준다. 쪽 링크의 이름은 `p.3`, 접근성 이름은 `원문 3쪽 열기`다. 질문이 없으면 제목도 뺀다. `brief`가 없으면 2단계 화면 그대로다.
 - [ ] **Step 3: 내 조건 카드.** `selfChecks`가 있으면 항목 아래 `이 조건은 직접 확인해 주세요`에 제목·설명·쪽 링크를 최대 3개 적는다. "N개 중 N개"에는 넣지 않는다. 부적합이면 보여주지 않는다. `selfChecks`가 있으면 모두 적합일 때의 설명을 `N개 조건이 맞아요. 직접 확인할 조건이 남아 있어요.`로 바꾼다.
-- [ ] **Step 4: 집 찾기.** 전세와 월세의 보증금 아래에 `contractDeposit`을 적는다.
+- [ ] **Step 4: 집 찾기.** 전세와 월세의 보증금 아래에 `contractDeposit`을 적는다. 금액 구간이 여럿이라 보증금이 하나로 정해지지 않는 집에는 적지 않는다.
 - [ ] **Step 5:** 로컬에서 `brief`를 넣은 상세를 임시로 읽게 해 390px와 1440px로 본 뒤 되돌린다. `brief` 없는 `rent-21681`이 전과 같다. 전체 점검과 `pnpm build` → PASS.
 - [ ] **Step 6:** `git commit -m "feat(housing): show sourced points and questions in the summary"`
 
 ---
 
-### Task 6: 배포와 확인
+### Task 7: 지도의 최저가
+
+**Files:**
+
+- Modify: `features/housing-map/model/types.ts`, `features/housing-map/lib/toMapNotices.ts`, `features/housing-map/lib/describeMapNotice.ts`, `features/housing-map/ui/MapNoticePanel.tsx`
+- Test: `features/housing-map/lib/describeMapNotice.test.mjs`, `toMapNotices.test.mjs`
+
+분양 공고가 층마다 다른 금액 중 가장 낮은 것만 저장했으면(`listsLowestOnly`) 지도 목록의 "분양가 A~B"를 "분양가 A부터"로, 공고 창의 주택형별 금액에도 "부터"를 붙인다. 판정은 `figureText.ts`의 `listsLowestOnly`를 그대로 쓰고 `toMapNotices`에서 한 번만 계산해 `MapNotice`에 담는다. 청약홈 공고(최고가를 저장함)와 임대는 바뀌지 않는다.
+
+- [ ] **Step 1: 실패하는 테스트.** `sale-1539` 모양(집에는 4억 6,762만~6억, 공고 최고가는 7억 2,516만) → "분양가 4억 6,762만부터". 공고 최고가가 집의 최고가와 같거나 없음 → 지금처럼 범위. 청약홈 → 지금과 같음.
+- [ ] **Step 2:** FAIL → 구현 → PASS. 실제 자료로 바뀌는 공고를 보고서에 적는다.
+- [ ] **Step 3:** `git commit -m "fix(map): say from when only the lowest sale prices are stored"`
+
+---
+
+### Task 8: 청년의 소득별 금액
+
+**Files:**
+
+- Modify: `features/home-finder/lib/supplyGroups.ts`, `features/home-finder/model/useHomeFinder.ts`, `features/home-finder/ui/HomeFinderCard.tsx`, `app/housing/[slug]/page.tsx` 중 필요한 곳
+- Test: `features/home-finder/lib/supplyGroups.test.mjs`
+
+같은 청년 집이 "소득있음"과 "소득없음"으로 두 번 적힌 공고에서 보여줄 금액을 보는 사람의 소득으로 정한다. 규칙은 스펙의 "3단계에 더한 것"에 있다.
+
+| 보는 사람                                        | 남기는 줄   | 머리 이름                | 안내                       |
+| ------------------------------------------------ | ----------- | ------------------------ | -------------------------- |
+| 청년이고 `assessedHouseholdIncomeKrw`가 0보다 큼 | 소득있음    | 청년 집 · 소득이 있을 때 | 소득이 있을 때 금액이에요. |
+| 청년이고 `assessedHouseholdIncomeKrw`가 0        | 소득없음    | 청년 집 · 소득이 없을 때 | 소득이 없을 때 금액이에요. |
+| 조건 없음, 소득 미입력, 청년이 아님(신혼부부 등) | 지금 그대로 | 지금 그대로              | 지금 그대로                |
+
+- 청년인지는 `mySupplyGroup`과 같은 `assetClassOf`로 정한다. 확정되지 않으면 지금 그대로다.
+- 남길 줄이 아는 금액이 더 적으면(`knowsAmounts`) 지금처럼 빼지 않는다. 일부 단지만 소득으로 나뉘면 "일부는 소득이 있을 때"로 쓴다.
+- 머리 숫자, 유형 고르기의 최저 금액, 집 목록, 막대그래프가 모두 같은 금액을 쓴다.
+
+- [ ] **Step 1: 실패하는 테스트.** 표의 세 줄, 일부 단지만 나뉜 경우, 소득있음 줄의 금액을 모르는 경우. 기존 테스트는 고치지 않는다.
+- [ ] **Step 2:** FAIL → 구현 → PASS. 실제 `sh-315316`으로 세 경우의 머리 숫자를 보고서에 적는다.
+- [ ] **Step 3:** `git commit -m "feat(home-finder): price youth homes for the income I entered"`
+
+---
+
+### Task 9: 배포와 확인
 
 - [ ] **Step 1:** 사용자에게 배포 시각을 묻는다(14:00 전후를 피한다). 배포는 사용자가 승인한 뒤에 한다.
 - [ ] **Step 2:** 배포한 뒤 `GET /api/housing/muse/queue`의 `instructions`에 `화면용 요약 \`brief\``가 있고 `notices`에 `brief` 없는 기존 공고가 있는지 본다. 토큰은 출력하지 않는다.
 - [ ] **Step 3:** 그날 바로 정리하고 싶으면 스펙의 "Muse 채팅에 보낼 문장"을 사용자에게 건넨다. 보내지 않으면 다음 14:00에 적용된다.
 - [ ] **Step 4:** 첫 실행 뒤 `housing_detail_submissions`에서 게시·거절과 오류를 본다. 같은 오류가 두 공고 이상에서 되풀이되면 프롬프트를 고친다.
-- [ ] **Step 5:** `sale-1539`와 접수 중인 공고 두 건의 `brief`에서 금액·날짜·쪽 번호를 원문과 대조하고, 틀린 것을 사용자에게 알린다. 4단계는 이 확인이 끝난 뒤 시작한다.
+- [ ] **Step 5:** `sale-1539`와 접수 중인 공고 두 건의 `brief`에서 금액·날짜·쪽 번호를 원문과 대조하고, 틀린 것을 사용자에게 알린다. 새로 정리된 `sh-315316`, `rent-21692`, `rent-21693`, `sale-1534`에서 내부 용어와 마이너스옵션 금액이 사라졌는지도 본다. 4단계는 이 확인이 끝난 뒤 시작한다.
