@@ -261,7 +261,7 @@ withoutInternalTerms(texts: string[]): string[]
 - Produces: `contractDeposit(priceKrw: number | null, percent: HousingBrief['contractDepositPercent']): string | null` → `계약금 약 2,551만원`(만원에서 반올림), `SelfCheckList({ items, documents })`
 
 - [ ] **Step 1:** `contractDeposit` 테스트: 255,060,000원의 10% → `계약금 약 2,551만원`, 금액이나 비율이 null → `null`, 결과가 1만원 미만 → `null`. FAIL → 구현 → PASS.
-- [ ] **Step 2: 요약 카드.** `brief`가 있으면 `lead`, `points`(이름표·문장·쪽 링크), `이런 점이 궁금하다면`과 `questions`(`details`로 접되 HTML에 둔다), `AI가 공고문을 읽고 정리했어요. 쪽 번호를 누르면 원문이 열려요.`를 보여준다. 쪽 링크의 이름은 `p.3`, 접근성 이름은 `원문 3쪽 열기`다. 질문이 없으면 제목도 뺀다. `brief`가 없으면 2단계 화면 그대로다.
+- [ ] **Step 2: 요약 카드.** `brief`가 있으면 `lead`, `points`(이름표·문장·쪽 링크), `이런 점이 궁금하다면`과 `questions`(`details`로 접되 HTML에 둔다), `AI가 공고문을 읽고 정리했어요. 쪽 번호를 누르면 원문이 열려요.`를 보여준다. 쪽 링크의 이름은 `p.3`, 접근성 이름은 `원문 p.3 열기`다. 질문이 없으면 제목도 뺀다. `brief`가 없으면 2단계 화면 그대로다.
 - [ ] **Step 3: 내 조건 카드.** `selfChecks`가 있으면 항목 아래 `이 조건은 직접 확인해 주세요`에 제목·설명·쪽 링크를 최대 3개 적는다. "N개 중 N개"에는 넣지 않는다. 부적합이면 보여주지 않는다. `selfChecks`가 있으면 모두 적합일 때의 설명을 `N개 조건이 맞아요. 직접 확인할 조건이 남아 있어요.`로 바꾼다.
 - [ ] **Step 4: 집 찾기.** 전세와 월세의 보증금 아래에 `contractDeposit`을 적는다. 금액 구간이 여럿이라 보증금이 하나로 정해지지 않는 집에는 적지 않는다.
 - [ ] **Step 5:** 로컬에서 `brief`를 넣은 상세를 임시로 읽게 해 390px와 1440px로 본 뒤 되돌린다. `brief` 없는 `rent-21681`이 전과 같다. 전체 점검과 `pnpm build` → PASS.
