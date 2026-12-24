@@ -59,7 +59,8 @@ export function areaPrices(detail: HousingDetail, places: NoticePlace[]): PriceT
   );
   if (!hasPrice || isHomeFinderTarget(detail)) return null;
 
-  const homes = listHomes(places, detail.facts);
+  const lowestOnly = listsLowestOnly(units, detail.facts);
+  const homes = listHomes(places, detail.facts, lowestOnly);
   if (homes) return { kind: PriceTableKind.HOMES, homes };
 
   // 같은 집이 두 번 적혀 합계가 모집 호수를 넘으면 면적별 호수도 믿지 않는다.
@@ -81,7 +82,7 @@ export function areaPrices(detail: HousingDetail, places: NoticePlace[]): PriceT
     rows: areas.map(({ label, rows, bar }) => ({
       label,
       units: counted ? sumCounts(rows) : null,
-      ...rowPrice(rows, tenure),
+      ...rowPrice(rows, tenure, lowestOnly),
       bar: comparable ? bar : null,
     })),
   }));
@@ -119,6 +120,11 @@ function krwRange(values: (number | null)[]) {
   return `${formatKrw(min)}${known.length < values.length ? '부터' : ''}`;
 }
 
+function lowestPrice(values: (number | null)[]) {
+  const known = values.filter((value) => value !== null);
+  return known.length ? `${formatKrw(Math.min(...known))}부터` : null;
+}
+
 function depositName(tenure: HousingTenure) {
   return tenure === HousingTenure.JEONSE ? '전세금' : '보증금';
 }
@@ -134,9 +140,20 @@ function rentText(units: NoticeUnit[], tenure: HousingTenure) {
   return `월 ${krwRange(rents)}`;
 }
 
-function rowPrice(units: NoticeUnit[], tenure: HousingTenure) {
+/**
+ * 분양에서 층마다 다른 금액 중 가장 싼 것만 집에 적었는지. 공고의 최고가가 집에 적힌 금액보다 높다.
+ * 임대의 최고 보증금은 전환한 금액일 수 있어 보지 않는다.
+ */
+function listsLowestOnly(units: NoticeUnit[], { tenure, costs }: HousingDetail['facts']) {
+  if (tenure !== HousingTenure.SALE) return false;
+  return (costs.salePriceMaxKrw ?? 0) > Math.max(...units.map((unit) => unit.salePriceKrw ?? 0));
+}
+
+function rowPrice(units: NoticeUnit[], tenure: HousingTenure, lowestOnly: boolean) {
   if (tenure === HousingTenure.SALE) {
-    return { price: krwRange(units.map((unit) => unit.salePriceKrw)) ?? UNSETTLED, rent: null };
+    const prices = units.map((unit) => unit.salePriceKrw);
+    const price = lowestOnly ? lowestPrice(prices) : krwRange(prices);
+    return { price: price ?? UNSETTLED, rent: null };
   }
   const deposit = krwRange(units.flatMap((unit) => unitAmounts(unit, 'depositKrw')));
   return {
@@ -169,7 +186,11 @@ function priceBar(units: NoticeUnit[], conversion: HousingConversion | null | un
 }
 
 /** 모집이 적고 모든 줄의 호수와 금액을 알며 합계가 같으면 집을 하나씩 적는다. */
-function listHomes(places: NoticePlace[], facts: HousingDetail['facts']): ListedHome[] | null {
+function listHomes(
+  places: NoticePlace[],
+  facts: HousingDetail['facts'],
+  lowestOnly: boolean,
+): ListedHome[] | null {
   const { tenure, recruitUnits, conversion } = facts;
   if (!recruitUnits || recruitUnits > MAX_LISTED_HOMES) return null;
   if (totalUnits(places, recruitUnits) !== recruitUnits) return null;
@@ -188,7 +209,7 @@ function listHomes(places: NoticePlace[], facts: HousingDetail['facts']): Listed
 
   return places.flatMap((place) =>
     place.units.flatMap((unit) => {
-      const { price, rent } = rowPrice([unit], tenure);
+      const { price, rent } = rowPrice([unit], tenure, lowestOnly);
       const max = maxPoint(unit, conversion)?.max;
       const home: ListedHome = {
         name: /\d+호/.test(unit.houseType) ? unit.houseType : place.name,

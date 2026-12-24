@@ -386,6 +386,9 @@ test('머리 숫자는 고른 유형의 집만 센다', () => {
     '월세 41만 4,000원부터',
   ]);
   assert.equal(texts(happy, '청년')[0], '청년 집 · 소득이 없을 때 2개 단지');
+  // rent-21656: 일부 단지만 소득으로 금액이 나뉜다.
+  const bucheon = finderPlan(homesOf(bucheonRows), happyTargets, 'rent');
+  assert.match(texts(bucheon, '청년')[0], /^청년 집 · 일부는 소득이 없을 때 /);
   assert.equal(texts(happy, '신혼부부', 'deposit')[2], '전세금 1억 143만원부터');
 });
 

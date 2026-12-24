@@ -104,7 +104,7 @@ export function groupFigures(group: SupplyGroup, homes: FinderHome[], basis: Pri
   const mine = groupHomes(group, homes);
   return [
     {
-      label: group.note ? `${group.label} 집 · 소득이 없을 때` : `${group.label} 집`,
+      label: [`${group.label} 집`, incomeCondition(group)].filter(Boolean).join(' · '),
       value: groupSize(group),
     },
     { label: '면적', value: areaText(mine.map(({ exclusiveAreaM2 }) => exclusiveAreaM2)) },
@@ -114,6 +114,14 @@ export function groupFigures(group: SupplyGroup, homes: FinderHome[], basis: Pri
     },
     { label: '월세', value: rentText(mine.flatMap((home) => unitAmounts(home, 'monthlyRentKrw'))) },
   ].flatMap(({ label, value }) => (value === null ? [] : [{ label, value }]));
+}
+
+/** 소득이 없을 때의 금액이 섞였는지. 일부 단지만 소득으로 금액이 나뉘기도 한다. */
+function incomeCondition({ note, types }: SupplyGroup) {
+  if (!note) return null;
+  return types.every((type) => withoutIncome.test(type))
+    ? '소득이 없을 때'
+    : '일부는 소득이 없을 때';
 }
 
 /** '15개 단지 · 140호'. 호수를 모르면 단지 수만 */

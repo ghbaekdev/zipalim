@@ -18,6 +18,8 @@ const tierName = /소득\s*\d+\s*%|\d\s*순위|시세\s*\d+\s*%/;
 /** 구간 이름끼리 이 말이 있고 없음이 다르면 다른 집이다. */
 const distinctWords = [
   ...Object.values(HousingTarget),
+  '수급자',
+  '차상위',
   '주거약자',
   '무장애',
   '일반공급',

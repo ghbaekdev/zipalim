@@ -29,7 +29,10 @@ const place = (units, name = '과천주암') => ({ name, address: name, units })
 const conversion = { allowed: true, increase: { ratePercent: 6, maxRentShare: null } };
 const prices = (places, facts = {}) =>
   areaPrices(
-    { facts: { tenure: '월세', recruitUnits: null, conversion, ...facts }, locations: places },
+    {
+      facts: { tenure: '월세', recruitUnits: null, costs: {}, conversion, ...facts },
+      locations: places,
+    },
     places,
   );
 
@@ -100,6 +103,21 @@ test('분양은 분양가만 범위로 쓴다', () => {
   assert.deepEqual(prices([place(units)], { tenure: '분양' }).rows, [
     { label: '46㎡', units: 60, price: '4억 6,762만원 ~ 5억원', rent: null, bar: null },
   ]);
+});
+
+test('분양에서 가장 비싼 집보다 공고의 최고가가 높으면 최저가만 적은 것이라 부터를 붙인다', () => {
+  // sale-1539: 주택형마다 가장 싼 1층 금액만 적혀 있다.
+  const units = [467_777_000, 467_620_000, 643_929_000].map((salePriceKrw, index) =>
+    unit({ exclusiveAreaM2: index < 2 ? 59.98 : 84.77, salePriceKrw }),
+  );
+  const rowsUpTo = (salePriceMaxKrw) =>
+    prices([place(units)], { tenure: '분양', costs: { salePriceMaxKrw } }).rows.map(
+      ({ price }) => price,
+    );
+  assert.deepEqual(rowsUpTo(725_159_000), ['4억 6,762만원부터', '6억 4,392만 9,000원부터']);
+  const exact = ['4억 6,762만원 ~ 4억 6,777만 7,000원', '6억 4,392만 9,000원'];
+  assert.deepEqual(rowsUpTo(643_929_000), exact);
+  assert.deepEqual(rowsUpTo(null), exact);
 });
 
 test('월세 0은 없음, 전세는 월세를 적지 않고, 모르는 금액은 0으로 보지 않는다', () => {
