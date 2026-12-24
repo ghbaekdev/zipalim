@@ -26,6 +26,7 @@ import SearchForm from '@/shared/ui/SearchForm';
 import SectionCard from '@/shared/ui/SectionCard';
 import Select, { SelectItem } from '@/shared/ui/Select';
 
+import { assessmentReasons } from '../lib/assessmentReasons';
 import { filterHousingNotices } from '../lib/filterHousingNotices';
 import {
   CONDITIONS_ON,
@@ -361,13 +362,6 @@ function NewBadge() {
 
 function NoticeAssessment({ notice: { assessment } }: NoticeProps) {
   if (!assessment) return null;
-  const reasons = assessment.items
-    .filter(
-      ({ key, status }) =>
-        // 거주지는 전체 결과에 넣지 않으므로 이유로도 보여주지 않는다.
-        key !== 'residence' && status === assessment.status && status !== AssessmentStatus.ELIGIBLE,
-    )
-    .map(({ label, reason }) => `${label}: ${reason}`);
   return (
     <div className="text-hub-muted flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm lg:col-start-1 lg:row-start-2">
       <Badge tone={assessment.status === AssessmentStatus.ELIGIBLE ? 'blue' : 'neutral'}>
@@ -375,7 +369,7 @@ function NoticeAssessment({ notice: { assessment } }: NoticeProps) {
       </Badge>
       <span className="line-clamp-2 min-w-0 flex-1">
         {assessment.items.length
-          ? reasons.slice(0, 2).join(' · ')
+          ? assessmentReasons(assessment).join(' · ')
           : '상세가 정리되면 비교할 수 있어요.'}
       </span>
     </div>

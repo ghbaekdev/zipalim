@@ -2,6 +2,7 @@ import type { HouseholdProfile } from '../../household-profiles/model/types';
 import { HomeOwnership } from '../../household-profiles/model/types.ts';
 import type { HousingFacts } from '../model/housingDetail';
 import type { AssessmentItem, HousingAssessment } from '../model/housingNotice';
+import { AssessmentKey } from '../model/housingNotice.ts';
 import { assessAssets } from './assessAssets.ts';
 import { assessAge, assessMarriage, assessTarget } from './assessHousehold.ts';
 import { assessIncome } from './assessIncome.ts';
@@ -15,7 +16,7 @@ import {
   unknown,
 } from './assessmentResult.ts';
 import { matchNoticeRegions } from './matchNoticeRegions.ts';
-import { matchResidence, shortProvince } from './matchResidence.ts';
+import { matchResidence, ResidenceMatch, shortProvince } from './matchResidence.ts';
 
 /**
  * 공고와 저장한 조건을 항목별로 비교한다. 값이 없거나 애매하면 부적합으로 보지 않는다.
@@ -46,7 +47,7 @@ export function assessHousingNotice(
     result ? [{ key, label, ...result }] : [],
   );
   // 거주지에는 신청 요건이 아닌 우선순위 지역도 있어 전체 결과에 넣지 않는다.
-  const counted = items.filter(({ key }) => key !== 'residence');
+  const counted = items.filter(({ key }) => key !== AssessmentKey.RESIDENCE);
   const status =
     [INELIGIBLE, UNKNOWN].find((value) => counted.some((item) => item.status === value)) ??
     ELIGIBLE;
@@ -120,7 +121,7 @@ function assessResidence(
   if (match === null) return null;
   const rest = residency.regions.length - 2;
   const requirement = residency.regions.slice(0, 2).join('·') + (rest > 0 ? ` 외 ${rest}곳` : '');
-  if (match === 'missing')
+  if (match === ResidenceMatch.MISSING)
     return {
       ...(province
         ? unknown('사는 시·군·구를 저장하지 않았어요', 'applicant_residence_district')
@@ -129,7 +130,7 @@ function assessResidence(
       ...(province && { mine: shortProvince(province) }),
     };
   const mine = [province && shortProvince(province), district].filter(Boolean).join(' ');
-  return match === 'match'
+  return match === ResidenceMatch.MATCH
     ? { ...eligible(`${mine} 거주`), requirement, mine }
     : { ...unknown('우선 조건일 수 있어요. 공고문에서 확인해 주세요'), requirement, mine };
 }

@@ -1,5 +1,8 @@
 import regions from '../../../data/regions.json' with { type: 'json' };
 
+export const ResidenceMatch = { MATCH: 'match', DIFFERS: 'differs', MISSING: 'missing' } as const;
+export type ResidenceMatch = (typeof ResidenceMatch)[keyof typeof ResidenceMatch];
+
 type Home = { province: string | null; district: string | null };
 
 const nationwide = /^(?:전국|국내)/;
@@ -27,22 +30,22 @@ export function matchResidence(
   required: string[],
   { province, district }: Home,
   noticeSidos: string[],
-): 'match' | 'differs' | 'missing' | null {
+): ResidenceMatch | null {
   const listed = required
     .map((region) => region.trim())
     .filter((region) => region && !nationwide.test(region));
   if (!listed.length) return null;
-  if (!province) return 'missing';
+  if (!province) return ResidenceMatch.MISSING;
   // 내 시도 안에서 요구하는 시군구. 시도 전체면 null
   const districts = listed.flatMap((region) => {
     const [first, ...rest] = region.split(/[\s|]+/);
     if (isProvince(first, province)) return [rest.join(' ') || null];
     return !rest.length && noticeSidos.includes(province) ? [first] : [];
   });
-  if (districts.some((name) => name === null || name === district)) return 'match';
+  if (districts.some((name) => name === null || name === district)) return ResidenceMatch.MATCH;
   // 내 시도에 있는 시군구일 때만 답하면 맞을 수 있다.
   const known: string[] = regions[province as keyof typeof regions] ?? [];
   return !district && districts.some((name) => name && known.includes(name))
-    ? 'missing'
-    : 'differs';
+    ? ResidenceMatch.MISSING
+    : ResidenceMatch.DIFFERS;
 }

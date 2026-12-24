@@ -88,13 +88,13 @@ function conclude(items: AssessmentItem[], upcoming: boolean): Conclusion {
     };
 
   const met = total - unknowns.length;
-  const mostlyUnknown = unknowns.length * 2 > total;
-  const only =
-    !mostlyUnknown && unknowns.length === 1 ? ` ${unknowns[0].label}만 확인하면 돼요.` : '';
+  // 거주지는 우선 조건일 수 있어 확인 필요여도 결론을 막지 않는다.
+  const blocksConclusion = unknowns.some(({ key }) => key !== AssessmentKey.RESIDENCE);
+  const only = unknowns.length === 1 ? ` ${unknowns[0].label}만 확인하면 돼요.` : '';
   const askable = unknowns.find(({ missing }) => missing);
   return {
-    tone: mostlyUnknown ? MatchTone.CHECK : MatchTone.GOOD,
-    title: mostlyUnknown ? `확인할 조건이 ${unknowns.length}개 있어요` : '신청할 수 있어 보여요',
+    tone: blocksConclusion ? MatchTone.CHECK : MatchTone.GOOD,
+    title: blocksConclusion ? `확인할 조건이 ${unknowns.length}개 있어요` : '신청할 수 있어 보여요',
     description: `${total}개 중 ${met}개가 맞아요.${only}`,
     headline: `내 조건 ${total}개 중 ${met}개 맞아요`,
     action: askable

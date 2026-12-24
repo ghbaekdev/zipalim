@@ -51,18 +51,33 @@ test('모두 적합', () => {
   assert.deepEqual(summarize(items, true).action, { kind: 'alert' });
 });
 
-test('확인 필요가 절반 이하', () => {
-  const car = unknown('car', { missing: 'vehicleValueKrw' });
-  const summary = summarize([ok('homeless'), car], true);
+test('거주지만 확인 필요면 신청할 수 있어 보인다', () => {
+  const residence = unknown('residence', { missing: 'applicant_residence_district' });
+  const summary = summarize([ok('homeless'), ok('income'), residence], true);
   assert.equal(summary.tone, 'good');
   assert.equal(summary.title, '신청할 수 있어 보여요');
-  assert.equal(summary.description, '2개 중 1개가 맞아요. 자동차만 확인하면 돼요.');
-  assert.equal(summary.headline, '내 조건 2개 중 1개 맞아요');
-  assert.deepEqual(summary.action, { kind: 'input', item: car });
+  assert.equal(summary.description, '3개 중 2개가 맞아요. 거주지만 확인하면 돼요.');
+  assert.equal(summary.headline, '내 조건 3개 중 2개 맞아요');
+  assert.deepEqual(summary.action, { kind: 'input', item: residence });
+});
 
-  const two = summarize([unknown('age'), unknown('car'), ok('homeless'), ok('income')]);
-  assert.equal(two.description, '4개 중 2개가 맞아요.');
-  assert.deepEqual(two.action, { kind: 'source', item: unknown('age') });
+test('거주지가 아닌 항목은 하나만 확인 필요여도 확인할 조건으로 말한다', () => {
+  for (const key of eight) {
+    const items = eight.map((other) => (other === key ? unknown(key) : ok(other)));
+    const summary = summarize(items, true);
+    assert.equal(summary.tone, 'check', key);
+    assert.equal(summary.title, '확인할 조건이 1개 있어요');
+    assert.equal(summary.description, `8개 중 7개가 맞아요. ${labels[key]}만 확인하면 돼요.`);
+    assert.equal(summary.headline, '내 조건 8개 중 7개 맞아요');
+    assert.deepEqual(summary.action, { kind: 'source', item: unknown(key) });
+  }
+});
+
+test('거주지와 소득이 확인 필요면 둘 다 센다', () => {
+  const summary = summarize([ok('homeless'), unknown('residence'), unknown('income'), ok('age')]);
+  assert.equal(summary.tone, 'check');
+  assert.equal(summary.title, '확인할 조건이 2개 있어요');
+  assert.equal(summary.description, '4개 중 2개가 맞아요.');
 });
 
 test('input은 missing이 있는 첫 항목이다', () => {
@@ -71,7 +86,7 @@ test('input은 missing이 있는 첫 항목이다', () => {
   assert.deepEqual(summary.action, { kind: 'input', item: car });
 });
 
-test('확인 필요가 절반 초과', () => {
+test('확인 필요가 여럿', () => {
   const summary = summarize([unknown('age'), unknown('car'), ok('homeless')]);
   assert.equal(summary.tone, 'check');
   assert.equal(summary.title, '확인할 조건이 2개 있어요');
@@ -79,9 +94,7 @@ test('확인 필요가 절반 초과', () => {
   assert.equal(summary.headline, '내 조건 3개 중 1개 맞아요');
   assert.deepEqual(summary.action, { kind: 'source', item: unknown('age') });
 
-  assert.equal(summarize(eightWith(4)).title, '신청할 수 있어 보여요');
-  assert.equal(summarize(eightWith(4)).tone, 'good');
-  assert.equal(summarize(eightWith(5)).title, '확인할 조건이 5개 있어요');
+  assert.equal(summarize(eightWith(4)).title, '확인할 조건이 4개 있어요');
 });
 
 test('소득·총자산·자동차 하나가 기준을 넘으면 넘은 금액을 알려준다', () => {
