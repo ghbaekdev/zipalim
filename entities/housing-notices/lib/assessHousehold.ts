@@ -15,6 +15,13 @@ export const YOUTH = { min: 19, max: 39 };
 export const SENIOR = { min: 65, max: null };
 export const newlywedTargets: HousingTarget[] = [HousingTarget.NEWLYWED, HousingTarget.ENGAGED];
 
+/** 신혼부부·예비신혼부부만 신청하는 공고. 대상을 모르면 false */
+export function isNewlywedsOnly(targetGroups: HousingTarget[]) {
+  return (
+    targetGroups.length > 0 && targetGroups.every((target) => newlywedTargets.includes(target))
+  );
+}
+
 const addYears = (date: string, years: number) =>
   `${Number(date.slice(0, 4)) + years}${date.slice(4)}`;
 
@@ -155,9 +162,7 @@ function judgeMarriage(
   const within = marriedWithin(profile, maxYears, asOf);
   if (within === null) return unknown('혼인신고일을 저장하지 않았어요', 'marriage_registered_on');
   if (within) return eligible(`혼인 ${maxYears}년 이내`);
-  const newlywedsOnly =
-    targetGroups.length > 0 && targetGroups.every((target) => newlywedTargets.includes(target));
-  return newlywedsOnly
+  return isNewlywedsOnly(targetGroups)
     ? ineligible(`혼인 ${maxYears}년 이내만 신청할 수 있어요`)
     : unknown(`혼인 ${maxYears}년이 지났어요. 다른 대상에 해당하는지 확인해 주세요`);
 }

@@ -1,9 +1,10 @@
 import type { HousingFacts } from '@/entities/housing-notices/model/housingDetail';
 
+import { isNewlywedsOnly } from '../../../entities/housing-notices/lib/assessHousehold.ts';
 import { isWelfareExemption } from '../../../entities/housing-notices/lib/assessmentResult.ts';
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 
-/** 일부 공급 유형에만 기준이 있을 때. 모두에게 걸리는 요건처럼 보이지 않게 한다. */
+/** 일부 공급 유형이나 대상에만 기준이 있을 때. 모두에게 걸리는 요건처럼 보이지 않게 한다. */
 const BY_SUPPLY_TYPE = '공급 유형에 따라 달라요';
 
 export type EligibilityPoint = { label: string; value: string };
@@ -13,7 +14,7 @@ export function eligibilityPoints(facts: HousingFacts): EligibilityPoint[] {
   const rows: [string, string | null][] = [
     ['대상', facts.targetGroups.join(', ') || null],
     ['주택', facts.homelessRequired ? '세대원 모두 무주택' : null],
-    ['혼인', marriageText(facts.marriage)],
+    ['혼인', marriageText(facts)],
     ['소득', incomeText(facts.income)],
     ['총자산', assetsText(facts.assets)],
     ['청약통장', facts.subscriptionAccount.required ? '필요해요' : null],
@@ -22,9 +23,10 @@ export function eligibilityPoints(facts: HousingFacts): EligibilityPoint[] {
   return rows.flatMap(([label, value]) => (value === null ? [] : [{ label, value }]));
 }
 
-function marriageText(marriage: HousingFacts['marriage']) {
+function marriageText({ marriage, targetGroups }: HousingFacts) {
   if (marriage?.unmarriedRequired) return '미혼';
   if (!marriage || marriage.maxYears === null) return null;
+  if (!isNewlywedsOnly(targetGroups)) return BY_SUPPLY_TYPE;
   return `${marriage.maxYears}년 이내${marriage.includesEngaged ? ' (예비부부 가능)' : ''}`;
 }
 

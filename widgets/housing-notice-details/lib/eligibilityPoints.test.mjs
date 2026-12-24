@@ -32,7 +32,7 @@ const value = (fields) => points(fields)[0]?.value;
 test('요건을 정해진 순서와 말로 적는다', () => {
   assert.deepEqual(
     points({
-      targetGroups: ['신혼부부', '예비신혼부부', '한부모가족'],
+      targetGroups: ['신혼부부', '예비신혼부부'],
       homelessRequired: true,
       marriage: { maxYears: 7, includesEngaged: true, unmarriedRequired: false },
       income: [income('외벌이 100%'), income('맞벌이 120%')],
@@ -41,7 +41,7 @@ test('요건을 정해진 순서와 말로 적는다', () => {
       ageRange: { min: 19, max: 39 },
     }),
     [
-      { label: '대상', value: '신혼부부, 예비신혼부부, 한부모가족' },
+      { label: '대상', value: '신혼부부, 예비신혼부부' },
       { label: '주택', value: '세대원 모두 무주택' },
       { label: '혼인', value: '7년 이내 (예비부부 가능)' },
       { label: '소득', value: '가구원 수와 맞벌이에 따라 달라요' },
@@ -67,13 +67,27 @@ test('모르거나 요건이 없으면 줄을 뺀다', () => {
   );
 });
 
-test('혼인', () => {
-  const marriage = (fields) =>
-    value({
-      marriage: { maxYears: 7, includesEngaged: false, unmarriedRequired: false, ...fields },
-    });
-  assert.equal(marriage(), '7년 이내');
-  assert.equal(marriage({ maxYears: null, unmarriedRequired: true }), '미혼');
+const marriageOf = (targetGroups, fields) =>
+  points({
+    targetGroups,
+    marriage: { maxYears: 7, includesEngaged: true, unmarriedRequired: false, ...fields },
+  }).find(({ label }) => label === '혼인')?.value;
+
+test('신혼부부만 신청하는 공고면 혼인 기간을 적는다', () => {
+  const newlyweds = ['신혼부부', '예비신혼부부'];
+  assert.equal(marriageOf(newlyweds), '7년 이내 (예비부부 가능)');
+  assert.equal(marriageOf(['신혼부부'], { includesEngaged: false }), '7년 이내');
+});
+
+test('다른 대상도 신청하는 공고면 혼인 기간을 모두의 요건처럼 적지 않는다', () => {
+  const byType = '공급 유형에 따라 달라요';
+  // sh-314244
+  assert.equal(marriageOf(['일반', '청년', '신혼부부', '예비신혼부부']), byType);
+  assert.equal(marriageOf(['신혼부부', '예비신혼부부', '한부모가족']), byType);
+});
+
+test('미혼만 신청하는 공고는 대상과 관계없이 미혼으로 적는다', () => {
+  assert.equal(marriageOf(['청년', '대학생'], { maxYears: null, unmarriedRequired: true }), '미혼');
 });
 
 test('맞벌이 기준이 따로 없으면 맞벌이를 말하지 않는다', () => {
