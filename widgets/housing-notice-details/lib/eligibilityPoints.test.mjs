@@ -79,11 +79,20 @@ test('신혼부부만 신청하는 공고면 혼인 기간을 적는다', () => 
   assert.equal(marriageOf(['신혼부부'], { includesEngaged: false }), '7년 이내');
 });
 
-test('다른 대상도 신청하는 공고면 혼인 기간을 모두의 요건처럼 적지 않는다', () => {
-  const byType = '공급 유형에 따라 달라요';
+test('다른 대상도 신청하는 공고면 혼인 기간이 누구의 요건인지 적는다', () => {
   // sh-314244
-  assert.equal(marriageOf(['일반', '청년', '신혼부부', '예비신혼부부']), byType);
-  assert.equal(marriageOf(['신혼부부', '예비신혼부부', '한부모가족']), byType);
+  const mixed = ['일반', '청년', '신혼부부', '예비신혼부부'];
+  assert.equal(marriageOf(mixed), '신혼부부는 7년 이내 (예비부부 가능)');
+  assert.equal(marriageOf(mixed, { includesEngaged: false }), '신혼부부는 7년 이내');
+  assert.equal(
+    marriageOf(['신혼부부', '예비신혼부부', '한부모가족']),
+    '신혼부부는 7년 이내 (예비부부 가능)',
+  );
+});
+
+test('신혼부부 대상이 없는데 혼인 기간이 있으면 누구의 요건인지 단정하지 않는다', () => {
+  assert.equal(marriageOf(['일반', '청년']), '공급 유형에 따라 달라요');
+  assert.equal(marriageOf([]), '공급 유형에 따라 달라요');
 });
 
 test('미혼만 신청하는 공고는 대상과 관계없이 미혼으로 적는다', () => {

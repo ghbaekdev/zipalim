@@ -1,6 +1,9 @@
 import type { HousingFacts } from '@/entities/housing-notices/model/housingDetail';
 
-import { isNewlywedsOnly } from '../../../entities/housing-notices/lib/assessHousehold.ts';
+import {
+  isNewlywedsOnly,
+  newlywedTargets,
+} from '../../../entities/housing-notices/lib/assessHousehold.ts';
 import { isWelfareExemption } from '../../../entities/housing-notices/lib/assessmentResult.ts';
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 
@@ -26,8 +29,10 @@ export function eligibilityPoints(facts: HousingFacts): EligibilityPoint[] {
 function marriageText({ marriage, targetGroups }: HousingFacts) {
   if (marriage?.unmarriedRequired) return '미혼';
   if (!marriage || marriage.maxYears === null) return null;
-  if (!isNewlywedsOnly(targetGroups)) return BY_SUPPLY_TYPE;
-  return `${marriage.maxYears}년 이내${marriage.includesEngaged ? ' (예비부부 가능)' : ''}`;
+  if (!targetGroups.some((target) => newlywedTargets.includes(target))) return BY_SUPPLY_TYPE;
+  // 다른 대상도 신청하는 공고면 신혼부부에게만 걸리는 기간이다.
+  const whose = isNewlywedsOnly(targetGroups) ? '' : '신혼부부는 ';
+  return `${whose}${marriage.maxYears}년 이내${marriage.includesEngaged ? ' (예비부부 가능)' : ''}`;
 }
 
 function incomeText(income: HousingFacts['income']) {
