@@ -669,14 +669,16 @@ type NoticeFiguresProps = {
 const placesOf = cache((detail: HousingDetail) => mergeTieredUnits(detail.locations ?? []));
 const noticeFigures = (detail: HousingDetail) => toNoticeFigures(detail.facts, placesOf(detail));
 
-/** 머리의 숫자와 집 찾기가 함께 쓴다. 주소 사전을 읽지 못하면 가까운 역만 뺀다. */
+/** 주소 사전을 읽지 못하면 가까운 역만 뺀다. */
+const getFinderAddresses = cache(() => getGeocodedAddresses().catch(() => []));
+
+/** 머리의 숫자와 집 찾기가 함께 쓴다. */
 const getFinderPlan = cache(async function getFinderPlan(
   detail: HousingDetail,
   hasIncome: boolean | null,
 ) {
-  const geocoded = await getGeocodedAddresses().catch(() => []);
   return finderPlan(
-    toFinderHomes(placesOf(detail), geocoded),
+    toFinderHomes(placesOf(detail), await getFinderAddresses()),
     detail.facts.targetGroups,
     priceBasis(detail.facts.tenure),
     hasIncome,
@@ -699,7 +701,8 @@ async function NoticeFigures({ comparable, ...input }: NoticeFiguresProps) {
   const { detail } = input;
   const figures = noticeFigures(detail);
   if (!comparable || !isHomeFinderTarget(detail)) return <FigureList figures={figures} />;
-  const { profile } = await getViewer();
+  // 집 목록에 쓸 주소 사전을 조건과 함께 읽기 시작한다.
+  const [{ profile }] = await Promise.all([getViewer(), getFinderAddresses()]);
   const { plan, group } = await viewerPlan(input, profile ?? null);
   const mine = group && groupFigures(group, plan.homes, priceBasis(detail.facts.tenure));
   return <FigureList figures={mine?.length === figures.length ? mine : figures} />;

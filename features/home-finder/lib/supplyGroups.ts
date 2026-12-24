@@ -1,4 +1,5 @@
 import type { HouseholdProfile } from '../../../entities/household-profiles/model/types';
+import { EmploymentStatus } from '../../../entities/household-profiles/model/types.ts';
 import { assetClassOf } from '../../../entities/housing-notices/lib/assessAssets.ts';
 import {
   isNewlywedsOnly,
@@ -46,7 +47,7 @@ export function finderPlan(
   allHomes: FinderHome[],
   targets: HousingTarget[],
   basis: PriceBasis,
-  /** 보는 사람이 청년일 때 소득이 있는지. 청년이 아니거나 모르면 null */
+  /** 보는 사람이 청년일 때 본인 소득이 있는지. 청년이 아니거나 모르면 null */
   hasIncome: boolean | null = null,
 ): FinderPlan {
   const { homes, excluded } = withoutAccessible(allHomes);
@@ -103,7 +104,16 @@ export function mySupplyGroup(
   return needsMore ? null : group;
 }
 
-/** 청년으로 확정한 사람이 입력한 소득이 있는지. 청년이 아니거나 소득을 모르면 null */
+/** 세대 소득이 있어도 본인 소득이라고 볼 수 없는 고용 상태 */
+const mayLackOwnIncome: readonly (EmploymentStatus | null | undefined)[] = [
+  EmploymentStatus.JOB_SEEKING,
+  EmploymentStatus.STUDENT,
+];
+
+/**
+ * 청년으로 확정한 사람에게 본인 소득이 있는지. 공고는 본인의 근로·사업 소득으로 금액을 나누는데
+ * 우리는 세대 소득을 묻는다. 청년이 아니거나 본인 소득인지 알 수 없으면 null
+ */
 export function hasYouthIncome(
   profile: HouseholdProfile | null,
   asOf: string,
@@ -111,7 +121,9 @@ export function hasYouthIncome(
 ): boolean | null {
   const income = profile?.housing_conditions?.assessedHouseholdIncomeKrw ?? null;
   if (!profile || income === null) return null;
-  return assetClassOf(rules, profile, asOf) === AssetClass.YOUTH ? income > 0 : null;
+  if (assetClassOf(rules, profile, asOf) !== AssetClass.YOUTH) return null;
+  if (income === 0) return false;
+  return mayLackOwnIncome.includes(profile.housing_conditions?.employmentStatus) ? null : true;
 }
 
 /** 고른 묶음의 머리 숫자. 모르는 값의 칸은 뺀다. */
@@ -234,7 +246,10 @@ function toGroups(
   basis: PriceBasis,
   hasIncome: boolean | null,
 ): Pick<FinderPlan, 'homes' | 'groups'> {
-  const { shown, foldedLabels } = withoutIncomeTwins(homes, hasIncome);
+  const entered = withoutIncomeTwins(homes, hasIncome);
+  // 소득이 있을 때의 금액을 몰라 둘 다 남은 집은 소득이 없을 때의 줄만 남긴다.
+  const fallback = hasIncome ? withoutIncomeTwins(entered.shown, null) : null;
+  const shown = fallback?.shown ?? entered.shown;
   const byLabel = Map.groupBy(new Set(shown.flatMap(supplyNames)), groupLabel);
   const groups = [...byLabel].map(([label, types]): SupplyGroup => {
     const mine = groupHomes({ types }, shown);
@@ -245,23 +260,34 @@ function toGroups(
       placeCount: new Set(mine.map(placeKey)).size,
       units: sumUnits(mine),
       minPriceKrw: sortedPrices(mine, basis)[0] ?? null,
-      note: null,
-      ...(foldedLabels.has(label) && incomeTexts(label, types, hasIncome)),
+      ...joinTexts([
+        ...(entered.foldedLabels.has(label) ? [incomeTexts(label, types, hasIncome)] : []),
+        ...(fallback?.foldedLabels.has(label) ? [incomeTexts(label, types, null)] : []),
+      ]),
     };
   });
   return { homes: shown, groups: groups.toSorted(byGroup) };
 }
 
+type IncomeTexts = { note: string; incomeCondition: string };
+
+/** 단지마다 남긴 줄이 다르면 안내를 모두 적고, 머리 이름은 입력한 소득을 따른다. */
+const joinTexts = (texts: IncomeTexts[]): Pick<SupplyGroup, 'note' | 'incomeCondition'> =>
+  texts.length
+    ? {
+        note: texts.map(({ note }) => note).join(' '),
+        incomeCondition: texts[0].incomeCondition,
+      }
+    : { note: null };
+
 /** 한쪽 소득의 줄만 남긴 묶음의 안내. 일부 단지만 소득으로 금액이 나뉘기도 한다. */
-function incomeTexts(
-  label: string,
-  types: string[],
-  hasIncome: boolean | null,
-): Pick<SupplyGroup, 'note' | 'incomeCondition'> {
+function incomeTexts(label: string, types: string[], hasIncome: boolean | null): IncomeTexts {
   const isWithIncome = showsIncome(label, hasIncome);
   const condition = isWithIncome ? '소득이 있을 때' : '소득이 없을 때';
   const isEntered = hasIncome !== null && labelClasses(label).includes(AssetClass.YOUTH);
-  const text = `${condition} 금액이에요.${isEntered ? '' : ' 소득이 있으면 조금 더 비싸요.'}`;
+  const text = isEntered
+    ? `본인 ${condition} 금액이에요.`
+    : `${condition} 금액이에요. 소득이 있으면 조금 더 비싸요.`;
   const named = types.filter((type) => (isWithIncome ? withIncome : withoutIncome).test(type));
   return named.length === types.length
     ? { note: text, incomeCondition: condition }

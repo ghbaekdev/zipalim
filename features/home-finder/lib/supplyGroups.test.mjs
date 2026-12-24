@@ -415,7 +415,7 @@ test('소득을 입력한 청년에게는 그 소득의 금액만 보여준다',
     assert.deepEqual(youth.types, [type]);
     assert.equal(youth.placeCount, 2);
     assert.equal(youth.minPriceKrw, rents[1]);
-    assert.equal(youth.note, `${condition} 금액이에요.`);
+    assert.equal(youth.note, `본인 ${condition} 금액이에요.`);
     assert.deepEqual(
       groupHomes(youth, plan.homes).map(({ monthlyRentKrw }) => monthlyRentKrw),
       rents,
@@ -437,18 +437,41 @@ test('일부 단지만 소득으로 나뉘면 소득이 있을 때도 일부라�
   const youth = groupNamed(plan, '청년');
   assert.deepEqual(youth.types, ['청년 계층', '청년 계층 소득有']);
   assert.equal(youth.minPriceKrw, 109_930);
-  assert.equal(youth.note, "'청년 계층 소득有' 집은 소득이 있을 때 금액이에요.");
+  assert.equal(youth.note, "'청년 계층 소득有' 집은 본인 소득이 있을 때 금액이에요.");
   assert.match(texts(plan, '청년')[0], /^청년 집 · 일부는 소득이 있을 때 /);
 });
 
-test('소득이 있을 때의 금액을 모르면 아는 금액을 지우지 않는다', () => {
-  const rows = [
-    ['가', '청년 소득있음', 22, null, 2_000_000, null],
-    ['가', '청년 소득없음', 22, null, 1_000_000, 100_000],
-    ...newlywedRows,
+test('소득이 있을 때의 금액을 모르면 소득이 없을 때의 줄만 남긴다', () => {
+  const unknownRows = [
+    ['가', '청년 소득있음', 22, 5, 2_000_000, null],
+    ['가', '청년 소득없음', 22, 5, 1_000_000, 100_000],
   ];
-  const youth = groupNamed(youthPlan(rows, true), '청년');
-  assert.deepEqual([youth.types.length, youth.minPriceKrw, youth.note], [2, 100_000, null]);
+  const defaultNote = '소득이 없을 때 금액이에요. 소득이 있으면 조금 더 비싸요.';
+  const plan = youthPlan([...unknownRows, ...newlywedRows], true);
+  const youth = groupNamed(plan, '청년');
+  assert.deepEqual(
+    [youth.types, youth.units, youth.minPriceKrw, youth.note],
+    [['청년 소득없음'], 5, 100_000, defaultNote],
+  );
+  assert.equal(texts(plan, '청년')[0], '청년 집 · 소득이 없을 때 1개 단지 · 5호');
+
+  // 다른 단지의 금액은 알면 어느 집이 어느 금액인지 모두 알린다
+  const mixedPlan = youthPlan(
+    [
+      ...unknownRows,
+      ['나', '청년 소득있음', 22, 3, 2_000_000, 200_000],
+      ['나', '청년 소득없음', 22, 3, 1_000_000, 150_000],
+      ...newlywedRows,
+    ],
+    true,
+  );
+  const mixed = groupNamed(mixedPlan, '청년');
+  assert.deepEqual([mixed.placeCount, mixed.units], [2, 8]);
+  assert.equal(
+    mixed.note,
+    `'청년 소득있음' 집은 본인 소득이 있을 때 금액이에요. '청년 소득없음' 집은 ${defaultNote}`,
+  );
+  assert.match(texts(mixedPlan, '청년')[0], /^청년 집 · 일부는 소득이 있을 때 /);
 });
 
 test('주거약자용 집을 다시 넣어도 같은 소득의 금액을 쓴다', () => {
@@ -476,17 +499,22 @@ test('청년이 아닌 유형의 금액은 청년의 소득으로 바꾸지 않�
 });
 
 test('청년으로 확정되고 소득을 입력했을 때만 소득이 있는지 안다', () => {
-  const youth = (assessedHouseholdIncomeKrw) =>
+  const youth = (assessedHouseholdIncomeKrw, employmentStatus = 'employed') =>
     profile('other', null, {
       applicantBirthYear: 1997,
-      employmentStatus: 'employed',
+      employmentStatus,
       children: [],
       assessedHouseholdIncomeKrw,
     });
   const income = { assessedHouseholdIncomeKrw: 3_000_000 };
   for (const [household, expected] of [
     [youth(3_000_000), true],
+    [youth(3_000_000, 'founder'), true],
     [youth(0), false],
+    [youth(0, 'job_seeking'), false],
+    // 세대 소득은 있지만 본인 소득인지 알 수 없다
+    [youth(3_000_000, 'job_seeking'), null],
+    [youth(3_000_000, 'student'), null],
     [youth(null), null],
     [youth(undefined), null],
     [null, null],
