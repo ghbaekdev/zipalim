@@ -1,5 +1,5 @@
 import { hasPartner } from '../../household-profiles/lib/hasPartner.ts';
-import type { HouseholdProfile } from '../../household-profiles/model/types';
+import type { HouseholdProfile, HousingConditions } from '../../household-profiles/model/types';
 import {
   EmploymentStatus,
   HomeOwnership,
@@ -7,11 +7,12 @@ import {
 } from '../../household-profiles/model/types.ts';
 import type { HousingFacts } from '../model/housingDetail';
 import { HousingTarget } from '../model/housingDetail.ts';
-import type { AssessmentItem, HousingAssessment } from '../model/housingNotice';
+import type { AssessmentItem, HousingAssessment, MissingCondition } from '../model/housingNotice';
 import { AssessmentStatus } from '../model/housingNotice.ts';
 import { AssetClass, labelClasses } from './assetClass.ts';
 import { formatKrw, formatManwon } from './formatHousingFacts.ts';
 import { matchNoticeRegions } from './matchNoticeRegions.ts';
+import { matchResidence, shortProvince } from './matchResidence.ts';
 
 type Result = Omit<AssessmentItem, 'key' | 'label'>;
 type Range = { min: number | null; max: number | null };
@@ -24,7 +25,12 @@ const SENIOR = { min: 65, max: null };
 const newlywedTargets: HousingTarget[] = [HousingTarget.NEWLYWED, HousingTarget.ENGAGED];
 
 const eligible = (reason: string): Result => ({ status: ELIGIBLE, reason });
-const unknown = (reason: string): Result => ({ status: UNKNOWN, reason });
+/** `missing`은 답하면 결과가 정해질 수 있는 조건일 때만 넣는다. */
+const unknown = (reason: string, missing?: MissingCondition): Result => ({
+  status: UNKNOWN,
+  reason,
+  ...(missing && { missing }),
+});
 const ineligible = (reason: string): Result => ({ status: INELIGIBLE, reason });
 
 const addYears = (date: string, years: number) =>
@@ -51,14 +57,18 @@ export function assessHousingNotice(
     ['car', '자동차', assets.car],
     ['age', '나이', assessAge(facts, profile, asOf)],
     ['marriage', '혼인', assessMarriage(facts, profile, asOf)],
+    ['residence', '거주지', assessResidence(facts, profile)],
     ['target', '대상', assessTarget(facts, profile, asOf)],
     ['subscription', '청약통장', assessSubscription(facts, profile)],
   ];
   const items = results.flatMap(([key, label, result]) =>
     result ? [{ key, label, ...result }] : [],
   );
+  // 거주지에는 신청 요건이 아닌 우선순위 지역도 있어 전체 결과에 넣지 않는다.
+  const counted = items.filter(({ key }) => key !== 'residence');
   const status =
-    [INELIGIBLE, UNKNOWN].find((value) => items.some((item) => item.status === value)) ?? ELIGIBLE;
+    [INELIGIBLE, UNKNOWN].find((value) => counted.some((item) => item.status === value)) ??
+    ELIGIBLE;
   return { status, items };
 }
 
@@ -82,7 +92,7 @@ function assessRegion(
   { regions }: { regions: { sido: string; sigungu: string | null }[] },
   { desired_regions: desired }: HouseholdProfile,
 ) {
-  if (!desired.length) return unknown('희망 지역을 저장하지 않았어요');
+  if (!desired.length) return unknown('희망 지역을 저장하지 않았어요', 'desired_regions');
   const { matched, approximate } = matchNoticeRegions(
     desired,
     regions.map(({ sido, sigungu }) => [sido, sigungu].filter(Boolean).join(' ')),
@@ -95,14 +105,52 @@ function assessRegion(
   return ineligible('희망 지역에 공급하는 주택이 없어요');
 }
 
-function assessHomeless({ homelessRequired }: HousingFacts, profile: HouseholdProfile) {
+function assessHomeless(
+  { homelessRequired }: HousingFacts,
+  profile: HouseholdProfile,
+): Result | null {
   if (homelessRequired === false) return null;
   if (homelessRequired === null) return unknown('무주택 요건을 공고에서 확인해 주세요');
+  const requirement = '세대원 모두 무주택';
   const household = profile.housing_conditions?.householdHomeOwnership;
-  if (household === HomeOwnership.NOT_OWNED) return eligible('세대원 모두 무주택');
-  return household === HomeOwnership.OWNED
-    ? ineligible('무주택 세대만 신청할 수 있어요')
-    : unknown('세대원 모두 무주택인지 확인해 주세요');
+  if (household === HomeOwnership.NOT_OWNED)
+    return { ...eligible(requirement), requirement, mine: '무주택' };
+  if (household === HomeOwnership.OWNED)
+    return { ...ineligible('무주택 세대만 신청할 수 있어요'), requirement, mine: '주택 있음' };
+  return {
+    ...unknown('세대원 모두 무주택인지 확인해 주세요', 'householdHomeOwnership'),
+    requirement,
+  };
+}
+
+/** 우선 조건으로 적힌 지역일 수도 있어 달라도 부적합으로 보지 않는다. */
+function assessResidence(
+  { residency, regions }: HousingFacts,
+  profile: HouseholdProfile,
+): Result | null {
+  if (!residency) return null;
+  const province = profile.applicant_residence_province ?? null;
+  const district = profile.applicant_residence_district ?? null;
+  const match = matchResidence(
+    residency.regions,
+    { province, district },
+    regions.map(({ sido }) => sido),
+  );
+  if (match === null) return null;
+  const rest = residency.regions.length - 2;
+  const requirement = residency.regions.slice(0, 2).join('·') + (rest > 0 ? ` 외 ${rest}곳` : '');
+  if (match === 'missing')
+    return {
+      ...(province
+        ? unknown('사는 시·군·구를 저장하지 않았어요', 'applicant_residence_district')
+        : unknown('사는 곳을 저장하지 않았어요', 'applicant_residence_province')),
+      requirement,
+      ...(province && { mine: shortProvince(province) }),
+    };
+  const mine = [province && shortProvince(province), district].filter(Boolean).join(' ');
+  return match === 'match'
+    ? { ...eligible(`${mine} 거주`), requirement, mine }
+    : { ...unknown('우선 조건일 수 있어요. 공고문에서 확인해 주세요'), requirement, mine };
 }
 
 /** 수급자·차상위는 소득·자산 검증을 면제하는 공고가 있다. */
@@ -144,6 +192,8 @@ function splitByArea(tiers: IncomeTier[]) {
     .map(({ label }) => areaOf(label));
   const names = [...new Set(areas.map((area) => area?.name))];
   if (new Set(areas.map((area) => area?.size)).size !== 1 || names.length !== 2) return [];
+  // 금액 없이 다른 면적을 적은 구간이 있으면 두 면적이 전부가 아니다.
+  if (tiers.some(({ label }) => !names.includes(areaOf(label)?.name ?? names[0]))) return [];
   return names.flatMap((name) =>
     name
       ? [
@@ -180,17 +230,55 @@ function assessIncome({ income: listed }: HousingFacts, profile: HouseholdProfil
   const income = profile.housing_conditions?.assessedHouseholdIncomeKrw ?? null;
   const size = profile.household_size;
   const mine = income === null ? undefined : `월 ${formatManwon(income)}`;
-  if (size === null)
-    return income === null
-      ? { ...unknown('세대 소득을 저장하지 않았어요'), missing: 'assessedHouseholdIncomeKrw' }
-      : { ...unknown('가구원 수를 저장하지 않았어요'), mine, missing: 'household_size' };
-  if (income === null)
-    return {
-      ...unknown('세대 소득을 저장하지 않았어요'),
-      requirement: highestIncome(tiers, size, profile),
-      missing: 'assessedHouseholdIncomeKrw',
-    };
+  const missing = missingForIncome(tiers, profile);
+  if (income === null || size === null) {
+    const reason = !missing
+      ? '소득 기준을 공고에서 확인해 주세요'
+      : income === null
+        ? '세대 소득을 저장하지 않았어요'
+        : '가구원 수를 저장하지 않았어요';
+    const requirement = size === null ? undefined : highestIncome(tiers, size, profile);
+    return { ...unknown(reason, missing), requirement, mine };
+  }
+  const result = judgeIncome(tiers, income, size, profile);
+  return { ...result, mine, ...(result.status === UNKNOWN && missing && { missing }) };
+}
 
+/** 답하면 소득 결과가 정해질 수 있는 조건. 어떻게 답해도 확인 필요면 undefined */
+function missingForIncome(
+  tiers: IncomeTier[],
+  profile: HouseholdProfile,
+): MissingCondition | undefined {
+  const { household_size: size, marriage_status: status, housing_conditions: conditions } = profile;
+  const income = conditions?.assessedHouseholdIncomeKrw ?? null;
+  // 맞벌이는 배우자가 있을 때만 묻는다.
+  const asksDual = conditions?.dualIncome == null && (status === null || hasPartner(status));
+  const sizes =
+    size === null
+      ? tiers.flatMap((tier) => Object.keys(tier.monthlyLimitKrwByHouseholdSize ?? {}).map(Number))
+      : [size];
+  const incomes = income === null ? [0, Number.MAX_SAFE_INTEGER] : [income];
+  const settles = (dualIncome: boolean | null | undefined) =>
+    sizes.some((people) =>
+      incomes.some((amount) => {
+        const answered = { ...profile, housing_conditions: { ...conditions, dualIncome } };
+        return judgeIncome(tiers, amount, people, answered).status !== UNKNOWN;
+      }),
+    );
+  if (![conditions?.dualIncome, ...(asksDual ? [true, false] : [])].some(settles)) return undefined;
+  if (income === null) return 'assessedHouseholdIncomeKrw';
+  if (size === null) return 'household_size';
+  if (!asksDual) return undefined;
+  return status === null ? 'marriage_status' : 'dualIncome';
+}
+
+/** 면적별로 기준이 갈리면 면적마다 비교하고, 아니면 한 번에 비교한다. */
+function judgeIncome(
+  tiers: IncomeTier[],
+  income: number,
+  size: number,
+  profile: HouseholdProfile,
+): Result {
   const areas = splitByArea(tiers);
   const met = areas
     .map(({ name, tiers: areaTiers }) => ({
@@ -199,7 +287,7 @@ function assessIncome({ income: listed }: HousingFacts, profile: HouseholdProfil
     }))
     .filter(({ result }) => result.status === ELIGIBLE);
   // 맞는 면적이 없으면 나누지 않은 결과와 같다.
-  if (!met.length) return { ...compareIncome(tiers, income, size, profile), mine };
+  if (!met.length) return compareIncome(tiers, income, size, profile);
   const reason =
     met.length === areas.length
       ? '모든 면적의 소득 기준에 맞아요'
@@ -208,11 +296,11 @@ function assessIncome({ income: listed }: HousingFacts, profile: HouseholdProfil
     result.comparison ? [{ ...result, limit: result.comparison.limit }] : [],
   );
   if (settled.length < met.length)
-    return { ...eligible(reason), requirement: highestIncome(tiers, size, profile), mine };
+    return { ...eligible(reason), requirement: highestIncome(tiers, size, profile) };
   const { requirement, comparison } = settled.reduce((lowest, result) =>
     result.limit < lowest.limit ? result : lowest,
   );
-  return { ...eligible(reason), requirement, comparison, mine };
+  return { ...eligible(reason), requirement, comparison };
 }
 
 /** 가구원 수에 맞는 구간별 한도. 외벌이면 맞벌이 구간을 뺀다. */
@@ -267,7 +355,7 @@ function compareIncome(
       .sort((a, b) => a.limit - b.limit);
     return lowest
       ? {
-          ...eligible(describe(met.limit)),
+          ...eligible(describe(lowest.limit)),
           requirement: incomeRequirement(lowest, size),
           comparison: { value: income, limit: lowest.limit },
         }
@@ -321,20 +409,104 @@ function assetClassOf(facts: HousingFacts, profile: HouseholdProfile, asOf: stri
   return childless && employment && isYouth ? AssetClass.YOUTH : null;
 }
 
-/** 총자산과 자동차는 같은 구간에서 함께 맞아야 하므로 판정은 한 번에 하고 줄만 나눈다. */
-function assessAssets(
-  facts: HousingFacts,
-  profile: HouseholdProfile,
-  asOf: string,
-): { total: Result | null; car: Result | null } {
+/** 계층을 정하는 데 필요한 조건 중 처음으로 빈 것 */
+function missingForClass(profile: HouseholdProfile): MissingCondition | undefined {
+  const { marriage_status: status, housing_conditions: conditions } = profile;
+  if (status === null) return 'marriage_status';
+  if (hasPartner(status))
+    return status === MarriageStatus.MARRIED && !profile.marriage_registered_on
+      ? 'marriage_registered_on'
+      : undefined;
+  if (conditions?.applicantBirthYear == null) return 'applicantBirthYear';
+  if (conditions.children == null) return 'children';
+  return conditions.employmentStatus == null ? 'employmentStatus' : undefined;
+}
+
+/** 빈 조건을 답하면 될 수 있는 계층 */
+function possibleClasses(facts: HousingFacts, profile: HouseholdProfile, asOf: string) {
+  const conditions = profile.housing_conditions;
+  const statuses = profile.marriage_status
+    ? [profile.marriage_status]
+    : Object.values(MarriageStatus);
+  // 청년, 청년도 고령자도 아닌 나이, 고령자
+  const years = conditions?.applicantBirthYear
+    ? [conditions.applicantBirthYear]
+    : [30, 50, 70].map((age) => Number(asOf.slice(0, 4)) - age);
+  const employments = conditions?.employmentStatus
+    ? [conditions.employmentStatus]
+    : [EmploymentStatus.EMPLOYED, EmploymentStatus.STUDENT];
+  const classes = statuses.flatMap((marriage_status) =>
+    years.flatMap((applicantBirthYear) =>
+      employments.map((employmentStatus) => {
+        const answered = {
+          ...profile,
+          marriage_status,
+          marriage_registered_on: profile.marriage_registered_on ?? asOf,
+          housing_conditions: {
+            ...conditions,
+            applicantBirthYear,
+            employmentStatus,
+            children: conditions?.children ?? [],
+          },
+        };
+        return assetClassOf(facts, answered, asOf);
+      }),
+    ),
+  );
+  return [...new Set(classes)];
+}
+
+type AssetRows = { total: Result | null; car: Result | null };
+
+function assessAssets(facts: HousingFacts, profile: HouseholdProfile, asOf: string): AssetRows {
   const { assets: listed } = facts;
-  const isBlank = ({ totalAssetsKrw, carKrw }: (typeof listed)[number]) =>
+  const isBlank = ({ totalAssetsKrw, carKrw }: AssetTier) =>
     totalAssetsKrw === null && carKrw === null;
   if (hasNoRequirement(listed, isBlank)) return { total: null, car: null };
   const tiers = listed.filter((tier) => !isBlank(tier) || !isWelfareExemption(tier.label));
   if (!tiers.length) return { total: unknown('자산 기준을 공고에서 확인해 주세요'), car: null };
 
   const mine = assetClassOf(facts, profile, asOf);
+  const rows = judgeAssets(tiers, mine, profile);
+  const classes = mine ? [mine] : [null, ...possibleClasses(facts, profile, asOf)];
+  /** 이 조건들로 답했을 때 줄의 결과가 정해질 수 있는지 */
+  const settles = (key: keyof AssetRows, answers: HousingConditions[]) =>
+    answers.some((answer) => {
+      const conditions = { ...profile.housing_conditions, ...answer };
+      return classes.some(
+        (assetClass) =>
+          judgeAssets(tiers, assetClass, { ...profile, housing_conditions: conditions })[key]
+            ?.status !== UNKNOWN,
+      );
+    });
+  const explain = (key: keyof AssetRows, name: string, answers: HousingConditions[]) => {
+    const row = rows[key];
+    if (row?.status !== UNKNOWN) return row;
+    if (row.missing)
+      return settles(key, answers)
+        ? row
+        : { ...row, ...unknown(`${name} 기준을 공고에서 확인해 주세요`), missing: undefined };
+    const missing = mine ? undefined : missingForClass(profile);
+    return missing && settles(key, [{}]) ? { ...row, missing } : row;
+  };
+  const most = Number.MAX_SAFE_INTEGER;
+  return {
+    total: explain('total', '총자산', [{ totalAssetsKrw: 0 }, { totalAssetsKrw: most }]),
+    car: explain('car', '자동차', [
+      { hasVehicle: true, vehicleValueKrw: 0 },
+      { hasVehicle: true, vehicleValueKrw: most },
+    ]),
+  };
+}
+
+type AssetTier = HousingFacts['assets'][number];
+
+/** 총자산과 자동차는 같은 구간에서 함께 맞아야 하므로 판정은 한 번에 하고 줄만 나눈다. */
+function judgeAssets(
+  tiers: AssetTier[],
+  mine: AssetClass | null,
+  profile: HouseholdProfile,
+): AssetRows {
   const own = tiers.filter(({ label }) => {
     const classes = labelClasses(label);
     return !mine || !classes.length || classes.includes(mine);
@@ -373,7 +545,12 @@ function assessAssets(
   const alone = [total, car].some((row) => row?.status === INELIGIBLE);
   const rejected = alone
     ? total
-    : { ...total, ...ineligible('총자산과 자동차 기준을 함께 만족하는 구간이 없어요') };
+    : {
+        ...total,
+        ...ineligible('총자산과 자동차 기준을 함께 만족하는 구간이 없어요'),
+        // 총자산 기준만 보이면 맞는 것처럼 읽힌다.
+        requirement: undefined,
+      };
   if (!mayBeExempt(profile)) return { total: rejected, car };
   const exempt = (row: Result): Result => ({
     ...row,
@@ -398,7 +575,8 @@ function compareAsset(
   const highest = Math.max(...known);
   // 한도가 없는 구간이 있으면 최대 금액을 말할 수 없다.
   const most = allKnown ? ` (최대 ${formatKrw(highest)})` : '';
-  const under = (limit: number) => `${formatManwon(limit)} 이하`;
+  const none = name === '자동차' ? '차 없음' : '0원 이하';
+  const under = (limit: number) => (limit === 0 ? none : `${formatManwon(limit)} 이하`);
   const requirement = !allKnown
     ? undefined
     : lowest === highest
@@ -447,7 +625,18 @@ function coupleInAgeRange(profile: HouseholdProfile, range: Range, asOf: string)
   return inside.includes(null) ? null : false;
 }
 
-function assessAge({ ageRange }: HousingFacts, profile: HouseholdProfile, asOf: string) {
+/** 태어난 해를 모르는 사람의 조건. 모두 알면 undefined */
+function missingBirthYear(profile: HouseholdProfile): MissingCondition | undefined {
+  const [applicant, ...partner] = birthYears(profile);
+  if (applicant === undefined) return 'applicantBirthYear';
+  return partner.includes(undefined) ? 'partnerBirthYear' : undefined;
+}
+
+function assessAge(
+  { ageRange }: HousingFacts,
+  profile: HouseholdProfile,
+  asOf: string,
+): Result | null {
   if (!ageRange) return null;
   const { min, max } = ageRange;
   if (min === null && max === null) return unknown('나이 요건을 공고에서 확인해 주세요');
@@ -455,13 +644,23 @@ function assessAge({ ageRange }: HousingFacts, profile: HouseholdProfile, asOf: 
     .filter(Boolean)
     .join(' ');
   const inside = coupleInAgeRange(profile, ageRange, asOf);
-  if (inside === null)
-    return unknown(
-      birthYears(profile).includes(undefined)
-        ? `태어난 해를 모두 저장하지 않았어요 (${range})`
-        : `생일에 따라 달라져요 (${range})`,
-    );
-  return inside ? eligible(range) : ineligible(`${range}만 신청할 수 있어요`);
+  const mine =
+    birthYears(profile)
+      .flatMap((year) => (year === undefined ? [] : [`${year}년생`]))
+      .join(' · ') || undefined;
+  const missing = missingBirthYear(profile);
+  const result =
+    inside === null
+      ? unknown(
+          missing
+            ? `태어난 해를 모두 저장하지 않았어요 (${range})`
+            : `생일에 따라 달라져요 (${range})`,
+          missing,
+        )
+      : inside
+        ? eligible(range)
+        : ineligible(`${range}만 신청할 수 있어요`);
+  return { ...result, requirement: range, mine };
 }
 
 /** 혼인신고일부터 maxYears년이 지나지 않았는지. 날짜를 모르면 null */
@@ -470,11 +669,59 @@ function marriedWithin(profile: HouseholdProfile, maxYears: number, asOf: string
   return registered ? asOf <= addYears(registered, maxYears) : null;
 }
 
-function assessMarriage(facts: HousingFacts, profile: HouseholdProfile, asOf: string) {
-  const { marriage, targetGroups } = facts;
+type MarriageRule = NonNullable<HousingFacts['marriage']>;
+
+function marriageRequirement(
+  { maxYears, includesEngaged, unmarriedRequired }: MarriageRule,
+  status: HouseholdProfile['marriage_status'],
+) {
+  if (unmarriedRequired) return '미혼';
+  if (includesEngaged && (status === MarriageStatus.PROSPECTIVE || maxYears === null))
+    return '예비신혼부부 가능';
+  return maxYears === null ? undefined : `${maxYears}년 이내`;
+}
+
+/** 혼인 몇 년째인지. 기념일 당일은 marriedWithin처럼 아직 그 해가 지나지 않은 것으로 센다. */
+function marriageYear(registered: string, asOf: string) {
+  const years = Number(asOf.slice(0, 4)) - Number(registered.slice(0, 4));
+  return Math.max(asOf > addYears(registered, years) ? years + 1 : years, 1);
+}
+
+function describeMarriage(profile: HouseholdProfile, asOf: string) {
+  const { marriage_status: status, marriage_registered_on: registered } = profile;
+  if (status === MarriageStatus.PROSPECTIVE) return '예비부부';
+  if (status === MarriageStatus.OTHER) return '미혼';
+  return status && registered ? `${marriageYear(registered, asOf)}년째` : undefined;
+}
+
+function assessMarriage(
+  facts: HousingFacts,
+  profile: HouseholdProfile,
+  asOf: string,
+): Result | null {
+  const { marriage } = facts;
   if (!marriage) return null;
+  return {
+    ...judgeMarriage(marriage, facts, profile, asOf),
+    requirement: marriageRequirement(marriage, profile.marriage_status),
+    mine: describeMarriage(profile, asOf),
+  };
+}
+
+function judgeMarriage(
+  marriage: MarriageRule,
+  { targetGroups }: HousingFacts,
+  profile: HouseholdProfile,
+  asOf: string,
+): Result {
   const status = profile.marriage_status;
-  if (status === null) return unknown('혼인 상태를 저장하지 않았어요');
+  if (status === null) {
+    const isStated =
+      marriage.unmarriedRequired || marriage.includesEngaged || marriage.maxYears !== null;
+    return isStated
+      ? unknown('혼인 상태를 저장하지 않았어요', 'marriage_status')
+      : unknown('혼인 요건을 공고에서 확인해 주세요');
+  }
   if (marriage.unmarriedRequired) {
     if (status === MarriageStatus.MARRIED) return ineligible('미혼만 신청할 수 있어요');
     return status === MarriageStatus.PROSPECTIVE
@@ -489,7 +736,7 @@ function assessMarriage(facts: HousingFacts, profile: HouseholdProfile, asOf: st
   if (status !== MarriageStatus.MARRIED || maxYears === null)
     return unknown('혼인 요건을 공고에서 확인해 주세요');
   const within = marriedWithin(profile, maxYears, asOf);
-  if (within === null) return unknown('혼인신고일을 저장하지 않았어요');
+  if (within === null) return unknown('혼인신고일을 저장하지 않았어요', 'marriage_registered_on');
   if (within) return eligible(`혼인 ${maxYears}년 이내`);
   const newlywedsOnly =
     targetGroups.length > 0 && targetGroups.every((target) => newlywedTargets.includes(target));
@@ -579,35 +826,117 @@ const undecidableTargets: HousingTarget[] = [
   HousingTarget.OTHER,
 ];
 
-function assessTarget(facts: HousingFacts, profile: HouseholdProfile, asOf: string) {
-  const { targetGroups } = facts;
-  const names = targetGroups.join('·');
-  const matched = targetGroups.filter((target) => inTarget(target, facts, profile, asOf));
-  if (matched.length) return eligible(`${matched.join('·')} 대상`);
-  const decidable = targetGroups.filter((target) => !undecidableTargets.includes(target));
-  if (
-    !decidable.length ||
-    targetGroups.includes(HousingTarget.OTHER) ||
-    decidable.some((target) => inTarget(target, facts, profile, asOf) === null)
-  )
-    return unknown(
-      names ? `${names} 중 해당하는지 확인해 주세요` : '신청 대상을 공고에서 확인해 주세요',
-    );
-  return ineligible(`${names}만 신청할 수 있어요`);
+/**
+ * 대상 계층을 판별하려면 더 답해야 하는 조건. 답해도 정해지지 않으면 undefined.
+ * 답이 이 계층을 빼는 데만 쓰이면 `canReject`일 때만 묻는다.
+ */
+function missingForTarget(
+  target: HousingTarget,
+  facts: HousingFacts,
+  profile: HouseholdProfile,
+  asOf: string,
+  canReject: boolean,
+): MissingCondition | undefined {
+  if (inTarget(target, facts, profile, asOf) !== null) return undefined;
+  const { marriage_status: status, housing_conditions: conditions } = profile;
+  const hasUndatedChild = conditions?.children?.some(({ bornOn }) => !bornOn);
+  switch (target) {
+    case HousingTarget.NEWLYWED:
+      if (status === null) return 'marriage_status';
+      return status === MarriageStatus.MARRIED && !profile.marriage_registered_on
+        ? 'marriage_registered_on'
+        : undefined;
+    case HousingTarget.ENGAGED:
+      return 'marriage_status';
+    case HousingTarget.NEWBORN:
+      if (!conditions?.children || hasUndatedChild) return 'children';
+      return conditions.pregnant == null ? 'pregnant' : undefined;
+    case HousingTarget.MULTI_CHILD:
+      if (!conditions?.children) return 'children';
+      if (conditions.pregnant == null) return 'pregnant';
+      return hasUndatedChild && canReject ? 'children' : undefined;
+    case HousingTarget.SENIOR:
+      // 배우자가 있으면 배우자의 나이로도 해당할 수 있다.
+      return missingBirthYear(profile) ?? (status === null ? 'marriage_status' : undefined);
+    case HousingTarget.YOUTH: {
+      if (inTargetAge(facts, YOUTH, profile, asOf))
+        return status === null ? 'marriage_status' : undefined;
+      if (!hasPartner(status)) return missingBirthYear(profile);
+      // 부부는 청년 나이여도 확인 필요라서 태어난 해로는 부적합만 정할 수 있다.
+      const { ageRange } = facts;
+      const isStated = ageRange !== null && (ageRange.min !== null || ageRange.max !== null);
+      const isOut = (year: number | undefined) =>
+        year === undefined || (ageRange && inAgeRange(year, ageRange, asOf) === false);
+      return isStated && canReject && birthYears(profile).every(isOut)
+        ? missingBirthYear(profile)
+        : undefined;
+    }
+    case HousingTarget.STUDENT:
+      return conditions?.employmentStatus == null ? 'employmentStatus' : undefined;
+    case HousingTarget.LOW_INCOME:
+      return 'lowIncomeEligible';
+    default:
+      return undefined;
+  }
 }
 
-function assessSubscription({ subscriptionAccount }: HousingFacts, profile: HouseholdProfile) {
+function assessTarget(facts: HousingFacts, profile: HouseholdProfile, asOf: string): Result {
+  const { targetGroups } = facts;
+  const names = targetGroups.join('·');
+  const requirement = names
+    ? targetGroups.slice(0, 2).join('·') +
+      (targetGroups.length > 2 ? ` 외 ${targetGroups.length - 2}` : '')
+    : undefined;
+  const matched = targetGroups.filter((target) => inTarget(target, facts, profile, asOf));
+  if (matched.length)
+    return { ...eligible(`${matched.join('·')} 대상`), requirement, mine: matched.join('·') };
+  const decidable = targetGroups.filter((target) => !undecidableTargets.includes(target));
+  const open = decidable.filter((target) => inTarget(target, facts, profile, asOf) === null);
+  const hasOther = targetGroups.includes(HousingTarget.OTHER);
+  if (!decidable.length || hasOther || open.length) {
+    const [missing] = targetGroups.flatMap((target) => {
+      const canReject = !hasOther && open.every((other) => other === target);
+      return missingForTarget(target, facts, profile, asOf, canReject) ?? [];
+    });
+    const reason = names
+      ? `${names} 중 해당하는지 확인해 주세요`
+      : '신청 대상을 공고에서 확인해 주세요';
+    return { ...unknown(reason, missing), requirement };
+  }
+  return { ...ineligible(`${names}만 신청할 수 있어요`), requirement };
+}
+
+function assessSubscription(
+  { subscriptionAccount }: HousingFacts,
+  profile: HouseholdProfile,
+): Result | null {
   const { required, minPayments } = subscriptionAccount;
   if (required === false) return null;
   if (required === null) return unknown('청약통장 요건을 공고에서 확인해 주세요');
+  const requirement = minPayments ? `${minPayments}회 이상 납입` : '가입';
   const conditions = profile.housing_conditions;
   if (conditions?.hasHousingSubscription === false)
-    return ineligible('청약통장이 있어야 신청할 수 있어요');
-  if (!conditions?.hasHousingSubscription) return unknown('청약통장 가입 여부를 확인해 주세요');
-  if (minPayments === null) return unknown('필요한 납입 횟수를 공고에서 확인해 주세요');
-  const payments = conditions.subscriptionPayments ?? (minPayments === 0 ? 0 : null);
-  if (payments === null) return unknown(`납입 횟수를 저장하지 않았어요 (${minPayments}회 이상)`);
-  return payments >= minPayments
-    ? eligible(minPayments ? `${minPayments}회 이상 납입` : '청약통장 가입')
-    : ineligible(`${minPayments}회 이상 납입해야 신청할 수 있어요`);
+    return { ...ineligible('청약통장이 있어야 신청할 수 있어요'), requirement, mine: '없음' };
+  if (!conditions?.hasHousingSubscription)
+    return {
+      ...unknown('청약통장 가입 여부를 확인해 주세요', 'hasHousingSubscription'),
+      requirement,
+    };
+  const joined = { requirement, mine: '가입함' };
+  if (minPayments === null)
+    return { ...unknown('필요한 납입 횟수를 공고에서 확인해 주세요'), ...joined };
+  if (minPayments === 0) return { ...eligible('청약통장 가입'), ...joined };
+  const payments = conditions.subscriptionPayments ?? null;
+  if (payments === null)
+    return {
+      ...unknown(`납입 횟수를 저장하지 않았어요 (${minPayments}회 이상)`, 'subscriptionPayments'),
+      ...joined,
+    };
+  return {
+    ...(payments >= minPayments
+      ? eligible(requirement)
+      : ineligible(`${minPayments}회 이상 납입해야 신청할 수 있어요`)),
+    requirement,
+    mine: `${payments}회`,
+  };
 }

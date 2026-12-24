@@ -514,6 +514,12 @@ test('the asset tiers of other groups are left out once the group is certain', (
   const total = (profile) => item('totalAssets', { assets }, profile).status;
   assert.equal(total(couple({}, mine)), '적합');
   assert.equal(total(couple({ marriage_registered_on: null }, mine)), '확인 필요');
+  const engaged = { marriage_status: 'prospective', marriage_registered_on: null };
+  assert.equal(total(couple(engaged, mine)), '적합');
+  assert.equal(
+    item('totalAssets', { assets }, couple(engaged, mine)).comparison.limit,
+    345_000_000,
+  );
   // 배우자가 65세 이상이거나 올해 65세가 되면 고령자일 수도 있다
   assert.equal(total(couple({}, { ...mine, partnerBirthYear: 1990 })), '적합');
   assert.equal(total(couple({}, { ...mine, partnerBirthYear: 1961 })), '확인 필요');
@@ -732,4 +738,309 @@ test('income by floor area is judged for each area', () => {
   const three = [...income, tier('전용 85㎡ 초과', at(200), 200)];
   assert.match(row(6_200_000, {}, three).reason, /^2인 기준/);
   assert.match(row(6_200_000, {}, income.slice(0, 2)).reason, /^2인 기준/);
+});
+
+const pick = (key, facts, profile) => {
+  const { requirement, mine, missing } = item(key, facts, profile);
+  return [requirement, mine, missing];
+};
+
+test('region and home ownership name the answer that is missing', () => {
+  assert.equal(item('region', {}, couple({ desired_regions: [] })).missing, 'desired_regions');
+  const homeless = (householdHomeOwnership, facts = {}) =>
+    pick('homeless', facts, couple({}, { householdHomeOwnership }));
+  const requirement = '세대원 모두 무주택';
+  assert.deepEqual(homeless('not_owned'), [requirement, '무주택', undefined]);
+  assert.deepEqual(homeless('owned'), [requirement, '주택 있음', undefined]);
+  for (const value of [null, 'unknown'])
+    assert.deepEqual(homeless(value), [requirement, undefined, 'householdHomeOwnership']);
+  assert.equal(homeless(null, { homelessRequired: null })[2], undefined);
+});
+
+test('the age row names the birth year that is missing', () => {
+  const ageRange = { min: 19, max: 39 };
+  const age = (applicantBirthYear, partnerBirthYear) =>
+    pick('age', { ageRange }, couple({}, { applicantBirthYear, partnerBirthYear }));
+  const requirement = '만 19세 이상 만 39세 이하';
+  assert.deepEqual(age(1993, 1994), [requirement, '1993년생 · 1994년생', undefined]);
+  assert.deepEqual(age(null, 1970), [requirement, '1970년생', 'applicantBirthYear']);
+  assert.deepEqual(age(1970, null), [requirement, '1970년생', 'partnerBirthYear']);
+  // 생일에 따라 달라지면 더 입력할 것이 없다
+  assert.deepEqual(age(1986, 1986), [requirement, '1986년생 · 1986년생', undefined]);
+});
+
+test('the marriage row counts the year of marriage', () => {
+  const married = (marriage_registered_on, marriage = lh.marriage) =>
+    pick('marriage', { marriage }, couple({ marriage_registered_on }));
+  assert.deepEqual(married('2023-12-01'), ['7년 이내', '4년째', undefined]);
+  // 7년이 되는 날까지는 7년 이내다
+  assert.deepEqual(married('2019-12-04'), ['7년 이내', '7년째', undefined]);
+  assert.deepEqual(married('2019-12-03'), ['7년 이내', '8년째', undefined]);
+  assert.deepEqual(married('2026-12-04'), ['7년 이내', '1년째', undefined]);
+  assert.deepEqual(married(null), ['7년 이내', undefined, 'marriage_registered_on']);
+  const open = { maxYears: null, includesEngaged: null, unmarriedRequired: null };
+  assert.equal(married(null, open)[2], undefined);
+  const engaged = couple({ marriage_status: 'prospective', marriage_registered_on: null });
+  assert.deepEqual(pick('marriage', {}, engaged), ['예비신혼부부 가능', '예비부부', undefined]);
+  const unmarried = { marriage: { ...open, unmarriedRequired: true } };
+  assert.deepEqual(pick('marriage', unmarried, couple({ marriage_status: 'other' })), [
+    '미혼',
+    '미혼',
+    undefined,
+  ]);
+  const unanswered = couple({ marriage_status: null });
+  assert.equal(pick('marriage', {}, unanswered)[2], 'marriage_status');
+  assert.equal(pick('marriage', { marriage: open }, unanswered)[2], undefined);
+});
+
+test('the target row names my group or the answer that decides it', () => {
+  const target = (targetGroups, fields, conditions, facts) =>
+    pick('target', { targetGroups, ...facts }, couple(fields, conditions));
+  assert.deepEqual(pick('target', {}, couple()), [
+    '신혼부부·예비신혼부부 외 3',
+    '신혼부부',
+    undefined,
+  ]);
+  const missing = (...args) => target(...args)[2];
+  const single = { marriage_status: 'other' };
+  assert.equal(missing(['신혼부부'], { marriage_status: null }), 'marriage_status');
+  assert.equal(missing(['신혼부부'], { marriage_registered_on: null }), 'marriage_registered_on');
+  assert.equal(missing(['예비신혼부부'], { marriage_status: null }), 'marriage_status');
+  assert.equal(missing(['신생아가구']), 'children');
+  assert.equal(missing(['신생아가구'], {}, { children: [{ bornOn: null }] }), 'children');
+  assert.equal(missing(['신생아가구'], {}, { children: [] }), 'pregnant');
+  assert.equal(
+    missing(['신생아가구'], {}, { children: [{ bornOn: '2024-12' }], pregnant: false }),
+    undefined,
+  );
+  assert.equal(missing(['다자녀']), 'children');
+  const two = [{ bornOn: '2017-01-01' }, { bornOn: '2020-01-01' }];
+  assert.equal(missing(['다자녀'], {}, { children: two }), 'pregnant');
+  assert.equal(missing(['다자녀'], {}, { children: two, pregnant: false }), undefined);
+  assert.equal(missing(['청년'], single), 'applicantBirthYear');
+  assert.equal(
+    missing(['청년'], { marriage_status: null }, { applicantBirthYear: 1996 }),
+    'marriage_status',
+  );
+  assert.equal(missing(['고령자'], {}, { applicantBirthYear: 1990 }), 'partnerBirthYear');
+  assert.equal(missing(['고령자'], single, { applicantBirthYear: 1990 }), undefined);
+  assert.equal(missing(['대학생'], single), 'employmentStatus');
+  assert.equal(missing(['대학생'], single, { employmentStatus: 'employed' }), undefined);
+  assert.equal(missing(['수급자·차상위']), 'lowIncomeEligible');
+  assert.equal(missing(['한부모가족', '기타']), undefined);
+  // 앞의 계층은 더 답할 것이 없어도 뒤의 계층은 답하면 정해진다
+  assert.equal(missing(['기타', '수급자·차상위']), 'lowIncomeEligible');
+});
+
+test('an answer that can only rule a target out is asked only when it settles the row', () => {
+  // 부부는 청년 나이여도 확인 필요라서 태어난 해는 부적합만 정할 수 있다
+  const missing = (targetGroups, facts, conditions) =>
+    item('target', { targetGroups, ...facts }, couple({}, conditions)).missing;
+  const ageRange = { min: 19, max: 39 };
+  assert.equal(missing(['청년'], { ageRange }), 'applicantBirthYear');
+  assert.equal(missing(['청년'], {}), undefined);
+  assert.equal(missing(['청년', '기타'], { ageRange }), undefined);
+  assert.equal(missing(['청년'], { ageRange }, { applicantBirthYear: 1986 }), undefined);
+});
+
+test('the subscription row shows payments and what is missing', () => {
+  const subscription = (conditions, minPayments = 6, required = true) =>
+    pick(
+      'subscription',
+      { subscriptionAccount: { required, minPayments } },
+      couple({}, conditions),
+    );
+  const joined = { hasHousingSubscription: true };
+  assert.deepEqual(subscription({ ...joined, subscriptionPayments: 24 }), [
+    '6회 이상 납입',
+    '24회',
+    undefined,
+  ]);
+  assert.deepEqual(subscription(joined), ['6회 이상 납입', '가입함', 'subscriptionPayments']);
+  assert.deepEqual(subscription(joined, 0), ['가입', '가입함', undefined]);
+  assert.deepEqual(subscription(joined, null), ['가입', '가입함', undefined]);
+  assert.deepEqual(subscription({ hasHousingSubscription: false }), [
+    '6회 이상 납입',
+    '없음',
+    undefined,
+  ]);
+  assert.equal(subscription({})[2], 'hasHousingSubscription');
+  assert.equal(subscription({}, null, null)[2], undefined);
+});
+
+test('residence is shown but never counted in the overall status', () => {
+  const residency = { regions: ['하남시'], note: null };
+  const regions = [{ sido: '경기도', sigungu: '하남시' }];
+  const living = (province, district) =>
+    couple({
+      desired_regions: ['경기도'],
+      applicant_residence_province: province,
+      applicant_residence_district: district,
+    });
+  const away = living('서울특별시', '강동구');
+  const row = item('residence', { regions, residency }, away);
+  assert.deepEqual(row, {
+    key: 'residence',
+    label: '거주지',
+    status: '확인 필요',
+    reason: '우선 조건일 수 있어요. 공고문에서 확인해 주세요',
+    requirement: '하남시',
+    mine: '서울 강동구',
+  });
+  assert.equal(overall({ regions, residency }, away), '적합');
+  assert.equal(overall({ regions, residency }, away), overall({ regions, residency: null }, away));
+  assert.equal(status('residence', { regions, residency }, living('경기도', '하남시')), '적합');
+  const missing = (...home) => item('residence', { regions, residency }, living(...home)).missing;
+  assert.equal(missing(null, null), 'applicant_residence_province');
+  assert.equal(missing('경기도', null), 'applicant_residence_district');
+  assert.equal(status('residence', { residency: { regions: [], note: '우선' } }, away), undefined);
+  assert.equal(status('residence', { residency: null }, away), undefined);
+  const many = { regions: ['하남시', '성남시', '광주시', '구리시'], note: null };
+  assert.equal(item('residence', { residency: many }, away).requirement, '하남시·성남시 외 2곳');
+  const keys = assessHousingNotice({ ...lh, residency }, away, asOf).items.map(({ key }) => key);
+  assert.equal(keys.indexOf('residence') + 1, keys.indexOf('target'));
+});
+
+test('income asks about two incomes only when the answer settles the row', () => {
+  const missing = (value, conditions, fields, facts = {}) =>
+    item(
+      'income',
+      facts,
+      couple(fields, { assessedHouseholdIncomeKrw: value, dualIncome: null, ...conditions }),
+    ).missing;
+  assert.equal(missing(6_500_000), 'dualIncome');
+  assert.equal(missing(6_500_000, {}, { marriage_status: 'other' }), undefined);
+  assert.equal(missing(6_500_000, {}, { marriage_status: null }), 'marriage_status');
+  // 자녀 구간이 갈리는 것은 맞벌이를 답해도 정해지지 않는다
+  assert.equal(missing(9_000_000, {}, {}, { income: ghIncome }), undefined);
+  assert.equal(missing(9_000_000, { dualIncome: false }, {}, { income: ghIncome }), undefined);
+});
+
+test('income is not asked for when the notice lists no amount to compare', () => {
+  const unsaved = { assessedHouseholdIncomeKrw: null };
+  const none = item('income', { income: [tier('기준', null)] }, couple({}, unsaved));
+  assert.deepEqual([none.status, none.missing], ['확인 필요', undefined]);
+  assert.equal(none.reason, '소득 기준을 공고에서 확인해 주세요');
+  const size = item('income', {}, couple({ household_size: 9 }, unsaved));
+  assert.deepEqual([size.status, size.missing], ['확인 필요', undefined]);
+});
+
+test('assets ask for the answer that decides my group', () => {
+  // sh-315316
+  const assets = [
+    asset('대학생', 108_000_000, null),
+    asset('청년', 251_000_000, 45_420_000),
+    asset('신혼부부·고령자', 345_000_000, 45_420_000),
+  ];
+  const missing = (fields, conditions, listed = assets) =>
+    item(
+      'totalAssets',
+      { assets: listed },
+      couple(fields, { totalAssetsKrw: 200_000_000, ...conditions }),
+    ).missing;
+  const single = { marriage_status: 'other' };
+  assert.equal(missing({ marriage_status: null }), 'marriage_status');
+  assert.equal(missing({ marriage_registered_on: null }), 'marriage_registered_on');
+  assert.equal(missing(single), 'applicantBirthYear');
+  assert.equal(missing(single, { applicantBirthYear: 1996 }), 'children');
+  assert.equal(missing(single, { applicantBirthYear: 1996, children: [] }), 'employmentStatus');
+  // 청년도 대학생도 될 수 없으면 더 답해도 정해지지 않는다
+  assert.equal(
+    missing(single, { applicantBirthYear: 1996, children: [{ bornOn: null }] }),
+    undefined,
+  );
+  assert.equal(missing({ marriage_registered_on: null }, { partnerBirthYear: 1950 }), undefined);
+  // 계층으로 나뉘지 않은 구간은 계층을 알아도 정해지지 않는다
+  assert.equal(
+    missing({ marriage_status: null }, { totalAssetsKrw: 400_000_000 }, lh.assets),
+    undefined,
+  );
+  // 한도가 없는 구간이 섞이면 금액을 답해도 정해지지 않는다
+  const partial = [asset('가', 100_000_000, null), asset('나', null, 1)];
+  const row = item('totalAssets', { assets: partial }, couple({}, { totalAssetsKrw: null }));
+  assert.deepEqual([row.status, row.missing], ['확인 필요', undefined]);
+  assert.equal(row.reason, '총자산 기준을 공고에서 확인해 주세요');
+});
+
+test('every open row names a missing answer or stays open once everything is answered', () => {
+  const unsettled = {
+    ...lh,
+    regions: [{ sido: '서울특별시', sigungu: null }],
+    targetGroups: [],
+    homelessRequired: null,
+    subscriptionAccount: { required: null, minPayments: null },
+    income: [tier('기준', null)],
+    assets: [asset('기준', null, null)],
+    ageRange: { min: null, max: null },
+    marriage: { maxYears: null, includesEngaged: null, unmarriedRequired: null },
+    residency: { regions: ['중구'], note: null },
+  };
+  const full = couple(
+    { applicant_residence_province: '경기도', applicant_residence_district: '하남시' },
+    {
+      applicantBirthYear: 1993,
+      partnerBirthYear: 1994,
+      children: [],
+      pregnant: false,
+      lowIncomeEligible: false,
+      hasHousingSubscription: true,
+      subscriptionPayments: 24,
+      employmentStatus: 'employed',
+    },
+  );
+  for (const facts of [unsettled, lh]) {
+    const rows = (profile) => assessHousingNotice(facts, profile, asOf).items;
+    const answered = rows(full);
+    for (const row of rows(empty).filter((entry) => entry.status === '확인 필요'))
+      assert.ok(
+        row.missing || answered.find(({ key }) => key === row.key).status === '확인 필요',
+        row.key,
+      );
+    assert.ok(answered.every((row) => !row.missing));
+  }
+  // 공고가 기준을 밝히지 않은 항목은 답을 묻지 않는다
+  const asked = assessHousingNotice(unsettled, empty, asOf).items.filter((row) => row.missing);
+  assert.deepEqual(
+    asked.map(({ key }) => key),
+    ['region', 'residence'],
+  );
+});
+
+test('a limit of zero is written as none', () => {
+  const zero = { assets: [asset('일반', 0, 0)] };
+  assert.equal(item('totalAssets', zero, couple()).requirement, '0원 이하');
+  assert.equal(item('car', zero, couple()).requirement, '차 없음');
+  const owner = couple({}, { hasVehicle: true, vehicleValueKrw: 5_000_000 });
+  assert.equal(item('car', zero, owner).requirement, '차 없음');
+});
+
+test('income is not split by area when an unpriced tier names another area', () => {
+  const income = [
+    tier('전용 60㎡ 이하', { 3: 7_000_000 }),
+    tier('전용 60㎡ 초과', { 3: 8_000_000 }),
+    tier('전용 85㎡ 초과', null),
+  ];
+  const row = item('income', { income }, couple());
+  assert.equal(row.status, '적합');
+  assert.match(row.reason, /^3인 기준/);
+});
+
+test('a rejection by both limits together shows no single requirement', () => {
+  const assets = [
+    asset('자녀 없음', 300_000_000, 50_000_000),
+    asset('자녀 있음', 400_000_000, 30_000_000),
+  ];
+  const profile = couple(
+    {},
+    { totalAssetsKrw: 350_000_000, hasVehicle: true, vehicleValueKrw: 40_000_000 },
+  );
+  const total = item('totalAssets', { assets }, profile);
+  assert.deepEqual([total.status, total.requirement], ['부적합', undefined]);
+});
+
+test('the income reason names the same amount as the requirement', () => {
+  const income = [tier('일반공급', { 3: 8_000_000 }), tier('우선공급', { 3: 6_000_000 })];
+  const row = item('income', { income }, couple());
+  assert.equal(row.comparison.limit, 6_000_000);
+  assert.equal(row.reason, '3인 기준 월 600만원 이하');
 });
