@@ -149,6 +149,10 @@ export function assessAssets(
 
 type AssetTier = HousingFacts['assets'][number];
 
+/** 부모의 자산만 보는 구간. 부모의 자산은 묻지 않아 비교할 수 없다. '본인과 부모'는 아니다. */
+const isParentsTier = ({ label }: AssetTier) =>
+  /(?<![가-힣])부모\s*총자산/.test(label) && !/본인\s*(?:과|및|·)\s*부모/.test(label);
+
 /** 총자산과 자동차는 같은 구간에서 함께 맞아야 하므로 판정은 한 번에 하고 줄만 나눈다. */
 function judgeAssets(
   tiers: AssetTier[],
@@ -159,7 +163,9 @@ function judgeAssets(
     const classes = labelClasses(label);
     return !mine || !classes.length || classes.includes(mine);
   });
-  const applied = own.length ? own : tiers;
+  const candidates = own.length ? own : tiers;
+  const applied = candidates.filter((tier) => !isParentsTier(tier));
+  const hasParentsTier = applied.length < candidates.length;
   const conditions = profile.housing_conditions;
   const totalValue = conditions?.totalAssetsKrw ?? null;
   const carValue = conditions?.hasVehicle === false ? 0 : (conditions?.vehicleValueKrw ?? null);
@@ -170,7 +176,10 @@ function judgeAssets(
     applied.map(({ totalAssetsKrw }) => totalAssetsKrw),
     { reason: '총자산을 저장하지 않았어요', missing: 'totalAssetsKrw' },
     '0원 이하',
+    hasParentsTier,
   );
+  if (hasParentsTier && mine === AssetClass.YOUTH && total.status === UNKNOWN && !total.missing)
+    total.reason = '부모님 총자산 기준도 있어요. 공고에서 확인해 주세요';
   // 다른 계층의 구간에만 자동차 기준이 있어도 줄을 남겨 확인하게 한다.
   const car = tiers.some(({ carKrw }) => carKrw !== null)
     ? compareAsset(
@@ -187,9 +196,12 @@ function judgeAssets(
 
   const isOver = (value: number | null, limit: number | null) =>
     value !== null && limit !== null && value > limit;
-  const everyTierOver = applied.every(
-    ({ totalAssetsKrw, carKrw }) => isOver(totalValue, totalAssetsKrw) || isOver(carValue, carKrw),
-  );
+  const everyTierOver =
+    applied.length > 0 &&
+    applied.every(
+      ({ totalAssetsKrw, carKrw }) =>
+        isOver(totalValue, totalAssetsKrw) || isOver(carValue, carKrw),
+    );
   if (!everyTierOver) return { total, car };
   // 구간마다 넘은 기준이 달라 혼자 부적합인 줄이 없으면 총자산 줄로 알린다.
   const alone = [total, car].some((row) => row?.status === INELIGIBLE);
@@ -218,6 +230,8 @@ function compareAsset(
   unsaved: Pick<Result, 'reason' | 'missing'>,
   /** 한도가 0원일 때 기준을 쓰는 말 */
   zero: string,
+  /** 비교할 수 없는 기준이 더 있어 적합이라고 할 수 없는지 */
+  isOpen = false,
 ): Result {
   const known = limits.filter((limit) => limit !== null);
   const mine = value === null ? undefined : formatManwon(value);
@@ -236,7 +250,7 @@ function compareAsset(
       : `최대 ${formatManwon(highest)}`;
   if (value === null)
     return { ...unknown(`${unsaved.reason}${most}`), requirement, missing: unsaved.missing };
-  if (allKnown && value <= lowest)
+  if (allKnown && value <= lowest && !isOpen)
     return {
       ...eligible(lowest === 0 ? zero : `${formatKrw(lowest)} 이하`),
       requirement: under(lowest),
