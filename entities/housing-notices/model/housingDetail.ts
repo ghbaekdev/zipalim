@@ -166,6 +166,125 @@ export type HousingLocation = {
   source: HousingSource;
 };
 
+export const BriefPointLabel = { COST: '비용', LIVING: '거주', CAUTION: '주의' } as const;
+export type BriefPointLabel = (typeof BriefPointLabel)[keyof typeof BriefPointLabel];
+
+export const PaymentWhen = {
+  CONTRACT: 'contract',
+  CONSTRUCTION: 'construction',
+  MOVE_IN: 'moveIn',
+  MONTHLY: 'monthly',
+  LATER: 'later',
+} as const;
+export type PaymentWhen = (typeof PaymentWhen)[keyof typeof PaymentWhen];
+
+/** 집을 고르는 방식. 공고에 적힌 집, 직접 구하는 집, 선정된 뒤에 알려주는 집 */
+export const HomeSelection = {
+  LISTED: 'listed',
+  FIND_OWN: 'findOwn',
+  ASSIGNED_LATER: 'assignedLater',
+} as const;
+export type HomeSelection = (typeof HomeSelection)[keyof typeof HomeSelection];
+
+export const TrackRequirement = {
+  NEWLYWED: '신혼부부',
+  ENGAGED: '예비신혼부부',
+  SINGLE_PARENT: '한부모가족',
+  CHILD_UNDER_7: '6세 이하 자녀',
+  CHILD_UNDER_2: '2세 미만 자녀',
+  TWO_MINORS: '미성년 자녀 2명 이상',
+  MARRIED: '혼인 중',
+  UNMARRIED_CHILD: '미혼 자녀',
+  SINGLE_YOUTH: '미혼 청년',
+  SENIOR: '고령자',
+  SUPPORTS_PARENTS: '부모 부양',
+  REFERRAL: '기관 추천',
+} as const;
+export type TrackRequirement = (typeof TrackRequirement)[keyof typeof TrackRequirement];
+
+/** 같은 집의 금액이 소득에 따라 다를 때, 금액을 가르는 월 소득 */
+export type PriceTier = {
+  /** locations[].units[].supplyType 그대로 */
+  supplyType: string;
+  label: string;
+  /** 이 금액 초과 */
+  incomeOverKrwByHouseholdSize: Record<string, number> | null;
+  /** 이 금액 이하 */
+  incomeUpToKrwByHouseholdSize: Record<string, number> | null;
+  source: HousingSource;
+};
+
+/** 공급 유형마다 다른 자격과 접수일 */
+export type SupplyTrack = {
+  name: string;
+  units: number | null;
+  opensAt: string | null;
+  closesAt: string | null;
+  /** 하나라도 해당하면 된다. 가구 조건이 없으면 [] */
+  requiresAny: TrackRequirement[];
+  maxMarriageYears: number | null;
+  subscription: { months: number | null; payments: number | null } | null;
+  /** facts.income[].label 그대로, 먼저 뽑는 단계부터 */
+  incomeLabels: string[];
+  /** facts.assets[].label 그대로 */
+  assetLabels: string[];
+  selfChecks: string[];
+  source: HousingSource;
+};
+
+/** 분양에서 언제 얼마를 내는지 */
+export type PaymentPlan = {
+  name: string;
+  /** 예시로 쓴 주택형과 층 */
+  example: string;
+  steps: {
+    when: PaymentWhen;
+    label: string;
+    /** 한 번에 내는 금액 */
+    amountKrw: number | null;
+    times: number | null;
+    note: string | null;
+  }[];
+  source: HousingSource;
+};
+
+/** 공고 표에서 고를 수 있는 보증금 비율과 그때의 금액 */
+export type DepositOption = {
+  supplyType: string;
+  houseType: string;
+  percent: number;
+  depositKrw: number;
+  monthlyRentKrw: number;
+  source: HousingSource;
+};
+
+/** 집을 직접 구하는 공고의 보증금 지원 */
+export type HousingSupport = {
+  ratePercent: number | null;
+  maxKrw: number | null;
+  note: string;
+  source: HousingSource;
+};
+
+/** 화면 맨 위 요약과 유형별 안내. 해당하지 않으면 [] 또는 null이다. */
+export type HousingBrief = {
+  /** 어디의 어떤 집, 누가, 언제 */
+  lead: string;
+  /** 2~4개 */
+  points: { label: BriefPointLabel; text: string; source: HousingSource }[];
+  /** 0~3개 */
+  questions: { question: string; answer: string; source: HousingSource }[];
+  /** 0~3개 */
+  selfChecks: { title: string; text: string; source: HousingSource }[];
+  contractDepositPercent: { value: number; source: HousingSource } | null;
+  priceTiers: PriceTier[];
+  supplyTracks: SupplyTrack[];
+  paymentPlans: PaymentPlan[];
+  depositOptions: DepositOption[];
+  homeSelection: HomeSelection | null;
+  support: HousingSupport[];
+};
+
 export type HousingDetail = {
   slug: string;
   documentHash: string;
@@ -176,4 +295,6 @@ export type HousingDetail = {
   facts: HousingFacts;
   locations: HousingLocation[];
   unresolved: string[];
+  /** 새 결과에는 꼭 있다. 이 규격이 생기기 전에 게시한 상세에는 없다. */
+  brief?: HousingBrief | null;
 };
