@@ -19,6 +19,11 @@ export function formatKrw(value: number) {
   return `${text.join(' ') || 0}원`;
 }
 
+/** 비교 화면에 쓰는 금액. 만원 아래를 버린다. */
+export function formatManwon(value: number) {
+  return value < 10_000 ? '1만원 미만' : formatKrw(value - (value % 10_000));
+}
+
 function range(min: number | null, max: number | null, format: (value: number) => string) {
   if (min !== null && max !== null)
     return min === max ? format(min) : `${format(min)}~${format(max)}`;

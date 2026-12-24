@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { formatHousingPeriod, formatKrw, housingFactsLine } from './formatHousingFacts.ts';
+import {
+  formatHousingPeriod,
+  formatKrw,
+  formatManwon,
+  housingFactsLine,
+} from './formatHousingFacts.ts';
 
 const costs = {
   depositMinKrw: null,
@@ -27,6 +32,14 @@ test('writes won without losing the last digits', () => {
   assert.equal(formatKrw(187_350), '18만 7,350원');
   assert.equal(formatKrw(9_800), '9,800원');
   assert.equal(formatKrw(0), '0원');
+});
+
+test('drops the digits below 10,000 won', () => {
+  assert.equal(formatManwon(1_485_300), '148만원');
+  assert.equal(formatManwon(345_000_000), '3억 4,500만원');
+  assert.equal(formatManwon(200_009_999), '2억원');
+  assert.equal(formatManwon(10_000), '1만원');
+  assert.equal(formatManwon(3_000), '1만원 미만');
 });
 
 test('summarizes cost, area and units', () => {

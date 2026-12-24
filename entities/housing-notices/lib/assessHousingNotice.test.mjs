@@ -85,6 +85,7 @@ const couple = (fields, conditions) => ({
 const item = (key, facts, profile) =>
   assessHousingNotice({ ...lh, ...facts }, profile, asOf).items.find((entry) => entry.key === key);
 const status = (...args) => item(...args)?.status;
+const overall = (facts, profile) => assessHousingNotice({ ...lh, ...facts }, profile, asOf).status;
 
 test('a notice without details or a household without answers is never ineligible', () => {
   assert.deepEqual(assessHousingNotice(null, couple(), asOf), { status: '확인 필요', items: [] });
@@ -191,19 +192,27 @@ test('a pregnancy or a welfare status keeps an exceeded limit open', () => {
   assert.equal(status('income', {}, couple({}, over)), '부적합');
   assert.equal(status('income', {}, couple({}, { ...over, pregnant: true })), '확인 필요');
   assert.equal(status('income', {}, couple({}, { ...over, lowIncomeEligible: true })), '확인 필요');
-  assert.equal(
-    status('assets', {}, couple({}, { totalAssetsKrw: 9e8, lowIncomeEligible: true })),
-    '확인 필요',
-  );
+  const exempt = couple({}, { totalAssetsKrw: 9e8, lowIncomeEligible: true });
+  assert.equal(status('totalAssets', {}, exempt), '확인 필요');
+  assert.equal(overall({}, exempt), '확인 필요');
+  for (const key of ['totalAssets', 'car'])
+    assert.equal(item(key, {}, exempt).comparison, undefined);
 });
 
 test('assets are judged on both total and car across the tiers', () => {
-  const assets = (conditions) => status('assets', {}, couple({}, conditions));
-  assert.equal(assets({}), '적합');
-  assert.equal(assets({ totalAssetsKrw: 400_000_000 }), '확인 필요');
-  assert.equal(assets({ totalAssetsKrw: 420_000_000 }), '부적합');
-  assert.equal(assets({ hasVehicle: true, vehicleValueKrw: 60_000_000 }), '부적합');
-  assert.equal(assets({ hasVehicle: true }), '확인 필요');
+  const assets = (conditions) => {
+    const profile = couple({}, conditions);
+    return [status('totalAssets', {}, profile), status('car', {}, profile), overall({}, profile)];
+  };
+  assert.deepEqual(assets({}), ['적합', '적합', '적합']);
+  assert.deepEqual(assets({ totalAssetsKrw: 400_000_000 }), ['확인 필요', '적합', '확인 필요']);
+  assert.deepEqual(assets({ totalAssetsKrw: 420_000_000 }), ['부적합', '적합', '부적합']);
+  assert.deepEqual(assets({ hasVehicle: true, vehicleValueKrw: 60_000_000 }), [
+    '적합',
+    '부적합',
+    '부적합',
+  ]);
+  assert.deepEqual(assets({ hasVehicle: true }), ['적합', '확인 필요', '확인 필요']);
 });
 
 test('age from a birth year stays open when the birthday decides', () => {
@@ -304,7 +313,9 @@ test('a supply type without an income or asset limit keeps the notice open', () 
   assert.equal(status('income', { income }, rich), '부적합');
   assert.equal(status('income', { income: [...income, open] }, rich), '확인 필요');
   const assets = [...lh.assets, asset('기준 없음(일반공급)', null, null)];
-  assert.equal(status('assets', { assets }, rich), '확인 필요');
+  assert.equal(status('totalAssets', { assets }, rich), '확인 필요');
+  assert.equal(status('car', { assets }, rich), '확인 필요');
+  assert.equal(overall({ assets }, couple({}, { totalAssetsKrw: 9e8 })), '확인 필요');
 });
 
 test('targets read children', () => {
@@ -354,12 +365,15 @@ test('an exemption for welfare households is not a tier for everyone', () => {
   };
   const over = { assessedHouseholdIncomeKrw: 6_000_000, totalAssetsKrw: 9e8 };
   assert.equal(status('income', facts, couple()), '적합');
-  assert.equal(status('assets', facts, couple()), '적합');
+  assert.equal(status('totalAssets', facts, couple()), '적합');
+  assert.equal(overall(facts, couple()), '적합');
   assert.equal(status('income', facts, couple({}, over)), '부적합');
-  assert.equal(status('assets', facts, couple({}, over)), '부적합');
+  assert.equal(status('totalAssets', facts, couple({}, over)), '부적합');
+  assert.equal(overall(facts, couple({}, over)), '부적합');
   const recipient = couple({}, { ...over, lowIncomeEligible: true });
   assert.equal(status('income', facts, recipient), '확인 필요');
-  assert.equal(status('assets', facts, recipient), '확인 필요');
+  assert.equal(status('totalAssets', facts, recipient), '확인 필요');
+  assert.equal(overall(facts, recipient), '확인 필요');
 });
 
 test('saved youth answers decide student and youth targets without guessing', () => {
@@ -412,4 +426,279 @@ test('a notice without details is judged on its catalog region', () => {
     status: '확인 필요',
     items: [],
   });
+});
+
+test('assets split into two rows but are judged together', () => {
+  const rows = (conditions) =>
+    assessHousingNotice(lh, couple({}, conditions), asOf).items.filter(({ key }) =>
+      ['totalAssets', 'car'].includes(key),
+    );
+  const [total, car] = rows({ totalAssetsKrw: 210_000_000, hasVehicle: null });
+  assert.equal(total.status, '적합');
+  assert.deepEqual(total.comparison, { value: 210_000_000, limit: 345_000_000 });
+  assert.equal(car.status, '확인 필요');
+  assert.equal(car.missing, 'hasVehicle');
+  assert.equal(car.comparison, undefined);
+  assert.equal(rows({ totalAssetsKrw: 400_000_000 })[0].comparison, undefined);
+});
+
+test('asset rows show the requirement, my value and what is missing', () => {
+  const pick = (key, conditions) => {
+    const { requirement, mine, comparison, missing } = item(key, {}, couple({}, conditions));
+    return { requirement, mine, comparison, missing };
+  };
+  assert.deepEqual(pick('totalAssets', { totalAssetsKrw: 210_000_000 }), {
+    requirement: '3억 4,500만원 이하',
+    mine: '2억 1,000만원',
+    comparison: { value: 210_000_000, limit: 345_000_000 },
+    missing: undefined,
+  });
+  assert.deepEqual(pick('totalAssets', { totalAssetsKrw: 420_000_000 }), {
+    requirement: '4억 1,300만원 이하',
+    mine: '4억 2,000만원',
+    comparison: { value: 420_000_000, limit: 413_000_000 },
+    missing: undefined,
+  });
+  assert.deepEqual(pick('totalAssets', { totalAssetsKrw: null }), {
+    requirement: '최대 4억 1,300만원',
+    mine: undefined,
+    comparison: undefined,
+    missing: 'totalAssetsKrw',
+  });
+  assert.deepEqual(pick('car', {}), {
+    requirement: '4,542만원 이하',
+    mine: '차 없음',
+    comparison: { value: 0, limit: 45_420_000 },
+    missing: undefined,
+  });
+  assert.equal(pick('car', { hasVehicle: true }).missing, 'vehicleValueKrw');
+});
+
+test('exceeding a different limit in every tier is still a rejection', () => {
+  const assets = [
+    asset('자녀 없음', 300_000_000, 50_000_000),
+    asset('자녀 있음', 400_000_000, 30_000_000),
+  ];
+  const conditions = { totalAssetsKrw: 350_000_000, hasVehicle: true, vehicleValueKrw: 40_000_000 };
+  const { status: result, items } = assessHousingNotice(
+    { ...lh, assets },
+    couple({}, conditions),
+    asOf,
+  );
+  const total = items.find(({ key }) => key === 'totalAssets');
+  assert.equal(result, '부적합');
+  assert.equal(total.status, '부적합');
+  assert.equal(total.comparison, undefined);
+  const recipient = couple({}, { ...conditions, lowIncomeEligible: true });
+  assert.equal(overall({ assets }, recipient), '확인 필요');
+});
+
+test('an exemption keeps the row that fits but removes both comparisons', () => {
+  const recipient = couple(
+    {},
+    { hasVehicle: true, vehicleValueKrw: 60_000_000, lowIncomeEligible: true },
+  );
+  const [total, car] = ['totalAssets', 'car'].map((key) => item(key, {}, recipient));
+  assert.deepEqual([total.status, total.comparison], ['적합', undefined]);
+  assert.deepEqual([car.status, car.comparison], ['확인 필요', undefined]);
+});
+
+test('the asset tiers of other groups are left out once the group is certain', () => {
+  // sh-315316
+  const assets = [
+    asset('대학생', 108_000_000, null),
+    asset('청년', 251_000_000, 45_420_000),
+    asset('신혼부부·고령자', 345_000_000, 45_420_000),
+  ];
+  const mine = { totalAssetsKrw: 300_000_000, hasVehicle: false };
+  const total = (profile) => item('totalAssets', { assets }, profile).status;
+  assert.equal(total(couple({}, mine)), '적합');
+  assert.equal(total(couple({ marriage_registered_on: null }, mine)), '확인 필요');
+  // 배우자가 65세 이상이거나 올해 65세가 되면 고령자일 수도 있다
+  assert.equal(total(couple({}, { ...mine, partnerBirthYear: 1990 })), '적합');
+  assert.equal(total(couple({}, { ...mine, partnerBirthYear: 1961 })), '확인 필요');
+  assert.equal(total(couple({}, { ...mine, partnerBirthYear: 1950 })), '확인 필요');
+
+  const single = (conditions) =>
+    couple({ marriage_status: 'other' }, { ...mine, children: [], ...conditions });
+  const worker = { applicantBirthYear: 1996, employmentStatus: 'employed' };
+  const youth = { ...worker, totalAssetsKrw: 200_000_000 };
+  assert.equal(total(single(youth)), '적합');
+  assert.equal(total(single({ ...youth, employmentStatus: null })), '확인 필요');
+  assert.equal(total(single({ ...youth, children: null })), '확인 필요');
+  assert.equal(total(single({ ...youth, pregnant: true })), '확인 필요');
+  assert.equal(total(single({ applicantBirthYear: 1950 })), '적합');
+
+  // 대학생 구간에는 자동차 기준이 적혀 있지 않다. 다른 구간에 있으면 기준이 없다고 보지 않는다
+  const student = single({
+    applicantBirthYear: 2004,
+    employmentStatus: 'student',
+    totalAssetsKrw: 100_000_000,
+  });
+  const car = item('car', { assets }, student);
+  assert.deepEqual(item('totalAssets', { assets }, student).comparison, {
+    value: 100_000_000,
+    limit: 108_000_000,
+  });
+  assert.deepEqual([car.status, car.missing], ['확인 필요', undefined]);
+});
+
+test('the age range of a notice does not make a young person a senior', () => {
+  const assets = [asset('청년', 251_000_000, null), asset('고령자', 345_000_000, null)];
+  const youth = couple(
+    { marriage_status: 'other' },
+    {
+      applicantBirthYear: 1996,
+      employmentStatus: 'employed',
+      children: [],
+      totalAssetsKrw: 251_000_000,
+    },
+  );
+  const { comparison } = item('totalAssets', { assets, ageRange: { min: 19, max: 39 } }, youth);
+  assert.equal(comparison.limit, 251_000_000);
+  const senior = couple({ marriage_status: 'other' }, { applicantBirthYear: 1950 });
+  const old = item('totalAssets', { assets, ageRange: { min: 65, max: null } }, senior);
+  assert.equal(old.comparison.limit, 345_000_000);
+});
+
+test('no tier for my group leaves every tier in place', () => {
+  const assets = [asset('대학생', 108_000_000, null), asset('청년', 251_000_000, null)];
+  const mine = couple({}, { totalAssetsKrw: 200_000_000 });
+  assert.equal(status('totalAssets', { assets }, mine), '확인 필요');
+});
+
+test('a notice without income and asset requirements has no such rows', () => {
+  const label = '기준 없음(일반공급)';
+  const open = { ...tier(label, null, null), basis: null };
+  const none = { income: [open], assets: [asset(label, null, null)] };
+  const { status: result, items } = assessHousingNotice({ ...lh, ...none }, couple(), asOf);
+  assert.equal(result, '적합');
+  assert.ok(items.every(({ key }) => !['income', 'totalAssets', 'car'].includes(key)));
+  // 수급자만 면제되는 이름이면 모두에게 요건이 없는 것이 아니다
+  const welfare = '기준 없음(수급자·차상위계층)';
+  const exempt = {
+    income: [open, { ...open, label: welfare }],
+    assets: [asset(label, null, null), asset(welfare, null, null)],
+  };
+  assert.equal(status('income', exempt, couple()), '확인 필요');
+  assert.equal(status('totalAssets', exempt, couple()), '확인 필요');
+  assert.equal(status('totalAssets', { assets: [] }, couple()), '확인 필요');
+});
+
+test('a missing car limit drops the row, a missing total limit does not', () => {
+  const noCar = { assets: [asset('일반', 345_000_000, null)] };
+  assert.equal(item('car', noCar, couple({}, { hasVehicle: null })), undefined);
+  assert.equal(overall(noCar, couple({}, { hasVehicle: null })), '적합');
+  const noTotal = { assets: [asset('부동산 기준', null, 45_420_000)] };
+  const total = item('totalAssets', noTotal, couple({}, { totalAssetsKrw: null }));
+  assert.deepEqual([total.status, total.missing], ['확인 필요', undefined]);
+  assert.equal(status('car', noTotal, couple()), '적합');
+  // 한도가 일부 구간에만 있으면 넘어도 단정하지 않는다
+  const partial = { assets: [asset('가', 100_000_000, 1), asset('나', null, 1)] };
+  const unsettled = item('totalAssets', partial, couple({}, { totalAssetsKrw: 9e8 }));
+  assert.deepEqual([unsettled.status, unsettled.requirement], ['확인 필요', undefined]);
+});
+
+test('income is compared with the tier that applies to the household', () => {
+  const income = [
+    tier('신혼부부 우선공급', { 2: 5_866_270 }),
+    tier('신혼부부 우선공급 맞벌이', { 2: 7_039_524 }, 120),
+    tier('신혼부부 일반공급', { 2: 7_626_151 }, 130),
+    tier('신혼부부 일반공급 맞벌이', { 2: 12_319_167 }, 210),
+  ];
+  const row = (value, conditions, tiers = income) =>
+    item(
+      'income',
+      { income: tiers },
+      couple({ household_size: 2 }, { assessedHouseholdIncomeKrw: value, ...conditions }),
+    );
+  const single = row(6_200_000, { dualIncome: false });
+  assert.equal(single.status, '적합');
+  assert.deepEqual(single.comparison, { value: 6_200_000, limit: 7_626_151 });
+  assert.deepEqual([single.requirement, single.mine], ['월 762만원 이하', '월 620만원']);
+  const dual = row(8_000_000, { dualIncome: true });
+  assert.deepEqual(dual.comparison, { value: 8_000_000, limit: 12_319_167 });
+  assert.equal(dual.requirement, '맞벌이 2인 월 1,231만원 이하');
+  // 맞벌이 구간만 맞벌이에 적용한다
+  assert.equal(row(6_200_000, { dualIncome: true }).comparison.limit, 7_039_524);
+
+  const over = row(13_000_000, { dualIncome: true });
+  assert.equal(over.status, '부적합');
+  assert.deepEqual(over.comparison, { value: 13_000_000, limit: 12_319_167 });
+
+  const open = row(8_000_000, { dualIncome: null });
+  assert.equal(open.status, '확인 필요');
+  assert.equal(open.comparison, undefined);
+  assert.equal(open.requirement, '최대 월 1,231만원');
+});
+
+test('income met only because every tier is met has no comparison', () => {
+  const row = item('income', { income: ghIncome }, couple());
+  assert.equal(row.status, '적합');
+  assert.equal(row.comparison, undefined);
+  assert.equal(row.requirement, '최대 월 980만원');
+  // 맞벌이여도 자녀 구간이 내 구간인지는 모른다
+  const children = [tier('맞벌이 자녀 2명 이상', { 3: 9_000_000 })];
+  const dual = item('income', { income: children }, couple({}, { dualIncome: true }));
+  assert.equal(dual.comparison, undefined);
+});
+
+test('income names the answer that is missing', () => {
+  const missing = (fields, conditions) => item('income', {}, couple(fields, conditions)).missing;
+  assert.equal(missing({}, { assessedHouseholdIncomeKrw: null }), 'assessedHouseholdIncomeKrw');
+  assert.equal(missing({ household_size: null }), 'household_size');
+  assert.equal(missing({ household_size: 9 }), undefined);
+  // 소득을 보지 않는 유형이 섞여 있으면 최대 금액을 말할 수 없다
+  const open = { ...tier('기준 없음(일반공급)', null, null), basis: null };
+  const row = item(
+    'income',
+    { income: [...lh.income, open] },
+    couple({}, { assessedHouseholdIncomeKrw: null }),
+  );
+  assert.equal(row.requirement, undefined);
+});
+
+test('income by floor area is judged for each area', () => {
+  // 미리내집. 2인 100%는 5,866,270원
+  const at = (percent) => ({ 2: Math.floor((5_866_270 * percent) / 100) });
+  const income = [
+    tier('전용 60㎡ 이하 120% 이하', at(120), 120),
+    tier('전용 60㎡ 이하 맞벌이 180% 이하', at(180), 180),
+    tier('전용 60㎡ 초과 150% 이하', at(150), 150),
+    tier('전용 60㎡ 초과 맞벌이 200% 이하', at(200), 200),
+  ];
+  const row = (value, conditions, tiers = income) =>
+    item(
+      'income',
+      { income: tiers },
+      couple(
+        { household_size: 2 },
+        { assessedHouseholdIncomeKrw: value, dualIncome: true, ...conditions },
+      ),
+    );
+  const both = row(6_200_000);
+  assert.equal(both.status, '적합');
+  assert.equal(both.reason, '모든 면적의 소득 기준에 맞아요');
+  assert.deepEqual(both.comparison, { value: 6_200_000, limit: 10_559_286 });
+  assert.equal(both.requirement, '60㎡ 이하 · 월 1,055만원 이하');
+
+  const larger = row(11_000_000);
+  assert.equal(larger.status, '적합');
+  assert.equal(larger.reason, '전용 60㎡ 초과의 소득 기준에 맞아요');
+  assert.deepEqual(larger.comparison, { value: 11_000_000, limit: 11_732_540 });
+
+  const none = row(12_000_000);
+  assert.equal(none.status, '부적합');
+  assert.deepEqual(none.comparison, { value: 12_000_000, limit: 11_732_540 });
+  assert.equal(none.requirement, '60㎡ 초과 · 월 1,173만원 이하');
+
+  // 맞벌이인지 모르면 60㎡ 초과의 외벌이 기준까지만 맞다고 본다
+  assert.equal(row(8_000_000, { dualIncome: null }).reason, '전용 60㎡ 초과의 소득 기준에 맞아요');
+  const open = row(10_000_000, { dualIncome: null });
+  assert.deepEqual([open.status, open.comparison], ['확인 필요', undefined]);
+
+  // 면적이 두 가지로 갈리지 않으면 나누지 않는다
+  const three = [...income, tier('전용 85㎡ 초과', at(200), 200)];
+  assert.match(row(6_200_000, {}, three).reason, /^2인 기준/);
+  assert.match(row(6_200_000, {}, income.slice(0, 2)).reason, /^2인 기준/);
 });

@@ -9,10 +9,11 @@ import type { HousingFacts } from '../model/housingDetail';
 import { HousingTarget } from '../model/housingDetail.ts';
 import type { AssessmentItem, HousingAssessment } from '../model/housingNotice';
 import { AssessmentStatus } from '../model/housingNotice.ts';
-import { formatKrw } from './formatHousingFacts.ts';
+import { AssetClass, labelClasses } from './assetClass.ts';
+import { formatKrw, formatManwon } from './formatHousingFacts.ts';
 import { matchNoticeRegions } from './matchNoticeRegions.ts';
 
-type Result = Pick<AssessmentItem, 'status' | 'reason'>;
+type Result = Omit<AssessmentItem, 'key' | 'label'>;
 type Range = { min: number | null; max: number | null };
 
 const { ELIGIBLE, UNKNOWN, INELIGIBLE } = AssessmentStatus;
@@ -41,11 +42,13 @@ export function assessHousingNotice(
   catalogRegions: string[] = [],
 ): HousingAssessment {
   if (!facts) return assessCatalogRegion(catalogRegions, profile);
+  const assets = assessAssets(facts, profile, asOf);
   const results: [AssessmentItem['key'], string, Result | null][] = [
     ['region', '지역', assessRegion(facts, profile)],
     ['homeless', '무주택', assessHomeless(facts, profile)],
     ['income', '소득', assessIncome(facts, profile)],
-    ['assets', '자산', assessAssets(facts, profile)],
+    ['totalAssets', '총자산', assets.total],
+    ['car', '자동차', assets.car],
     ['age', '나이', assessAge(facts, profile, asOf)],
     ['marriage', '혼인', assessMarriage(facts, profile, asOf)],
     ['target', '대상', assessTarget(facts, profile, asOf)],
@@ -109,93 +112,316 @@ const mayBeExempt = ({ housing_conditions: conditions }: HouseholdProfile) =>
 /** 수급자·차상위에게만 해당하는 면제 항목. 다른 가구의 구간이 아니라 mayBeExempt로 다룬다. */
 const isWelfareExemption = (label: string) => /수급|차상위/.test(label);
 
-function assessIncome({ income: listed }: HousingFacts, profile: HouseholdProfile) {
+/** 모든 구간이 '기준 없음'이고 값도 없으면 요건이 없는 공고다. 수급자만 면제하는 이름이면 아니다. */
+function hasNoRequirement<Tier extends { label: string }>(
+  tiers: Tier[],
+  isBlank: (tier: Tier) => boolean,
+) {
+  return (
+    tiers.length > 0 &&
+    tiers.every(
+      (tier) =>
+        tier.label.startsWith('기준 없음') && !isWelfareExemption(tier.label) && isBlank(tier),
+    )
+  );
+}
+
+type IncomeTier = HousingFacts['income'][number];
+
+const isDualTier = (label: string) => /맞벌이|배우자.*소득|모두 소득/.test(label);
+const isChildTier = (label: string) => /자녀|출생|출산|태아|한부모/.test(label);
+
+/** 구간 이름에 하나만 적힌 면적 조건. '60㎡ 이하' */
+function areaOf(label: string) {
+  const areas = [...label.matchAll(/(\d+(?:\.\d+)?)\s*㎡\s*(이하|초과)/g)];
+  return areas.length === 1 ? { size: areas[0][1], name: `${areas[0][1]}㎡ ${areas[0][2]}` } : null;
+}
+
+/** 면적 하나를 경계로 소득 기준이 갈리면 면적별 구간. 아니면 빈 목록 */
+function splitByArea(tiers: IncomeTier[]) {
+  const areas = tiers
+    .filter((tier) => tier.monthlyLimitKrwByHouseholdSize)
+    .map(({ label }) => areaOf(label));
+  const names = [...new Set(areas.map((area) => area?.name))];
+  if (new Set(areas.map((area) => area?.size)).size !== 1 || names.length !== 2) return [];
+  return names.flatMap((name) =>
+    name
+      ? [
+          {
+            name,
+            // 금액도 면적도 없는 구간은 어느 면적에나 해당할 수 있다.
+            tiers: tiers.filter(({ label }) => (areaOf(label)?.name ?? name) === name),
+          },
+        ]
+      : [],
+  );
+}
+
+function incomeRequirement({ label, limit }: { label: string; limit: number }, size: number) {
+  const area = areaOf(label);
+  const amount = `월 ${formatManwon(limit)} 이하`;
+  if (area) return `${area.name} · ${amount}`;
+  return label.includes('맞벌이') ? `맞벌이 ${size}인 ${amount}` : amount;
+}
+
+function assessIncome({ income: listed }: HousingFacts, profile: HouseholdProfile): Result | null {
+  if (
+    hasNoRequirement(
+      listed,
+      (tier) =>
+        tier.percent === null && tier.basis === null && !tier.monthlyLimitKrwByHouseholdSize,
+    )
+  )
+    return null;
   const tiers = listed.filter(
     (tier) => tier.monthlyLimitKrwByHouseholdSize || !isWelfareExemption(tier.label),
   );
+  if (!tiers.length) return unknown('소득 기준을 공고에서 확인해 주세요');
   const income = profile.housing_conditions?.assessedHouseholdIncomeKrw ?? null;
   const size = profile.household_size;
-  if (!tiers.length) return unknown('소득 기준을 공고에서 확인해 주세요');
-  if (income === null) return unknown('세대 소득을 저장하지 않았어요');
-  if (size === null) return unknown('가구원 수를 저장하지 않았어요');
+  const mine = income === null ? undefined : `월 ${formatManwon(income)}`;
+  if (size === null)
+    return income === null
+      ? { ...unknown('세대 소득을 저장하지 않았어요'), missing: 'assessedHouseholdIncomeKrw' }
+      : { ...unknown('가구원 수를 저장하지 않았어요'), mine, missing: 'household_size' };
+  if (income === null)
+    return {
+      ...unknown('세대 소득을 저장하지 않았어요'),
+      requirement: highestIncome(tiers, size, profile),
+      missing: 'assessedHouseholdIncomeKrw',
+    };
 
-  const dualIncome = profile.housing_conditions?.dualIncome;
-  const isDualTier = (label: string) => /맞벌이|배우자.*소득|모두 소득/.test(label);
+  const areas = splitByArea(tiers);
+  const met = areas
+    .map(({ name, tiers: areaTiers }) => ({
+      name,
+      result: compareIncome(areaTiers, income, size, profile),
+    }))
+    .filter(({ result }) => result.status === ELIGIBLE);
+  // 맞는 면적이 없으면 나누지 않은 결과와 같다.
+  if (!met.length) return { ...compareIncome(tiers, income, size, profile), mine };
+  const reason =
+    met.length === areas.length
+      ? '모든 면적의 소득 기준에 맞아요'
+      : `전용 ${met[0].name}의 소득 기준에 맞아요`;
+  const settled = met.flatMap(({ result }) =>
+    result.comparison ? [{ ...result, limit: result.comparison.limit }] : [],
+  );
+  if (settled.length < met.length)
+    return { ...eligible(reason), requirement: highestIncome(tiers, size, profile), mine };
+  const { requirement, comparison } = settled.reduce((lowest, result) =>
+    result.limit < lowest.limit ? result : lowest,
+  );
+  return { ...eligible(reason), requirement, comparison, mine };
+}
+
+/** 가구원 수에 맞는 구간별 한도. 외벌이면 맞벌이 구간을 뺀다. */
+function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfile) {
   const applied = tiers
-    .filter(({ label }) => dualIncome !== false || !isDualTier(label))
+    .filter(({ label }) => profile.housing_conditions?.dualIncome !== false || !isDualTier(label))
     .map(({ label, monthlyLimitKrwByHouseholdSize: limits }) => ({
       label,
       limit: limits?.[size],
       pregnantLimit: limits?.[size + 1],
     }));
-  const known = applied.filter((tier) => tier.limit !== undefined) as {
-    label: string;
-    limit: number;
-    pregnantLimit?: number;
-  }[];
+  const known = applied.flatMap((tier) =>
+    tier.limit === undefined ? [] : [{ ...tier, limit: tier.limit }],
+  );
+  return { known, allKnown: known.length > 0 && known.length === applied.length };
+}
+
+/** 적용 구간을 모를 때 쓰는 기준. 더 높은 한도가 있을 수 있으면 undefined */
+function highestIncome(tiers: IncomeTier[], size: number, profile: HouseholdProfile) {
+  const { known, allKnown } = incomeLimits(tiers, size, profile);
+  if (!allKnown || profile.housing_conditions?.pregnant) return undefined;
+  if (known.length === 1) return incomeRequirement(known[0], size);
+  return `최대 월 ${formatManwon(Math.max(...known.map(({ limit }) => limit)))}`;
+}
+
+function compareIncome(
+  tiers: IncomeTier[],
+  income: number,
+  size: number,
+  profile: HouseholdProfile,
+): Result {
+  const dualIncome = profile.housing_conditions?.dualIncome;
+  const { known, allKnown } = incomeLimits(tiers, size, profile);
   if (!known.length) return unknown(`${size}인 가구의 소득 기준을 공고에서 확인해 주세요`);
 
   // 자녀·맞벌이처럼 해당 여부를 모르는 구간은 혼자서 적합의 근거가 되지 않는다.
   const certain = known.filter(
     ({ label }) =>
-      (dualIncome && isDualTier(label)) || !/자녀|출생|출산|태아|맞벌이|배우자|한부모/.test(label),
+      (dualIncome && isDualTier(label)) || !(isChildTier(label) || /맞벌이|배우자/.test(label)),
   );
-  const allKnown = known.length === applied.length;
   const met =
     certain.find(({ limit }) => income <= limit) ??
     (allKnown && known.every(({ limit }) => income <= limit) ? known[0] : undefined);
   const describe = (limit: number) => `${size}인 기준 월 ${formatKrw(limit)} 이하`;
-  if (met) return eligible(describe(met.limit));
+  const requirement = highestIncome(tiers, size, profile);
+  if (met) {
+    // 비교 숫자는 내게 적용되는 것이 확실한 구간에서만 고른다.
+    const settled = certain.filter(({ label }) => !isChildTier(label));
+    const dual = settled.filter(({ label }) => isDualTier(label));
+    const [lowest] = (dual.length ? dual : settled)
+      .filter(({ limit }) => income <= limit)
+      .sort((a, b) => a.limit - b.limit);
+    return lowest
+      ? {
+          ...eligible(describe(met.limit)),
+          requirement: incomeRequirement(lowest, size),
+          comparison: { value: income, limit: lowest.limit },
+        }
+      : { ...eligible(describe(met.limit)), requirement };
+  }
 
-  const highest = Math.max(...known.map(({ limit }) => limit));
-  if (!allKnown || income <= highest)
-    return unknown(`적용되는 소득 구간을 확인해 주세요 (최대 월 ${formatKrw(highest)})`);
-  if (mayBeExempt(profile)) return unknown('소득 검증을 면제받는지 공고에서 확인해 주세요');
+  const highest = known.reduce((max, tier) => (tier.limit > max.limit ? tier : max));
+  if (!allKnown || income <= highest.limit)
+    return {
+      ...unknown(`적용되는 소득 구간을 확인해 주세요 (최대 월 ${formatKrw(highest.limit)})`),
+      requirement,
+    };
+  if (mayBeExempt(profile))
+    return { ...unknown('소득 검증을 면제받는지 공고에서 확인해 주세요'), requirement };
   // 태아를 가구원으로 세면 한도가 올라간다.
   if (
     profile.housing_conditions?.pregnant &&
     known.some(({ pregnantLimit }) => pregnantLimit === undefined || income <= pregnantLimit)
   )
     return unknown('태아를 포함한 가구원 수로 확인해 주세요');
-  return ineligible(`${describe(highest)}만 신청할 수 있어요`);
+  return {
+    ...ineligible(`${describe(highest.limit)}만 신청할 수 있어요`),
+    requirement: incomeRequirement(highest, size),
+    comparison: { value: income, limit: highest.limit },
+  };
 }
 
-function assessAssets({ assets: listed }: HousingFacts, profile: HouseholdProfile) {
-  const tiers = listed.filter(
-    ({ label, totalAssetsKrw, carKrw }) =>
-      totalAssetsKrw !== null || carKrw !== null || !isWelfareExemption(label),
-  );
+/** 자산 구간을 고를 내 계층. 둘 이상이거나 애매하면 null */
+function assetClassOf(facts: HousingFacts, profile: HouseholdProfile, asOf: string) {
+  const status = profile.marriage_status;
   const conditions = profile.housing_conditions;
-  if (!tiers.length) return unknown('자산 기준을 공고에서 확인해 주세요');
-  const total = conditions?.totalAssetsKrw ?? null;
-  const car = conditions?.hasVehicle === false ? 0 : (conditions?.vehicleValueKrw ?? null);
-  const compared = tiers.map(({ totalAssetsKrw, carKrw }) => {
-    const pairs = [
-      [total, totalAssetsKrw],
-      [car, carKrw],
-    ];
-    return {
-      over: pairs.some(([value, limit]) => value !== null && limit !== null && value > limit),
-      within: pairs.every(([value, limit]) => value !== null && limit !== null && value <= limit),
-    };
+  // 65세 이상이거나 올해 65세가 되는 사람이 있으면 고령자일 수도 있다. 태어난 해를 모르면 막지 않는다.
+  const maybeSenior = birthYears(profile).some(
+    (year) => year !== undefined && inAgeRange(year, SENIOR, asOf) !== false,
+  );
+  if (hasPartner(status)) {
+    const newlywed = newlywedTargets.some((target) => inTarget(target, facts, profile, asOf));
+    return newlywed && !maybeSenior ? AssetClass.NEWLYWED : null;
+  }
+  if (status !== MarriageStatus.OTHER) return null;
+  const childless = conditions?.children?.length === 0 && !conditions.pregnant;
+  const employment = conditions?.employmentStatus;
+  const isStudent = childless && employment === EmploymentStatus.STUDENT;
+  if (maybeSenior)
+    return !isStudent && coupleInAgeRange(profile, SENIOR, asOf) ? AssetClass.SENIOR : null;
+  if (isStudent) return AssetClass.STUDENT;
+  // 공고의 나이 요건에 맞아도 흔한 청년 나이를 벗어나면 청년이라고 확정하지 않는다.
+  const isYouth =
+    coupleInAgeRange(profile, YOUTH, asOf) && inTarget(HousingTarget.YOUTH, facts, profile, asOf);
+  return childless && employment && employment !== EmploymentStatus.STUDENT && isYouth
+    ? AssetClass.YOUTH
+    : null;
+}
+
+/** 총자산과 자동차는 같은 구간에서 함께 맞아야 하므로 판정은 한 번에 하고 줄만 나눈다. */
+function assessAssets(
+  facts: HousingFacts,
+  profile: HouseholdProfile,
+  asOf: string,
+): { total: Result | null; car: Result | null } {
+  const { assets: listed } = facts;
+  const isBlank = ({ totalAssetsKrw, carKrw }: (typeof listed)[number]) =>
+    totalAssetsKrw === null && carKrw === null;
+  if (hasNoRequirement(listed, isBlank)) return { total: null, car: null };
+  const tiers = listed.filter((tier) => !isBlank(tier) || !isWelfareExemption(tier.label));
+  if (!tiers.length) return { total: unknown('자산 기준을 공고에서 확인해 주세요'), car: null };
+
+  const mine = assetClassOf(facts, profile, asOf);
+  const own = tiers.filter(({ label }) => {
+    const classes = labelClasses(label);
+    return !mine || !classes.length || classes.includes(mine);
   });
-  const highest = Math.max(...tiers.map(({ totalAssetsKrw }) => totalAssetsKrw ?? 0));
-  const highestCar = Math.max(...tiers.map(({ carKrw }) => carKrw ?? 0));
-  const limits = [
-    highest && `총자산 최대 ${formatKrw(highest)}`,
-    highestCar && `자동차 최대 ${formatKrw(highestCar)}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  if (compared.every(({ within }) => within)) return eligible(limits);
-  if (compared.every(({ over }) => over))
-    return mayBeExempt(profile)
-      ? unknown('자산 검증을 면제받는지 공고에서 확인해 주세요')
-      : ineligible(`자산 기준을 넘어요 (${limits})`);
-  if (!limits) return unknown('자산 기준을 공고에서 확인해 주세요');
-  if (total === null) return unknown(`총자산을 저장하지 않았어요 (${limits})`);
-  if (car === null) return unknown(`자동차가액을 저장하지 않았어요 (${limits})`);
-  return unknown(`적용되는 자산 구간을 확인해 주세요 (${limits})`);
+  const applied = own.length ? own : tiers;
+  const conditions = profile.housing_conditions;
+  const totalValue = conditions?.totalAssetsKrw ?? null;
+  const carValue = conditions?.hasVehicle === false ? 0 : (conditions?.vehicleValueKrw ?? null);
+
+  const total = compareAsset(
+    '총자산',
+    totalValue,
+    applied.map(({ totalAssetsKrw }) => totalAssetsKrw),
+    { reason: '총자산을 저장하지 않았어요', missing: 'totalAssetsKrw' },
+  );
+  // 다른 계층의 구간에만 자동차 기준이 있어도 줄을 남겨 확인하게 한다.
+  const car = tiers.some(({ carKrw }) => carKrw !== null)
+    ? compareAsset(
+        '자동차',
+        carValue,
+        applied.map(({ carKrw }) => carKrw),
+        conditions?.hasVehicle == null
+          ? { reason: '자동차 보유 여부를 저장하지 않았어요', missing: 'hasVehicle' }
+          : { reason: '자동차가액을 저장하지 않았어요', missing: 'vehicleValueKrw' },
+      )
+    : null;
+  if (car && conditions?.hasVehicle === false) car.mine = '차 없음';
+
+  const isOver = (value: number | null, limit: number | null) =>
+    value !== null && limit !== null && value > limit;
+  const everyTierOver = applied.every(
+    ({ totalAssetsKrw, carKrw }) => isOver(totalValue, totalAssetsKrw) || isOver(carValue, carKrw),
+  );
+  if (!everyTierOver) return { total, car };
+  // 구간마다 넘은 기준이 달라 혼자 부적합인 줄이 없으면 총자산 줄로 알린다.
+  const alone = [total, car].some((row) => row?.status === INELIGIBLE);
+  const rejected = alone
+    ? total
+    : { ...total, ...ineligible('총자산과 자동차 기준을 함께 만족하는 구간이 없어요') };
+  if (!mayBeExempt(profile)) return { total: rejected, car };
+  const exempt = (row: Result): Result => ({
+    ...row,
+    ...(row.status === INELIGIBLE && unknown('자산 검증을 면제받는지 공고에서 확인해 주세요')),
+    comparison: undefined,
+  });
+  return { total: exempt(rejected), car: car && exempt(car) };
+}
+
+/** 총자산이나 자동차 한 줄. 모든 구간의 결과가 같을 때만 적합·부적합으로 본다. */
+function compareAsset(
+  name: string,
+  value: number | null,
+  limits: (number | null)[],
+  unsaved: Pick<Result, 'reason' | 'missing'>,
+): Result {
+  const known = limits.filter((limit) => limit !== null);
+  const mine = value === null ? undefined : formatManwon(value);
+  if (!known.length) return { ...unknown(`${name} 기준을 공고에서 확인해 주세요`), mine };
+  const allKnown = known.length === limits.length;
+  const lowest = Math.min(...known);
+  const highest = Math.max(...known);
+  // 한도가 없는 구간이 있으면 최대 금액을 말할 수 없다.
+  const most = allKnown ? ` (최대 ${formatKrw(highest)})` : '';
+  const under = (limit: number) => `${formatManwon(limit)} 이하`;
+  const requirement = !allKnown
+    ? undefined
+    : lowest === highest
+      ? under(highest)
+      : `최대 ${formatManwon(highest)}`;
+  if (value === null)
+    return { ...unknown(`${unsaved.reason}${most}`), requirement, missing: unsaved.missing };
+  if (allKnown && value <= lowest)
+    return {
+      ...eligible(`${formatKrw(lowest)} 이하`),
+      requirement: under(lowest),
+      mine,
+      comparison: { value, limit: lowest },
+    };
+  if (allKnown && value > highest)
+    return {
+      ...ineligible(`${name} 기준을 넘어요${most}`),
+      requirement: under(highest),
+      mine,
+      comparison: { value, limit: highest },
+    };
+  return { ...unknown(`적용되는 ${name} 구간을 확인해 주세요${most}`), requirement, mine };
 }
 
 /** 태어난 해만 알아서 만 나이는 1년 범위다. 범위가 경계에 걸치면 null */

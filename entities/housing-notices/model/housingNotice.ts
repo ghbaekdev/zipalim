@@ -1,3 +1,4 @@
+import type { HouseholdProfile, HousingConditions } from '../../household-profiles/model/types';
 import type { ApplicationStatus } from './applicationStatus';
 import type { HousingTarget, HousingTenure } from './housingDetail';
 import type { MyhomeKind } from './types';
@@ -9,11 +10,34 @@ export const AssessmentStatus = {
 } as const;
 export type AssessmentStatus = (typeof AssessmentStatus)[keyof typeof AssessmentStatus];
 
+export type AssessmentKey =
+  | 'region'
+  | 'residence'
+  | 'homeless'
+  | 'income'
+  | 'totalAssets'
+  | 'car'
+  | 'age'
+  | 'marriage'
+  | 'target'
+  | 'subscription';
+
+/** 확인하려면 더 입력해야 하는 조건 */
+export type MissingCondition = keyof HouseholdProfile | keyof HousingConditions;
+
 export type AssessmentItem = {
-  key: 'region' | 'homeless' | 'income' | 'assets' | 'age' | 'marriage' | 'target' | 'subscription';
+  key: AssessmentKey;
   label: string;
   status: AssessmentStatus;
   reason: string;
+  /** 공고 기준 */
+  requirement?: string;
+  /** 내 값 */
+  mine?: string;
+  /** 적용 구간이 확정된 적합·부적합일 때만 있다. */
+  comparison?: { value: number; limit: number };
+  /** 확인 필요의 이유가 입력하지 않은 조건이면 그 조건. 없으면 공고 쪽 이유다. */
+  missing?: MissingCondition;
 };
 
 /** 저장한 가구 조건으로 미리 확인한 결과. 최종 자격은 공급기관이 판단한다. */
