@@ -56,6 +56,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html lang="ko" className="h-full antialiased">
       <head>
         <script
+          // 애드센스가 하이드레이션 전에 <head>에 스크립트를 끼우면 React가 이 태그를 그 스크립트와 비교해 경고한다.
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{
             __html: `
               window.dataLayer = window.dataLayer || [];
