@@ -193,7 +193,8 @@ function splitByArea(tiers: IncomeTier[]) {
   const names = [...new Set(areas.map((area) => area?.name))];
   if (new Set(areas.map((area) => area?.size)).size !== 1 || names.length !== 2) return [];
   // 금액 없이 다른 면적을 적은 구간이 있으면 두 면적이 전부가 아니다.
-  if (tiers.some(({ label }) => !names.includes(areaOf(label)?.name ?? names[0]))) return [];
+  if (tiers.some(({ label }) => label.includes('㎡') && !names.includes(areaOf(label)?.name)))
+    return [];
   return names.flatMap((name) =>
     name
       ? [
@@ -521,6 +522,7 @@ function judgeAssets(
     totalValue,
     applied.map(({ totalAssetsKrw }) => totalAssetsKrw),
     { reason: '총자산을 저장하지 않았어요', missing: 'totalAssetsKrw' },
+    '0원 이하',
   );
   // 다른 계층의 구간에만 자동차 기준이 있어도 줄을 남겨 확인하게 한다.
   const car = tiers.some(({ carKrw }) => carKrw !== null)
@@ -531,6 +533,7 @@ function judgeAssets(
         conditions?.hasVehicle == null
           ? { reason: '자동차 보유 여부를 저장하지 않았어요', missing: 'hasVehicle' }
           : { reason: '자동차가액을 저장하지 않았어요', missing: 'vehicleValueKrw' },
+        '차 없음',
       )
     : null;
   if (car && conditions?.hasVehicle === false) car.mine = '차 없음';
@@ -566,6 +569,8 @@ function compareAsset(
   value: number | null,
   limits: (number | null)[],
   unsaved: Pick<Result, 'reason' | 'missing'>,
+  /** 한도가 0원일 때 기준을 쓰는 말 */
+  zero: string,
 ): Result {
   const known = limits.filter((limit) => limit !== null);
   const mine = value === null ? undefined : formatManwon(value);
@@ -574,9 +579,9 @@ function compareAsset(
   const lowest = Math.min(...known);
   const highest = Math.max(...known);
   // 한도가 없는 구간이 있으면 최대 금액을 말할 수 없다.
-  const most = allKnown ? ` (최대 ${formatKrw(highest)})` : '';
-  const none = name === '자동차' ? '차 없음' : '0원 이하';
-  const under = (limit: number) => (limit === 0 ? none : `${formatManwon(limit)} 이하`);
+  const highestText = highest === 0 ? `기준 ${zero}` : `최대 ${formatKrw(highest)}`;
+  const most = allKnown ? ` (${highestText})` : '';
+  const under = (limit: number) => (limit === 0 ? zero : `${formatManwon(limit)} 이하`);
   const requirement = !allKnown
     ? undefined
     : lowest === highest
@@ -586,7 +591,7 @@ function compareAsset(
     return { ...unknown(`${unsaved.reason}${most}`), requirement, missing: unsaved.missing };
   if (allKnown && value <= lowest)
     return {
-      ...eligible(`${formatKrw(lowest)} 이하`),
+      ...eligible(lowest === 0 ? zero : `${formatKrw(lowest)} 이하`),
       requirement: under(lowest),
       mine,
       comparison: { value, limit: lowest },

@@ -1012,17 +1012,26 @@ test('a limit of zero is written as none', () => {
   assert.equal(item('car', zero, couple()).requirement, '차 없음');
   const owner = couple({}, { hasVehicle: true, vehicleValueKrw: 5_000_000 });
   assert.equal(item('car', zero, owner).requirement, '차 없음');
+  // 이유에도 같은 말을 쓴다
+  assert.equal(item('car', zero, couple()).reason, '차 없음');
+  assert.equal(item('car', zero, owner).reason, '자동차 기준을 넘어요 (기준 차 없음)');
+  assert.equal(
+    item('car', zero, couple({}, { hasVehicle: null })).reason,
+    '자동차 보유 여부를 저장하지 않았어요 (기준 차 없음)',
+  );
 });
 
 test('income is not split by area when an unpriced tier names another area', () => {
-  const income = [
-    tier('전용 60㎡ 이하', { 3: 7_000_000 }),
-    tier('전용 60㎡ 초과', { 3: 8_000_000 }),
-    tier('전용 85㎡ 초과', null),
-  ];
-  const row = item('income', { income }, couple());
-  assert.equal(row.status, '적합');
-  assert.match(row.reason, /^3인 기준/);
+  for (const label of ['전용 85㎡ 초과', '전용 85㎡ 초과 102㎡ 이하']) {
+    const income = [
+      tier('전용 60㎡ 이하', { 3: 7_000_000 }),
+      tier('전용 60㎡ 초과', { 3: 8_000_000 }),
+      tier(label, null),
+    ];
+    const row = item('income', { income }, couple());
+    assert.equal(row.status, '적합');
+    assert.match(row.reason, /^3인 기준/, label);
+  }
 });
 
 test('a rejection by both limits together shows no single requirement', () => {
