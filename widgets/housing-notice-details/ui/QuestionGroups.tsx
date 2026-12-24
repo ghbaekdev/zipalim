@@ -24,7 +24,7 @@ type Props = {
   points: EligibilityPoint[];
   /** "어떤 집이고, 얼마인가요?"의 금액, 주택 위치, 보증금·월세 전환 계산기 */
   prices: PriceTable;
-  /** 고를 집이 없는 공고의 안내. 집이 있으면 null */
+  /** 금액을 보여줄 집이 없을 때의 안내. 있으면 null */
   homeNote: string | null;
   locationPreview?: ReactNode;
   rentConversion?: ReactNode;

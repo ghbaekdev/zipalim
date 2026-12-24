@@ -1,6 +1,7 @@
 import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
 import type { HousingDetailRow } from '@/entities/housing-notices/api/getHousingDetails';
-import type { HousingFacts } from '@/entities/housing-notices/model/housingDetail';
+import type { HousingLocationRow } from '@/entities/housing-notices/api/getHousingLocations';
+import type { HousingFacts, HousingLocation } from '@/entities/housing-notices/model/housingDetail';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 
 import { hasPartner } from '../../../entities/household-profiles/lib/hasPartner.ts';
@@ -9,6 +10,7 @@ import { currentHousingDetail } from '../../../entities/housing-notices/lib/curr
 import { formatHousingPeriod } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/toHousingNoticeSummary.ts';
 import type { NextEdition, SimilarNotice } from '../model/similarNotice';
+import { currentHomes } from './currentHomes.ts';
 import { editionLabel, nextEdition, withDocumentDates } from './nextEdition.ts';
 import { similarNotices } from './similarNotices.ts';
 import { toSimilarNotice } from './toSimilarNotice.ts';
@@ -18,6 +20,7 @@ type Input = {
   facts: HousingFacts | undefined;
   catalog: MyhomeCatalogItem[];
   details: HousingDetailRow[];
+  locations: HousingLocationRow[];
   /** 저장한 조건이 없으면 null */
   profile: HouseholdProfile | null;
   /** 회차만 다른 새 공고를 따로 보여줄지 */
@@ -31,6 +34,7 @@ export function openAlternatives({
   facts,
   catalog,
   details,
+  locations,
   profile,
   withNextEdition,
   now,
@@ -45,11 +49,14 @@ export function openAlternatives({
   const { kind, regions, targetGroups: targets } = toHousingNoticeSummary(notice, facts, now);
   const status = profile?.marriage_status;
   return {
-    next: edition ? toNextEdition(edition, foundFacts, now) : null,
+    next: edition
+      ? toNextEdition(edition, foundFacts, currentHomes(edition, locations), now)
+      : null,
     similar: similarNotices({
       current: { slug: notice.slug, kind, regions, targets },
       catalog: edition ? catalog.filter(({ slug }) => slug !== edition.slug) : catalog,
       details,
+      locations,
       profile,
       // 혼인 상태를 모르면 미혼만 신청하던 공고에서만 미혼 공고를 함께 권한다.
       forCouple: status ? hasPartner(status) : !facts?.marriage?.unmarriedRequired,
@@ -61,10 +68,11 @@ export function openAlternatives({
 function toNextEdition(
   notice: MyhomeCatalogItem,
   facts: HousingFacts | undefined,
+  homes: HousingLocation[],
   now: number,
 ): NextEdition {
   return {
-    notice: toSimilarNotice(notice, facts, now),
+    notice: toSimilarNotice(notice, facts, homes, now),
     period: formatHousingPeriod(notice, facts) ?? null,
     label: `${editionLabel(notice) ?? '새'} 공고 보기`,
   };

@@ -5,12 +5,12 @@ import type { HousingFacts } from '@/entities/housing-notices/model/housingDetai
 import {
   amountText,
   areaText,
+  hasPricedHome,
   rentText,
   unitAmounts,
 } from '../../../entities/housing-notices/lib/figureText.ts';
 import { totalUnits } from '../../../entities/housing-notices/lib/mergeTieredUnits.ts';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
-import { hasPricedHome } from './homeSelectionNote.ts';
 
 /** 단지가 이만큼 되면 모집 칸에 단지 수를 함께 적는다. */
 const MANY_PLACES = 5;

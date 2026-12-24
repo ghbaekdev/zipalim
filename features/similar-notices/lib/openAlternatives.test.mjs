@@ -25,7 +25,7 @@ const eighth = notice('8', '제8차 장기전세주택 모집공고', {
 });
 const ninth = notice('9', '제9차 장기전세주택 모집공고');
 const other = notice('other', '행복주택 모집공고');
-const input = { notice: eighth, facts: undefined, details: [], profile: null, now };
+const input = { notice: eighth, facts: undefined, details: [], locations: [], profile: null, now };
 
 test('shows the next edition apart from the similar notices', () => {
   const { next, similar } = openAlternatives({

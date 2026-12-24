@@ -57,7 +57,16 @@ const current = {
   targets: ['신혼부부'],
 };
 const find = (catalog, details = [], input = {}) =>
-  similarNotices({ current, catalog, details, profile: null, forCouple: true, now, ...input });
+  similarNotices({
+    current,
+    catalog,
+    details,
+    locations: [],
+    profile: null,
+    forCouple: true,
+    now,
+    ...input,
+  });
 const slugs = (...args) => find(...args).map(({ href }) => href.replace('/housing/', ''));
 
 const busan = { regions: ['부산광역시 중구'] };
@@ -188,4 +197,52 @@ test('describes a notice with only the amounts it knows', () => {
     '분양가 5억 5,000만원부터',
   );
   assert.equal(find([known])[0].price, null);
+});
+
+test('takes the price from the homes before the notice-wide costs', () => {
+  const item = notice('sale-1539', { kind: '분양' });
+  const costs = {
+    ...facts().costs,
+    depositMinKrw: null,
+    monthlyRentMinKrw: null,
+    // 마이너스옵션을 골랐을 때의 금액
+    salePriceMinKrw: 434_758_000,
+    salePriceMaxKrw: 725_159_000,
+  };
+  const home = (fields) => ({
+    depositKrw: null,
+    monthlyRentKrw: null,
+    salePriceKrw: null,
+    ...fields,
+  });
+  const priceOf = (units, fields = { tenure: '분양', costs }, version = {}) => {
+    const { notice_slug, document_version } = row(item);
+    const locations = [{ notice_slug, document_version, locations: [{ units }], ...version }];
+    return find([item], [row(item, fields)], { locations })[0].price;
+  };
+  const priced = [467_777_000, 467_620_000, 643_929_000].map((salePriceKrw) =>
+    home({ salePriceKrw }),
+  );
+  assert.equal(priceOf(priced), '분양가 4억 6,762만원부터');
+  // sale-1536: 집은 있는데 금액을 모르면 마이너스옵션 금액일 수 있는 costs를 쓰지 않는다.
+  assert.equal(priceOf([home()]), null);
+  assert.equal(priceOf([]), '분양가 4억 3,475만 8,000원부터');
+  // sh-312005: 집에는 토지임대료만 있다.
+  assert.equal(priceOf([home({ monthlyRentKrw: 426_000 })]), '분양가 4억 3,475만 8,000원부터');
+
+  const rental = [
+    home({ depositKrw: 30_000_000, monthlyRentKrw: 200_000 }),
+    home({ depositKrw: 10_000_000, monthlyRentKrw: 300_000 }),
+  ];
+  assert.equal(priceOf(rental, {}), '보증금 1,000만원부터 · 월 20만원부터');
+  assert.equal(
+    priceOf([home({ depositKrw: 10_000_000, monthlyRentKrw: 0 })], {}),
+    '보증금 1,000만원',
+  );
+  assert.equal(priceOf([home()], {}), '보증금 2,025만원부터 · 월 26만 4,000원');
+  // 원문이 바뀌기 전의 집은 쓰지 않는다.
+  assert.equal(
+    priceOf(rental, {}, { document_version: 'old' }),
+    '보증금 2,025만원부터 · 월 26만 4,000원',
+  );
 });

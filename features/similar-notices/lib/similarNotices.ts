@@ -1,5 +1,6 @@
 import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
 import type { HousingDetailRow } from '@/entities/housing-notices/api/getHousingDetails';
+import type { HousingLocationRow } from '@/entities/housing-notices/api/getHousingLocations';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import type { MyhomeKind } from '@/entities/housing-notices/model/types';
 
@@ -10,6 +11,7 @@ import { HousingTarget } from '../../../entities/housing-notices/model/housingDe
 import { AssessmentStatus } from '../../../entities/housing-notices/model/housingNotice.ts';
 import { koreanToday } from '../../../shared/lib/koreanToday.ts';
 import type { SimilarNotice } from '../model/similarNotice';
+import { currentHomes } from './currentHomes.ts';
 import { isOpenNotice } from './isOpenNotice.ts';
 import { toSimilarNotice } from './toSimilarNotice.ts';
 
@@ -27,6 +29,8 @@ type Input = {
   };
   catalog: MyhomeCatalogItem[];
   details: HousingDetailRow[];
+  /** 금액을 읽을 공고별 집 */
+  locations: HousingLocationRow[];
   /** 저장한 조건이 없으면 null */
   profile: HouseholdProfile | null;
   /** 부부에게 권하면 미혼만 신청하는 공고를 뺀다. */
@@ -39,6 +43,7 @@ export function similarNotices({
   current,
   catalog,
   details,
+  locations,
   profile,
   forCouple,
   now,
@@ -79,7 +84,9 @@ export function similarNotices({
       return a.closesAt === b.closesAt ? 0 : a.closesAt - b.closesAt;
     })
     .slice(0, MAX_NOTICES)
-    .map(({ notice, facts }) => toSimilarNotice(notice, facts, now));
+    .map(({ notice, facts }) =>
+      toSimilarNotice(notice, facts, currentHomes(notice, locations), now),
+    );
 }
 
 function provinceOf(region: string) {

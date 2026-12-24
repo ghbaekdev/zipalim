@@ -9,7 +9,7 @@ import HousingNoticeCatalogView from '@/views/housing-notices/ui/HousingNoticeCa
 import HousingBenefitResults from '@/widgets/benefit-results/ui/HousingBenefitResults';
 import LocationPreview from '@/widgets/housing-map-panels/ui/LocationPreview';
 import { assessmentSources } from '@/widgets/housing-notice-details/lib/assessmentSources';
-import { homeSelectionNote } from '@/widgets/housing-notice-details/lib/homeSelectionNote';
+import { listsHomes } from '@/widgets/housing-notice-details/lib/homeSelectionNote';
 import { noticeFigures as toNoticeFigures } from '@/widgets/housing-notice-details/lib/noticeFigures';
 import CloseNoticeBody from '@/widgets/housing-notice-details/ui/CloseNoticeBody';
 import FigureList from '@/widgets/housing-notice-details/ui/FigureList';
@@ -66,6 +66,7 @@ import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/get
 import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
 import { getHousingDetail } from '@/entities/housing-notices/api/getHousingDetail';
 import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
+import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLocations';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getMyhomeNotice } from '@/entities/housing-notices/api/getMyhomeNotice';
 import { assessHousingNotice } from '@/entities/housing-notices/lib/assessHousingNotice';
@@ -231,7 +232,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         }
         mapLink={
           hasHousingLocations(row) &&
-          !homeSelectionNote(row.result) && (
+          listsHomes(row.result) && (
             <Suspense>
               <NoticeMapButton notice={notice} row={row} now={now} />
             </Suspense>
@@ -360,7 +361,7 @@ async function NoticeAlternatives({
 }: NoticeAlternativesProps) {
   const [{ profile }, sources] = await Promise.all([
     getViewer(),
-    Promise.all([getMyhomeCatalog(), getHousingDetails()]).catch(() => null),
+    Promise.all([getMyhomeCatalog(), getHousingDetails(), getHousingLocations()]).catch(() => null),
   ]);
   const catalog = sources?.[0]?.notices;
   const { next, similar } =
@@ -371,6 +372,7 @@ async function NoticeAlternatives({
           withNextEdition,
           catalog,
           details: sources[1],
+          locations: sources[2],
           profile: profile ?? null,
         })
       : { next: null, similar: [] };

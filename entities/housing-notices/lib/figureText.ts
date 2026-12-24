@@ -1,6 +1,16 @@
-import type { HousingFacts } from '../model/housingDetail';
+import type { HousingFacts, HousingLocationUnit } from '../model/housingDetail';
 import { formatKrw } from './formatHousingFacts.ts';
 import type { NoticeUnit } from './mergeTieredUnits';
+
+type Amounts = Pick<HousingLocationUnit, 'depositKrw' | 'monthlyRentKrw' | 'salePriceKrw'>;
+
+/** 금액을 하나라도 아는 집이 있는지 */
+export const hasPricedHome = (places: { units: Amounts[] }[]) =>
+  places.some(({ units }) =>
+    units.some(({ depositKrw, monthlyRentKrw, salePriceKrw }) =>
+      [depositKrw, monthlyRentKrw, salePriceKrw].some((amount) => amount !== null),
+    ),
+  );
 
 type Range = { min: number; max: number | null };
 
