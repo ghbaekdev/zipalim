@@ -25,8 +25,8 @@ const item = (key, status, extra = {}) => ({
 const ok = (key, extra) => item(key, '적합', extra);
 const unknown = (key, extra) => item(key, '확인 필요', extra);
 const no = (key, extra) => item(key, '부적합', extra);
-const summarize = (items, upcoming = false) =>
-  matchSummary({ status: '확인 필요', items }, { upcoming });
+const summarize = (items, upcoming = false, hasSelfChecks = false) =>
+  matchSummary({ status: '확인 필요', items }, { upcoming, hasSelfChecks });
 
 const eight = [
   'homeless',
@@ -149,6 +149,36 @@ test('비교할 항목 없음', () => {
   assert.equal(summary.action, null);
   assert.deepEqual(summary.items, []);
   assert.equal(summary.region, region);
+});
+
+test('직접 확인할 조건이 있으면 세지 않고 설명에서만 알린다', () => {
+  const items = [ok('income'), ok('homeless'), ok('age')];
+  const summary = summarize(items, true, true);
+  assert.equal(summary.tone, 'good');
+  assert.equal(summary.title, '신청할 수 있어 보여요');
+  assert.equal(summary.description, '3개 조건이 맞아요. 직접 확인할 조건이 남아 있어요.');
+  assert.deepEqual(summary.items, items);
+  assert.deepEqual(summary.action, { kind: 'alert' });
+});
+
+test('직접 확인할 조건이 있으면 한 항목만 확인하면 된다고 말하지 않는다', () => {
+  for (const key of ['residence', 'income'])
+    assert.equal(
+      summarize([ok('homeless'), unknown(key)], false, true).description,
+      '2개 중 1개가 맞아요.',
+    );
+});
+
+test('비교할 항목이 없어도 직접 확인할 조건이 있으면 요건이 없다고 말하지 않는다', () => {
+  const summary = summarize([], false, true);
+  assert.equal(summary.title, '직접 확인할 조건이 있어요');
+  assert.equal(summary.headline, '직접 확인할 조건이 있어요');
+  assert.equal(summary.description, '소득·자산 요건이 없는 공고예요.');
+});
+
+test('부적합이면 직접 확인할 조건이 결론을 바꾸지 않는다', () => {
+  const items = [no('homeless'), ok('income')];
+  assert.deepEqual(summarize(items, false, true), summarize(items));
 });
 
 test('지역은 세지 않고 따로 돌려준다', () => {

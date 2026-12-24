@@ -1,8 +1,10 @@
 import { splitStationName } from '@/features/housing-map/lib/stationLabel';
 import StationLine from '@/features/housing-map/ui/StationLine';
 
+import { contractDeposit } from '@/entities/housing-notices/lib/contractDeposit';
 import { amountText, unitAmounts } from '@/entities/housing-notices/lib/figureText';
 import { formatKrw } from '@/entities/housing-notices/lib/formatHousingFacts';
+import type { HousingBrief } from '@/entities/housing-notices/model/housingDetail';
 
 import type { FinderHome } from '../model/homeFinder';
 import { PriceBasis } from '../model/homeFinder';
@@ -10,6 +12,8 @@ import { PriceBasis } from '../model/homeFinder';
 type Props = {
   homes: FinderHome[];
   basis: PriceBasis;
+  /** 보증금에서 계약금이 차지하는 비율. 모르면 null */
+  contractPercent: HousingBrief['contractDepositPercent'];
   /** 집마다 적을 유형 이름. 적지 않으면 null */
   supplyLabel: (type: string) => string | null;
   /** 이 집을 전환 계산기에서 연다. 계산기가 없으면 비운다. */
@@ -18,11 +22,11 @@ type Props = {
 
 const UNKNOWN_PRICE = '금액은 공고문 확인';
 
-export default function HomeList({ homes, basis, supplyLabel, onConvert }: Props) {
+export default function HomeList({ homes, basis, contractPercent, supplyLabel, onConvert }: Props) {
   return (
     <ul className="grid gap-x-8 lg:grid-cols-2">
       {homes.map((home) => {
-        const extra = extraText(home, basis);
+        const sideTexts = sideTextsOf(home, basis, contractPercent);
         const supplies = suppliesText(home, supplyLabel);
         return (
           <li
@@ -47,7 +51,13 @@ export default function HomeList({ homes, basis, supplyLabel, onConvert }: Props
                   .filter(Boolean)
                   .join(' · ')}
               </p>
-              {extra && <p className="shrink-0">{extra}</p>}
+              {sideTexts.length > 0 && (
+                <div className="shrink-0 text-right">
+                  {sideTexts.map((text) => (
+                    <p key={text}>{text}</p>
+                  ))}
+                </div>
+              )}
             </div>
             {home.tiers.length > 0 && (
               <ul className="bg-hub-canvas my-1 grid gap-1 rounded-xl px-3 py-2.5 tabular-nums">
@@ -103,6 +113,18 @@ function extraText({ tiers, depositKrw, monthlyRentKrw }: FinderHome, basis: Pri
   if (basis === PriceBasis.DEPOSIT)
     return monthlyRentKrw ? `월 ${formatKrw(monthlyRentKrw)}` : null;
   return depositKrw === null ? null : `보증금 ${formatKrw(depositKrw)}`;
+}
+
+/** 금액 아래에 적는 줄. 계약금은 보증금 바로 아래에 온다. 구간마다 보증금이 다른 집은 계약금을 뺀다. */
+function sideTextsOf(
+  home: FinderHome,
+  basis: PriceBasis,
+  contractPercent: Props['contractPercent'],
+) {
+  const extra = extraText(home, basis);
+  const contract = home.tiers.length ? null : contractDeposit(home.depositKrw, contractPercent);
+  const texts = basis === PriceBasis.DEPOSIT ? [contract, extra] : [extra, contract];
+  return texts.filter((text) => text !== null);
 }
 
 function tierText({ depositKrw, monthlyRentKrw }: FinderHome['tiers'][number], basis: PriceBasis) {

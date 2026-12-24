@@ -7,9 +7,16 @@ type LinkedDocument = Pick<HousingDocument, 'documentHash' | 'main' | 'title' | 
 export function housingSourceLink(source: HousingSource, documents: LinkedDocument[]) {
   const document = documents.find(({ documentHash }) => documentHash === source.documentHash);
   if (!document) return null;
+  const { page, sheet } = source;
+  const kind = document.main ? '원문' : '별첨';
+  const label = `${kind} ${page ? `p.${page}` : sheet}`;
   return {
-    href: source.page ? `${document.url}#page=${source.page}` : document.url,
-    label: `${document.main ? '원문' : '별첨'} ${source.page ? `p.${source.page}` : source.sheet}`,
+    href: page ? `${document.url}#page=${page}` : document.url,
+    label,
+    /** 문장 끝에 붙일 때. 공고문의 쪽이면 'p.3'만 쓴다. */
+    shortLabel: document.main && page ? `p.${page}` : label,
+    /** shortLabel을 대신 읽어 줄 이름 */
+    name: `${kind} ${page ? `${page}쪽` : `${sheet} 시트`} 열기`,
     title: document.main ? undefined : document.title,
   };
 }

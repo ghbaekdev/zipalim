@@ -77,6 +77,7 @@ import { housingDocuments } from '@/entities/housing-notices/lib/housingDocument
 import { housingNoticeJsonLd } from '@/entities/housing-notices/lib/housingNoticeJsonLd';
 import { isHousingDetailTarget } from '@/entities/housing-notices/lib/isHousingDetailTarget';
 import { mergeTieredUnits } from '@/entities/housing-notices/lib/mergeTieredUnits';
+import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
 import { endedPeriod, noticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { isEnded, NoticeState, noticeState } from '@/entities/housing-notices/lib/noticeState';
 import { upcomingSteps } from '@/entities/housing-notices/lib/scheduleSteps';
@@ -635,6 +636,9 @@ function assessForViewer({ notice, detail, now }: AssessmentInput, profile: Hous
   );
 }
 
+const selfChecksOf = (detail: HousingDetail | undefined) =>
+  (detail && noticeBrief(detail)?.selfChecks) ?? [];
+
 /** 조건을 읽지 못하면 아래 카드가 알리므로 뺀다. */
 async function NoticeMatchLine({ upcoming, ...input }: AssessmentInput & { upcoming: boolean }) {
   const { profile } = await getViewer();
@@ -642,7 +646,11 @@ async function NoticeMatchLine({ upcoming, ...input }: AssessmentInput & { upcom
   // 바로 아래의 카드가 신청할 수 없다고 알린다.
   if (coupleAccess(input.detail?.facts, profile) === CoupleAccess.BLOCKED) return null;
   return (
-    <MatchHeadline assessment={profile && assessForViewer(input, profile)} upcoming={upcoming} />
+    <MatchHeadline
+      assessment={profile && assessForViewer(input, profile)}
+      upcoming={upcoming}
+      hasSelfChecks={selfChecksOf(input.detail).length > 0}
+    />
   );
 }
 
@@ -740,6 +748,7 @@ async function NoticeHomeFinder({ profile, ...input }: NoticeHomeFinderProps) {
           : [],
         area: income?.onlyArea ?? null,
       }}
+      contractPercent={noticeBrief(detail)?.contractDepositPercent ?? null}
     />
   );
 }
@@ -787,6 +796,7 @@ async function NoticeAssessment({
         )
       }
       documents={documents}
+      selfChecks={selfChecksOf(detail)}
       noticeHref={documents[0]?.url ?? notice.resolvedOfficialUrl ?? notice.officialUrl}
       alertControl={
         <Suspense fallback={<Skeleton className="h-13 max-w-sm rounded-[0.875rem] bg-white/35" />}>

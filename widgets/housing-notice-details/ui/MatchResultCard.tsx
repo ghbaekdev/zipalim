@@ -7,7 +7,7 @@ import { conditionStepOf } from '@/features/household-profiles/lib/conditionStep
 
 import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
 import { housingSourceLink } from '@/entities/housing-notices/lib/housingSourceLink';
-import type { HousingSource } from '@/entities/housing-notices/model/housingDetail';
+import type { HousingBrief, HousingSource } from '@/entities/housing-notices/model/housingDetail';
 import { AssessmentStatus } from '@/entities/housing-notices/model/housingNotice';
 import type {
   AssessmentItem,
@@ -21,6 +21,7 @@ import { MatchAction, matchSummary, MatchTone, reasonText, regionText } from '..
 import type { MatchSummary } from '../lib/matchSummary';
 import { withSubjectParticle } from '../lib/withSubjectParticle';
 import ComparisonBar from './ComparisonBar';
+import SelfCheckList from './SelfCheckList';
 
 type Props = {
   assessment: HousingAssessment;
@@ -33,6 +34,8 @@ type Props = {
   others: { href: string; label: string };
   sources: Partial<Record<AssessmentKey, HousingSource>>;
   documents: HousingDocument[];
+  /** 우리가 묻지 않아 직접 확인할 조건. 맞지 않는 공고에서는 보여주지 않는다. */
+  selfChecks: HousingBrief['selfChecks'];
   /** 항목의 원문 위치를 모를 때 여는 공고문. 공고문도 없으면 null */
   noticeHref: string | null;
   alertControl?: ReactNode;
@@ -76,12 +79,14 @@ export default function MatchResultCard({
   others,
   sources,
   documents,
+  selfChecks,
   noticeHref,
   alertControl,
   warning,
 }: Props) {
   const { tone, title, description, action, items, region } = matchSummary(assessment, {
     upcoming,
+    hasSelfChecks: selfChecks.length > 0,
   });
 
   function sourceHref({ key }: AssessmentItem) {
@@ -137,6 +142,7 @@ export default function MatchResultCard({
             ))}
           </ul>
         )}
+        {tone !== MatchTone.BLOCKED && <SelfCheckList items={selfChecks} documents={documents} />}
         {region && <p className="mt-2 text-sm font-semibold">{regionText(region)}</p>}
         <p className="text-hub-muted mt-2 text-sm leading-relaxed">
           {loginHref ? '입력한' : '저장한'} 조건으로 미리 본 결과예요. 최종 자격은{' '}

@@ -1,5 +1,7 @@
 'use client';
 
+import type { HousingBrief } from '@/entities/housing-notices/model/housingDetail';
+
 import DetailCard from '@/shared/ui/DetailCard';
 
 import { groupSize, isAccessible, moveInOf } from '../lib/supplyGroups';
@@ -18,11 +20,20 @@ type Props = {
   /** 내 조건으로 정한 유형 묶음. 정하지 못하면 null */
   mineId: string | null;
   preference: HomePreference;
+  /** 보증금에서 계약금이 차지하는 비율. 모르면 null */
+  contractPercent: HousingBrief['contractDepositPercent'];
   /** 고른 집을 전환 계산기에서 연다. 계산기가 없는 공고면 비운다. */
   onConvert?: (home: FinderHome) => void;
 };
 
-export default function HomeFinderCard({ plan, basis, mineId, preference, onConvert }: Props) {
+export default function HomeFinderCard({
+  plan,
+  basis,
+  mineId,
+  preference,
+  contractPercent,
+  onConvert,
+}: Props) {
   const finder = useHomeFinder({ plan, basis, mineId, preference });
   const { group, groups, asksMoveIn } = finder;
   const { mode, excluded } = plan;
@@ -76,7 +87,13 @@ export default function HomeFinderCard({ plan, basis, mineId, preference, onConv
         </div>
       )}
       <HomeFilterFields key={group?.id} finder={finder} basis={basis} />
-      <HomeResults finder={finder} basis={basis} supplyLabel={supplyLabel} onConvert={onConvert} />
+      <HomeResults
+        finder={finder}
+        basis={basis}
+        contractPercent={contractPercent}
+        supplyLabel={supplyLabel}
+        onConvert={onConvert}
+      />
       <ExcludedNote excluded={excluded} finder={finder} />
       <p className="text-hub-muted mt-3 text-[0.8125rem] leading-relaxed">
         {asksMoveIn &&

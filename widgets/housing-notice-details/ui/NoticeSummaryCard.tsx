@@ -1,9 +1,20 @@
 import { Sparkles } from 'lucide-react';
 
-type Props = { summary: string[] };
+import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
+import type { HousingBrief } from '@/entities/housing-notices/model/housingDetail';
+
+import FoldedSection from './FoldedSection';
+import HousingSourceLink from './HousingSourceLink';
+
+type Props = {
+  summary: string[];
+  /** 원문 쪽이 붙은 요약. 이 규격이 생기기 전에 정리한 공고면 null이고 summary를 보여준다. */
+  brief: HousingBrief | null;
+  documents: HousingDocument[];
+};
 
 /** 공고문을 정리한 요약. 본문의 첫 카드다. */
-export default function NoticeSummaryCard({ summary }: Props) {
+export default function NoticeSummaryCard({ summary, brief, documents }: Props) {
   return (
     <section
       id="detail-summary"
@@ -17,14 +28,52 @@ export default function NoticeSummaryCard({ summary }: Props) {
         <Sparkles aria-hidden="true" className="text-hub-blue-ink size-5.5" />
         AI 요약
       </h2>
-      <ul className="marker:text-hub-blue-ink mt-4 list-disc space-y-2.5 pl-5 text-[1.0625rem] leading-relaxed">
-        {summary.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ul>
+      {brief ? (
+        <BriefBody brief={brief} documents={documents} />
+      ) : (
+        <ul className="marker:text-hub-blue-ink mt-4 list-disc space-y-2.5 pl-5 text-[1.0625rem] leading-relaxed">
+          {summary.map((item, index) => (
+            <li key={index}>{item}</li>
+          ))}
+        </ul>
+      )}
       <p className="text-hub-subtle mt-4 text-[0.8125rem] leading-relaxed">
-        AI가 공고문을 읽고 정리했어요. 최종 조건은 공고문에서 확인해 주세요.
+        {brief
+          ? 'AI가 공고문을 읽고 정리했어요. 쪽 번호를 누르면 원문이 열려요.'
+          : 'AI가 공고문을 읽고 정리했어요. 최종 조건은 공고문에서 확인해 주세요.'}
       </p>
     </section>
+  );
+}
+
+type BriefBodyProps = { brief: HousingBrief; documents: HousingDocument[] };
+
+function BriefBody({ brief: { lead, points, questions }, documents }: BriefBodyProps) {
+  return (
+    <>
+      <p className="mt-4 text-[1.0625rem] leading-relaxed">{lead}</p>
+      <ul className="mt-4 space-y-3.5">
+        {points.map(({ label, text, source }, index) => (
+          <li key={index}>
+            <p className="text-hub-blue-ink text-sm font-bold">{label}</p>
+            <p className="mt-0.5 leading-relaxed">
+              {text} <HousingSourceLink inline source={source} documents={documents} />
+            </p>
+          </li>
+        ))}
+      </ul>
+      {questions.length > 0 && (
+        <div className="mt-5">
+          <h3 className="mb-1 text-[0.9375rem] font-bold">이런 점이 궁금하다면</h3>
+          {questions.map(({ question, answer, source }, index) => (
+            <FoldedSection key={index} title={question}>
+              <p className="text-hub-muted pt-1 text-[0.9375rem] leading-relaxed">
+                {answer} <HousingSourceLink inline source={source} documents={documents} />
+              </p>
+            </FoldedSection>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

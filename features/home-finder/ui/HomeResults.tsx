@@ -1,3 +1,5 @@
+import type { HousingBrief } from '@/entities/housing-notices/model/housingDetail';
+
 import Button from '@/shared/ui/Button';
 
 import type { FinderHome, PriceBasis } from '../model/homeFinder';
@@ -8,13 +10,21 @@ import HomeList from './HomeList';
 type Props = {
   finder: HomeFinder;
   basis: PriceBasis;
+  /** 보증금에서 계약금이 차지하는 비율. 모르면 null */
+  contractPercent: HousingBrief['contractDepositPercent'];
   /** 집마다 적을 유형 이름. 적지 않으면 null */
   supplyLabel: (type: string) => string | null;
   onConvert?: (home: FinderHome) => void;
 };
 
 /** 조건에 맞는 집 목록. 없으면 조건을 바꾸는 방법을 보여준다. */
-export default function HomeResults({ finder, basis, supplyLabel, onConvert }: Props) {
+export default function HomeResults({
+  finder,
+  basis,
+  contractPercent,
+  supplyLabel,
+  onConvert,
+}: Props) {
   const { found, remaining, expanded, changes, hint } = finder;
   return (
     <div className="mt-5 grid min-w-0 gap-3">
@@ -47,6 +57,7 @@ export default function HomeResults({ finder, basis, supplyLabel, onConvert }: P
           <HomeList
             homes={finder.list}
             basis={basis}
+            contractPercent={contractPercent}
             supplyLabel={supplyLabel}
             onConvert={onConvert}
           />

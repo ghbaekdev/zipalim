@@ -17,11 +17,13 @@ type Props = {
   /** 저장하거나 입력한 조건이 없으면 null */
   assessment: HousingAssessment | null;
   upcoming: boolean;
+  /** 직접 확인할 조건이 있는지 */
+  hasSelfChecks: boolean;
 };
 
 /** 좁은 화면의 머리에서 내 조건 카드로 보내는 한 줄. 넓은 화면은 카드가 바로 옆에 있다. */
-export default function MatchHeadline({ assessment, upcoming }: Props) {
-  const summary = assessment && matchSummary(assessment, { upcoming });
+export default function MatchHeadline({ assessment, upcoming, hasSelfChecks }: Props) {
+  const summary = assessment && matchSummary(assessment, { upcoming, hasSelfChecks });
   const { Icon, className } = summary ? tones[summary.tone] : locked;
   return (
     <a

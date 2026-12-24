@@ -49,21 +49,27 @@ function rank({ key, status }: AssessmentItem) {
   return leadingKeys.includes(key) ? 2 : 3;
 }
 
+type SummaryOptions = {
+  upcoming: boolean;
+  /** 우리가 묻지 않아 직접 확인할 조건이 있는지. 항목 수에는 넣지 않는다. */
+  hasSelfChecks: boolean;
+};
+
 /** 지역을 뺀 항목으로 결론 하나와 버튼 하나를 정한다. */
-export function matchSummary(
-  assessment: HousingAssessment,
-  { upcoming }: { upcoming: boolean },
-): MatchSummary {
+export function matchSummary(assessment: HousingAssessment, options: SummaryOptions): MatchSummary {
   const region = assessment.items.find(({ key }) => key === AssessmentKey.REGION) ?? null;
   const items = assessment.items
     .filter(({ key }) => key !== AssessmentKey.REGION)
     .sort((a, b) => rank(a) - rank(b));
-  return { ...conclude(items, upcoming), items, region };
+  return { ...conclude(items, options), items, region };
 }
 
-function conclude(items: AssessmentItem[], upcoming: boolean): Conclusion {
+function conclude(
+  items: AssessmentItem[],
+  { upcoming, hasSelfChecks }: SummaryOptions,
+): Conclusion {
   if (!items.length) {
-    const title = '따로 확인할 요건이 없어요';
+    const title = hasSelfChecks ? '직접 확인할 조건이 있어요' : '따로 확인할 요건이 없어요';
     return {
       tone: MatchTone.GOOD,
       title,
@@ -82,7 +88,9 @@ function conclude(items: AssessmentItem[], upcoming: boolean): Conclusion {
     return {
       tone: MatchTone.GOOD,
       title: '신청할 수 있어 보여요',
-      description: `${total}개 조건이 모두 맞아요.`,
+      description: hasSelfChecks
+        ? `${total}개 조건이 맞아요. 직접 확인할 조건이 남아 있어요.`
+        : `${total}개 조건이 모두 맞아요.`,
       headline: `내 조건 ${total}개 모두 맞아요`,
       action: upcoming ? { kind: MatchAction.ALERT } : null,
     };
@@ -90,7 +98,9 @@ function conclude(items: AssessmentItem[], upcoming: boolean): Conclusion {
   const met = total - unknowns.length;
   // 거주지는 우선 조건일 수 있어 확인 필요여도 결론을 막지 않는다.
   const blocksConclusion = unknowns.some(({ key }) => key !== AssessmentKey.RESIDENCE);
-  const only = unknowns.length === 1 ? ` ${unknowns[0].label}만 확인하면 돼요.` : '';
+  // 직접 확인할 조건이 더 있으면 하나만 확인하면 된다고 말하지 않는다.
+  const only =
+    unknowns.length === 1 && !hasSelfChecks ? ` ${unknowns[0].label}만 확인하면 돼요.` : '';
   const askable = unknowns.find(({ missing }) => missing);
   return {
     tone: blocksConclusion ? MatchTone.CHECK : MatchTone.GOOD,

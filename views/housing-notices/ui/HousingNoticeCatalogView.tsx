@@ -32,6 +32,7 @@ import { formatHousingLocations } from '@/entities/housing-notices/lib/formatHou
 import { housingDocuments } from '@/entities/housing-notices/lib/housingDocuments';
 import { withoutInternalTerms } from '@/entities/housing-notices/lib/internalTerms';
 import { mergeTieredUnits } from '@/entities/housing-notices/lib/mergeTieredUnits';
+import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
 import type { NoticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { isEnded, NoticeState } from '@/entities/housing-notices/lib/noticeState';
 import type { StepItem } from '@/entities/housing-notices/lib/scheduleSteps';
@@ -300,7 +301,13 @@ export default function HousingNoticeCatalogView({
             {singlesOnly?.card}
             <div data-area="summary" className="grid min-w-0 gap-3 empty:hidden sm:gap-4">
               {singlesOnly?.note}
-              {detail && <NoticeSummaryCard summary={detail.summary} />}
+              {detail && (
+                <NoticeSummaryCard
+                  summary={detail.summary}
+                  brief={noticeBrief(detail)}
+                  documents={documents}
+                />
+              )}
               {!detail && state !== NoticeState.ACTIVE && !isEnded(state) && (
                 <NoticeStateCard state={state} officialUrl={officialUrl} listPath={listPath} />
               )}
