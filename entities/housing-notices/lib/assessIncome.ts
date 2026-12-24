@@ -45,7 +45,7 @@ function incomeRequirement(
 
 export function assessIncome(
   { income: listed }: HousingFacts,
-  profile: HouseholdProfile,
+  saved: HouseholdProfile,
 ): Result | null {
   if (
     hasNoRequirement(
@@ -59,6 +59,9 @@ export function assessIncome(
     (tier) => tier.monthlyLimitKrwByHouseholdSize || !isWelfareExemption(tier.label),
   );
   if (!tiers.length) return unknown('소득 기준을 공고에서 확인해 주세요');
+  // 부부인데 1인으로 저장했으면 서로 맞지 않아 가구원 수를 답하지 않은 것으로 본다.
+  const isSizeWrong = saved.household_size === 1 && hasPartner(saved.marriage_status);
+  const profile = isSizeWrong ? { ...saved, household_size: null } : saved;
   const income = profile.housing_conditions?.assessedHouseholdIncomeKrw ?? null;
   const size = profile.household_size;
   const mine = income === null ? undefined : `월 ${formatManwon(income)}`;
@@ -68,7 +71,9 @@ export function assessIncome(
       ? '소득 기준을 공고에서 확인해 주세요'
       : income === null
         ? '세대 소득을 저장하지 않았어요'
-        : '가구원 수를 저장하지 않았어요';
+        : isSizeWrong
+          ? '가구원 수를 다시 확인해 주세요'
+          : '가구원 수를 저장하지 않았어요';
     const requirement = size === null ? undefined : highestIncome(tiers, size, profile);
     return { ...unknown(reason, missing), requirement, mine };
   }
@@ -85,9 +90,12 @@ function missingForIncome(
   const income = conditions?.assessedHouseholdIncomeKrw ?? null;
   // 맞벌이는 배우자가 있을 때만 묻는다.
   const asksDual = conditions?.dualIncome == null && (status === null || hasPartner(status));
+  // 부부에게 1인은 답이 될 수 없다.
   const sizes =
     size === null
-      ? tiers.flatMap((tier) => Object.keys(tier.monthlyLimitKrwByHouseholdSize ?? {}).map(Number))
+      ? tiers
+          .flatMap((tier) => Object.keys(tier.monthlyLimitKrwByHouseholdSize ?? {}).map(Number))
+          .filter((people) => people > 1 || !hasPartner(status))
       : [size];
   const incomes = income === null ? [0, Number.MAX_SAFE_INTEGER] : [income];
   const settles = (dualIncome: boolean | null | undefined) =>
@@ -138,8 +146,6 @@ function judgeIncome(
 /** 가구원 수에 맞는 구간별 한도. 외벌이면 맞벌이 구간을, 맞벌이면 맞벌이가 아닌 구간을 뺀다. */
 function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfile) {
   const dualIncome = profile.housing_conditions?.dualIncome;
-  // 부부인데 1인으로 저장했으면 가구원 수로 구간을 뺄 수 없다.
-  const isSizeSure = !(size === 1 && hasPartner(profile.marriage_status));
   const possible = tiers
     .filter(
       ({ label }) =>
@@ -153,13 +159,13 @@ function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfi
     }));
   // 내 가구원 수를 적은 구간이 있으면, 그 금액이 없는 같은 종류의 구간은 내 구간이 아니다.
   const named = possible.filter(
-    ({ label, limit }) => isSizeSure && limit !== undefined && namesMySize(label, size),
+    ({ label, limit }) => limit !== undefined && namesMySize(label, size),
   );
   const applied = possible.filter(
     (tier) =>
       tier.limit !== undefined ||
       !tier.monthlyLimitKrwByHouseholdSize ||
-      !((isSizeSure && excludesSize(tier, size)) || named.some((mine) => replaces(mine, tier))),
+      !(excludesSize(tier, size) || named.some((mine) => replaces(mine, tier))),
   );
   const known = applied.flatMap((tier) =>
     tier.limit === undefined ? [] : [{ ...tier, limit: tier.limit }],
@@ -169,7 +175,7 @@ function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfi
     allKnown: known.length > 0 && known.length === applied.length,
     // 태아를 세면 가구원 수가 달라져 위에서 뺀 구간도 내 구간일 수 있다.
     pregnantLimits: possible
-      .filter((tier) => !(isSizeSure && excludesSize(tier, size + 1)))
+      .filter((tier) => !excludesSize(tier, size + 1))
       .map(({ pregnantLimit }) => pregnantLimit),
   };
 }

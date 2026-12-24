@@ -1369,7 +1369,7 @@ test('alternatives joined by 또는 share the percentage', () => {
   assert.equal(row.status, '확인 필요');
 });
 
-test('a couple saved as one person keeps the tiers of every household size', () => {
+test('a couple saved as one person is asked for the household size again', () => {
   // rent-21693
   const income = [
     tier('대학생·청년·고령자 1인 가구 120% 이하', { 1: 4576036 }, 120),
@@ -1380,24 +1380,78 @@ test('a couple saved as one person keeps the tiers of every household size', () 
     tier('맞벌이 신혼부부 2인 가구 130% 이하', { 2: 7626151 }, 130),
     tier('맞벌이 신혼부부 3인 이상 가구 120% 이하', { 3: 9802115 }, 120),
   ];
-  const result = (marriage_status, value, dualIncome, tiers = income) =>
+  const row = (marriage_status, value, dualIncome, tiers = income, household_size = 1) =>
     item(
       'income',
       { income: tiers },
       couple(
-        { marriage_status, household_size: 1 },
+        { marriage_status, household_size },
         { assessedHouseholdIncomeKrw: value, dualIncome },
       ),
-    ).status;
-  for (const status of ['prospective', 'married'])
-    for (const dualIncome of [true, false, null])
-      for (const value of [5_000_000, 6_000_000, 7_000_000])
-        assert.equal(result(status, value, dualIncome), '확인 필요', `${status} ${dualIncome}`);
-  assert.equal(result('other', 5_000_000, null), '부적합');
-  // 1인 구간이 같은 종류의 다른 구간을 대신하지도 않는다
+    );
+  const again = '가구원 수를 다시 확인해 주세요';
+  // sh-312339
+  const shared = [tier('2·3순위 100% 이하', { 1: 4576036, 2: 6452897, 3: 8168429 })];
+  for (const status of ['prospective', 'married']) {
+    for (const dualIncome of [true, false, null]) {
+      for (const [tiers, value] of [
+        [income, 5_000_000],
+        [income, 6_000_000],
+        [income, 7_000_000],
+        [shared, 6_000_000],
+        // 1인 금액에 맞아도 적합이라고 하지 않는다
+        [shared, 3_000_000],
+      ]) {
+        const {
+          status: verdict,
+          reason,
+          missing,
+          mine,
+          ...rest
+        } = row(status, value, dualIncome, tiers);
+        assert.deepEqual(
+          [verdict, reason, missing, mine],
+          ['확인 필요', again, 'household_size', `월 ${value / 10_000}만원`],
+        );
+        assert.deepEqual([rest.requirement, rest.comparison], [undefined, undefined]);
+      }
+      const two = row(status, 6_000_000, dualIncome, shared, 2);
+      assert.deepEqual([two.status, two.comparison.limit], ['적합', 6452897]);
+    }
+    // 소득도 비었으면 소득부터 묻는다
+    const blank = row(status, null, null, shared);
+    assert.deepEqual(
+      [blank.reason, blank.missing],
+      ['세대 소득을 저장하지 않았어요', 'assessedHouseholdIncomeKrw'],
+    );
+    // 다시 답해도 정해지지 않으면 묻지 않는다. 부부에게 1인은 답이 아니다.
+    for (const size of [1, null])
+      for (const tiers of [
+        [tier('100% 이하', null)],
+        [tier('1인 가구 120% 이하', { 1: 4576036 }, 120)],
+      ]) {
+        const open = row(status, 5_000_000, false, tiers, size);
+        assert.deepEqual(
+          [open.status, open.reason, open.missing],
+          ['확인 필요', '소득 기준을 공고에서 확인해 주세요', undefined],
+        );
+      }
+    const none = [
+      { label: '기준 없음', percent: null, basis: null, monthlyLimitKrwByHouseholdSize: null },
+    ];
+    assert.equal(row(status, 5_000_000, false, none), undefined);
+  }
+  const alone = (value, tiers) => {
+    const { status, comparison } = row('other', value, null, tiers);
+    return [status, comparison.limit];
+  };
+  for (const tiers of [income, shared]) {
+    assert.deepEqual(alone(4_000_000, tiers), ['적합', 4576036]);
+    assert.deepEqual(alone(5_000_000, tiers), ['부적합', 4576036]);
+  }
   const replaced = [tier('1인 가구 120% 이하', { 1: 4576036 }, 120), tier('100% 이하', { 2: 6e6 })];
-  assert.equal(result('prospective', 5_000_000, false, replaced), '확인 필요');
-  assert.equal(result('other', 5_000_000, false, replaced), '부적합');
+  assert.equal(row('prospective', 5_000_000, false, replaced).missing, 'household_size');
+  assert.equal(row('other', 5_000_000, false, replaced).status, '부적합');
 });
 
 const singleYouthWith = (totalAssetsKrw, conditions) =>
