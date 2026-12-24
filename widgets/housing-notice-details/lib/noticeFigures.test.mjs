@@ -115,7 +115,7 @@ test('분양은 분양가, 면적, 모집이고 costs보다 주택형 줄의 최
   ]);
 });
 
-test('단지가 없으면 facts의 값을 쓴다', () => {
+test('금액을 아는 집이 없으면 금액 칸을 빼고 면적과 모집만 facts의 값을 쓴다', () => {
   const notice = facts({
     recruitUnits: 193,
     exclusiveAreaM2: { min: 16.2, max: 16.9 },
@@ -126,12 +126,17 @@ test('단지가 없으면 facts의 값을 쓴다', () => {
       monthlyRentMaxKrw: 300_000,
     }),
   });
-  assert.deepEqual(texts(notice, []), [
-    '보증금 100만원부터',
-    '월세 30만원',
-    '면적 16㎡',
-    '모집 193호',
-  ]);
+  assert.deepEqual(texts(notice, []), ['면적 16㎡', '모집 193호']);
+  assert.deepEqual(texts(notice, [place([unknown])]), ['면적 16㎡', '모집 193호']);
+});
+
+test('집마다 토지임대료만 적은 분양은 facts의 분양가를 쓴다', () => {
+  const sale = facts({
+    tenure: '분양',
+    costs: costs({ salePriceMinKrw: 283_361_000, salePriceMaxKrw: 390_500_000 }),
+  });
+  const land = unit({ depositKrw: null, monthlyRentKrw: 426_000 });
+  assert.equal(texts(sale, [place([land])])[0], '분양가 2억 8,336만 1,000원부터');
 });
 
 test('면적을 모르는 줄이 있으면 공고 전체 면적을 쓴다', () => {

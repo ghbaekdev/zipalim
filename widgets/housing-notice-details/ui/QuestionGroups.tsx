@@ -24,6 +24,8 @@ type Props = {
   points: EligibilityPoint[];
   /** "어떤 집이고, 얼마인가요?"의 금액, 주택 위치, 보증금·월세 전환 계산기 */
   prices: PriceTable;
+  /** 고를 집이 없는 공고의 안내. 집이 있으면 null */
+  homeNote: string | null;
   locationPreview?: ReactNode;
   rentConversion?: ReactNode;
   middleAd?: ReactNode;
@@ -37,6 +39,7 @@ export default function QuestionGroups({
   documents,
   points,
   prices,
+  homeNote,
   locationPreview,
   rentConversion,
   middleAd,
@@ -51,6 +54,7 @@ export default function QuestionGroups({
             {id === QuestionId.WHO && points.length > 0 && <PointList points={points} />}
             {id === QuestionId.HOME && (
               <>
+                {homeNote && <p className="leading-relaxed">{homeNote}</p>}
                 {prices && <AreaPriceList prices={prices} />}
                 {locationPreview}
                 {rentConversion}

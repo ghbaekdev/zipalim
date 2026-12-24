@@ -10,11 +10,12 @@ import {
 } from '../../../entities/housing-notices/lib/figureText.ts';
 import { totalUnits } from '../../../entities/housing-notices/lib/mergeTieredUnits.ts';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
+import { hasPricedHome } from './homeSelectionNote.ts';
 
 /** 단지가 이만큼 되면 모집 칸에 단지 수를 함께 적는다. */
 const MANY_PLACES = 5;
 
-/** 머리에 보여줄 핵심 숫자. 모르는 값의 칸은 뺀다. */
+/** 머리에 보여줄 핵심 숫자. 모르는 값의 칸은 빼고, 금액을 아는 집이 없으면 금액 칸도 뺀다. */
 export function noticeFigures(facts: HousingFacts, places: NoticePlace[]): Figure[] {
   const { tenure, costs } = facts;
   const units = places.flatMap((place) => place.units);
@@ -49,7 +50,7 @@ export function noticeFigures(facts: HousingFacts, places: NoticePlace[]): Figur
         },
       ];
   return [
-    ...prices,
+    ...(hasPricedHome(places) ? prices : []),
     {
       label: '면적',
       value: areaText(

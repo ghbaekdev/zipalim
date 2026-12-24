@@ -9,6 +9,7 @@ import HousingNoticeCatalogView from '@/views/housing-notices/ui/HousingNoticeCa
 import HousingBenefitResults from '@/widgets/benefit-results/ui/HousingBenefitResults';
 import LocationPreview from '@/widgets/housing-map-panels/ui/LocationPreview';
 import { assessmentSources } from '@/widgets/housing-notice-details/lib/assessmentSources';
+import { homeSelectionNote } from '@/widgets/housing-notice-details/lib/homeSelectionNote';
 import { noticeFigures as toNoticeFigures } from '@/widgets/housing-notice-details/lib/noticeFigures';
 import CloseNoticeBody from '@/widgets/housing-notice-details/ui/CloseNoticeBody';
 import FigureList from '@/widgets/housing-notice-details/ui/FigureList';
@@ -229,7 +230,8 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
           </>
         }
         mapLink={
-          hasHousingLocations(row) && (
+          hasHousingLocations(row) &&
+          !homeSelectionNote(row.result) && (
             <Suspense>
               <NoticeMapButton notice={notice} row={row} now={now} />
             </Suspense>

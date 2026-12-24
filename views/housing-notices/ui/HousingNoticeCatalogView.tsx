@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { areaPrices } from '@/widgets/housing-notice-details/lib/areaPrices';
 import { eligibilityPoints } from '@/widgets/housing-notice-details/lib/eligibilityPoints';
+import { homeSelectionNote } from '@/widgets/housing-notice-details/lib/homeSelectionNote';
 import { housingDetailToc } from '@/widgets/housing-notice-details/lib/housingDetailToc';
 import { middleAdIndex } from '@/widgets/housing-notice-details/lib/middleAdIndex';
 import { noticeLinks } from '@/widgets/housing-notice-details/lib/noticeLinks';
@@ -152,6 +153,7 @@ export default function HousingNoticeCatalogView({
         documents={documents}
         points={content.points}
         prices={content.prices}
+        homeNote={content.homeNote}
         locationPreview={locationPreview}
         rentConversion={
           content.conversion && (
@@ -350,16 +352,18 @@ function detailContent(
   // 규격 2 이전에 정리한 상세에는 locations가 없다.
   const points = eligibilityPoints(detail.facts);
   const prices = areaPrices(detail, mergeTieredUnits(detail.locations ?? []));
-  const conversion = hasConversion ? toRentConversion(detail) : null;
+  const homeNote = homeSelectionNote(detail);
+  const conversion = hasConversion && !homeNote ? toRentConversion(detail) : null;
   const { groups, contact } = questionGroups(detail.sections);
   return {
     points,
     prices,
+    homeNote,
     conversion,
     contact,
     groups: withFactGroups(groups, {
       who: points.length > 0,
-      home: Boolean(prices || hasPreview || conversion),
+      home: Boolean(prices || homeNote || hasPreview || conversion),
     }),
   };
 }
