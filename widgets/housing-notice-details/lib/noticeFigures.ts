@@ -7,6 +7,7 @@ import {
   areaText,
   hasPricedHome,
   rentText,
+  saleText,
   unitAmounts,
 } from '../../../entities/housing-notices/lib/figureText.ts';
 import { totalUnits } from '../../../entities/housing-notices/lib/mergeTieredUnits.ts';
@@ -24,11 +25,7 @@ export function noticeFigures(facts: HousingFacts, places: NoticePlace[]): Figur
     ? [
         {
           label: '분양가',
-          value: amountText(
-            units.map((unit) => unit.salePriceKrw),
-            costs.salePriceMinKrw,
-            costs.salePriceMaxKrw,
-          ),
+          value: saleText(units, costs),
         },
       ]
     : [

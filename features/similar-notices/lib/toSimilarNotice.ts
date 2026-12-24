@@ -1,7 +1,11 @@
 import type { HousingFacts, HousingLocation } from '@/entities/housing-notices/model/housingDetail';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 
-import { amountText, hasPricedHome } from '../../../entities/housing-notices/lib/figureText.ts';
+import {
+  amountText,
+  hasPricedHome,
+  saleText,
+} from '../../../entities/housing-notices/lib/figureText.ts';
 import { formatHousingLocations } from '../../../entities/housing-notices/lib/formatHousingLocations.ts';
 import { countdownBadge } from '../../../entities/housing-notices/lib/noticePeriod.ts';
 import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/toHousingNoticeSummary.ts';
@@ -33,11 +37,7 @@ function priceText({ tenure, costs }: HousingFacts, places: HousingLocation[]) {
   if (tenure === HousingTenure.SALE) {
     // costs의 분양가는 마이너스옵션 금액일 수 있어, 집이 있는데 금액을 모르면 쓰지 않는다.
     if (units.length && !hasPricedHome(places)) return null;
-    const sale = amountText(
-      units.map((unit) => unit.salePriceKrw),
-      costs.salePriceMinKrw,
-      costs.salePriceMaxKrw,
-    );
+    const sale = saleText(units, costs);
     return sale && `분양가 ${sale}`;
   }
   const deposit = amountText(
