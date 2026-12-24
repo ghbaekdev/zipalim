@@ -183,7 +183,8 @@ test('describes a notice with only the amounts it knows', () => {
     meta: 'SH · 서울특별시 중랑구',
     price: '보증금 2,025만원부터 · 월 26만 4,000원',
     status: '접수 중',
-    badge: 'D-6',
+    // 공고문에 마감일이 없다.
+    badge: null,
   });
   const price = (fields) => find([known], [row(known, fields)])[0].price;
   const costs = facts().costs;
@@ -210,6 +211,10 @@ test('takes the price from the homes before the notice-wide costs', () => {
     salePriceMaxKrw: 725_159_000,
   };
   const home = (fields) => ({
+    supplyType: '일반',
+    houseType: '84A',
+    exclusiveAreaM2: 84,
+    count: 1,
     depositKrw: null,
     monthlyRentKrw: null,
     salePriceKrw: null,
@@ -217,7 +222,8 @@ test('takes the price from the homes before the notice-wide costs', () => {
   });
   const priceOf = (units, fields = { tenure: '분양', costs }, version = {}) => {
     const { notice_slug, document_version } = row(item);
-    const locations = [{ notice_slug, document_version, locations: [{ units }], ...version }];
+    const places = [{ name: '당수', address: '경기도 수원시 권선구 당수동 1', units }];
+    const locations = [{ notice_slug, document_version, locations: places, ...version }];
     return find([item], [row(item, fields)], { locations })[0].price;
   };
   const priced = [467_777_000, 467_620_000, 643_929_000].map((salePriceKrw) =>
@@ -245,4 +251,56 @@ test('takes the price from the homes before the notice-wide costs', () => {
     priceOf(rental, {}, { document_version: 'old' }),
     '보증금 2,025만원부터 · 월 26만 4,000원',
   );
+});
+
+test('does not count down to a deadline the document does not have', () => {
+  // sale-1443: 카탈로그의 마감일은 목록 게시 기한이고, 공고문은 선착순이라 마감일이 없다.
+  const rolling = notice('sale-1443', {
+    kind: '분양',
+    startsOn: '2026-07-08',
+    endsOn: '2027-12-31',
+  });
+  const application = { opensAt: '2026-07-08', closesAt: null, methods: [] };
+  const shown = (item, details) => {
+    const [{ status, badge }] = find([item], details);
+    return [status, badge];
+  };
+  const details = [row(rolling, { application })];
+  assert.deepEqual(shown(rolling, details), ['접수 중', null]);
+  // 접수 전이면 시작일까지는 센다.
+  const upcoming = { ...rolling, startsOn: '2027-01-07' };
+  assert.deepEqual(
+    shown(upcoming, [row(upcoming, { application: { ...application, opensAt: '2027-01-07' } })]),
+    ['접수 예정', 'D-14'],
+  );
+  // 지금 원문을 정리한 것이 없으면 카탈로그의 마감일을 쓴다.
+  assert.deepEqual(shown(rolling, []), ['접수 중', 'D-372']);
+  assert.deepEqual(shown(rolling, [{ ...details[0], document_version: 'old' }]), [
+    '접수 중',
+    'D-372',
+  ]);
+});
+
+test('leaves the price out when each supply type has its own', () => {
+  // sh-315316: 가장 낮은 금액은 청년의 것이고 신혼부부는 1억 143만원부터다.
+  const item = notice('sh-315316');
+  const home = (supplyType, depositKrw, monthlyRentKrw) => ({
+    supplyType,
+    houseType: '29',
+    exclusiveAreaM2: 29,
+    count: 1,
+    depositKrw,
+    monthlyRentKrw,
+    salePriceKrw: null,
+  });
+  const priceOf = (units, targetGroups) => {
+    const { notice_slug, document_version } = row(item);
+    const places = [{ name: '강일', address: '서울특별시 강동구 강일동 1', units }];
+    const locations = [{ notice_slug, document_version, locations: places }];
+    return find([item], [row(item, { targetGroups })], { locations })[0].price;
+  };
+  const split = [home('청년', 28_560_000, 119_000), home('신혼부부', 101_430_000, 414_000)];
+  assert.equal(priceOf(split, ['청년', '신혼부부']), null);
+  const same = split.map((unit) => ({ ...unit, supplyType: '일반' }));
+  assert.equal(priceOf(same, ['청년', '신혼부부']), '보증금 2,856만원부터 · 월 11만 9,000원부터');
 });

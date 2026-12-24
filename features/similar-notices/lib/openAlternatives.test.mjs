@@ -99,3 +99,40 @@ test('does not send a married viewer to a next edition for singles only', () => 
   for (const viewer of [null, { marriage_status: 'prospective' }, { marriage_status: 'other' }])
     assert.equal(find(viewer).next?.notice.href, '/housing/9');
 });
+
+test('gives the next edition no end date when its document has none', () => {
+  const rolling = {
+    ...ninth,
+    startsOn: '2026-12-22',
+    endsOn: '2027-12-31',
+    pdfStatus: 'parsed',
+    pdfUrl: 'https://example.com/9.pdf',
+    pdfHash: '9',
+  };
+  const find = (application) =>
+    openAlternatives({
+      ...input,
+      catalog: [eighth, rolling],
+      details: [
+        {
+          notice_slug: '9',
+          document_version: housingDocumentVersion(rolling),
+          facts: {
+            tenure: '전세',
+            regions: [{ sido: '서울특별시', sigungu: null }],
+            targetGroups: [],
+            application: { methods: [], ...application },
+            marriage: null,
+            costs: {},
+          },
+        },
+      ],
+      withNextEdition: true,
+    }).next;
+  const open = find({ opensAt: '2026-12-22', closesAt: null });
+  assert.deepEqual([open.period, open.notice.badge], ['2026.12.22(화)부터', null]);
+  const upcoming = find({ opensAt: '2027-01-04', closesAt: null });
+  assert.deepEqual([upcoming.period, upcoming.notice.badge], ['2027.01.04(월)부터', 'D-11']);
+  const dated = find({ opensAt: '2026-12-22', closesAt: '2026-12-28' });
+  assert.deepEqual([dated.period, dated.notice.badge], ['2026.12.22(화) ~ 12.28(월)', 'D-4']);
+});

@@ -7,9 +7,12 @@ import {
   saleText,
 } from '../../../entities/housing-notices/lib/figureText.ts';
 import { formatHousingLocations } from '../../../entities/housing-notices/lib/formatHousingLocations.ts';
+import { lacksDeadline } from '../../../entities/housing-notices/lib/housingApplicationPeriod.ts';
 import { countdownBadge } from '../../../entities/housing-notices/lib/noticePeriod.ts';
 import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/toHousingNoticeSummary.ts';
+import { ApplicationStatus } from '../../../entities/housing-notices/model/applicationStatus.ts';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
+import { isSplitBySupply } from '../../home-finder/lib/isSplitBySupply.ts';
 import type { SimilarNotice } from '../model/similarNotice';
 
 export function toSimilarNotice(
@@ -25,9 +28,14 @@ export function toSimilarNotice(
     href: `/housing/${notice.slug}`,
     title: notice.title,
     meta: [notice.supplier, region].filter(Boolean).join(' · '),
-    price: facts ? priceText(facts, homes) : null,
+    // 공급 유형마다 금액이 다르면 가장 낮은 금액이 보는 사람의 것이 아닐 수 있다.
+    price: facts && !isSplitBySupply(facts, homes) ? priceText(facts, homes) : null,
     status: applicationStatus,
-    badge: countdownBadge(notice, facts, now),
+    // 접수 중인 공고의 배지는 마감일까지 남은 날이다.
+    badge:
+      applicationStatus === ApplicationStatus.OPEN && lacksDeadline(facts)
+        ? null
+        : countdownBadge(notice, facts, now),
   };
 }
 

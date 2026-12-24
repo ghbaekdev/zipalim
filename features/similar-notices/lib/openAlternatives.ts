@@ -7,7 +7,14 @@ import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeC
 import { hasPartner } from '../../../entities/household-profiles/lib/hasPartner.ts';
 import { CoupleAccess, coupleAccess } from '../../../entities/housing-notices/lib/coupleAccess.ts';
 import { currentHousingDetail } from '../../../entities/housing-notices/lib/currentHousingDetail.ts';
-import { formatHousingPeriod } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
+import {
+  formatDate,
+  formatHousingPeriod,
+} from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
+import {
+  housingApplicationDates,
+  lacksDeadline,
+} from '../../../entities/housing-notices/lib/housingApplicationPeriod.ts';
 import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/toHousingNoticeSummary.ts';
 import type { NextEdition, SimilarNotice } from '../model/similarNotice';
 import { currentHomes } from './currentHomes.ts';
@@ -73,7 +80,13 @@ function toNextEdition(
 ): NextEdition {
   return {
     notice: toSimilarNotice(notice, facts, homes, now),
-    period: formatHousingPeriod(notice, facts) ?? null,
+    period: periodText(notice, facts),
     label: `${editionLabel(notice) ?? '새'} 공고 보기`,
   };
+}
+
+function periodText(notice: MyhomeCatalogItem, facts: HousingFacts | undefined) {
+  if (!lacksDeadline(facts)) return formatHousingPeriod(notice, facts) ?? null;
+  const { opensAt } = housingApplicationDates(notice, facts);
+  return opensAt && `${formatDate(opensAt)}부터`;
 }

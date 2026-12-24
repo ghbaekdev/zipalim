@@ -22,6 +22,14 @@ export function housingApplicationDates(notice: MyhomeCatalogItem, facts?: Facts
   };
 }
 
+/**
+ * 지금 원문을 정리했는데 마감일이 없는 공고. 카탈로그의 마감일은 목록 게시 기한일 수 있어
+ * 화면에 마감일로 쓰지 않는다.
+ */
+export function lacksDeadline(facts: Facts | null | undefined): facts is Facts {
+  return facts != null && facts.application.closesAt === null;
+}
+
 export function housingApplicationPeriod(notice: MyhomeCatalogItem, facts?: Facts | null) {
   const { opensAt, closesAt } = housingApplicationDates(notice, facts);
   return {
