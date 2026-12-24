@@ -24,10 +24,10 @@ export async function getHousingSubmissions(now: number) {
       .limit(1000)
       .overrideTypes<DocumentRow[], { merge: false }>();
   const [rejections, published] = await Promise.all([
-    readRejections('notice_slug, document_version, schema_version').then((result) =>
+    readRejections('notice_slug, document_version, schema_version, submitted_at').then((result) =>
       // schema_version 열을 만들기 전의 DB에서는 열 없이 읽는다.
       result.error?.code === UNDEFINED_COLUMN
-        ? readRejections('notice_slug, document_version')
+        ? readRejections('notice_slug, document_version, submitted_at')
         : result,
     ),
     client

@@ -127,7 +127,7 @@ async function readDetailVersions(client) {
   const { data, error } = await client
     .from('housing_notice_details')
     .select(
-      'notice_slug, document_version, schema_version, tenure, first_location:result->locations->0, unresolved:result->unresolved',
+      'notice_slug, document_version, schema_version, organized_at, tenure, first_location:result->locations->0, unresolved:result->unresolved, brief_lead:result->brief->lead',
     )
     .order('organized_at', { ascending: false })
     .limit(1000);

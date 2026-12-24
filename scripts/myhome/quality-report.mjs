@@ -51,7 +51,7 @@ async function checkDetail(client, notice, detail) {
 
 async function main() {
   const client = createPublicationClient();
-  const [catalog, details, rejections] = await Promise.all([
+  const [catalog, details, published, rejections] = await Promise.all([
     read(client.from('myhome_catalog').select('snapshot').eq('id', 1).single(), '카탈로그'),
     read(
       client
@@ -66,8 +66,16 @@ async function main() {
     ),
     read(
       client
+        .from('housing_notice_details')
+        .select('notice_slug, document_version, organized_at')
+        .order('organized_at', { ascending: false })
+        .limit(1000),
+      '게시 시각',
+    ),
+    read(
+      client
         .from('housing_detail_submissions')
-        .select('notice_slug, document_version, schema_version, errors')
+        .select('notice_slug, document_version, schema_version, submitted_at, errors')
         .eq('accepted', false)
         .order('submitted_at', { ascending: false })
         .limit(1000),
@@ -92,11 +100,16 @@ async function main() {
       checked.push([notice.slug, '-', `대조 실패: ${error.message}`]);
     }
   }
+  const publishedBySlug = new Map(published.map((detail) => [detail.notice_slug, detail]));
   const stuck = [...notices.values()]
     .filter(
       (notice) =>
         housingDocumentVersion(notice) !== null &&
-        countRejections(notice, rejections) >= HOUSING_MAX_REJECTIONS,
+        countRejections(
+          notice,
+          rejections,
+          currentHousingDetail(notice, publishedBySlug.get(notice.slug)),
+        ) >= HOUSING_MAX_REJECTIONS,
     )
     .map((notice) => [
       notice.slug,

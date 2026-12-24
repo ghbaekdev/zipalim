@@ -13,6 +13,7 @@ import {
 } from '@/entities/housing-notices/lib/housingDocuments';
 import {
   countRejections,
+  findDetail,
   HOUSING_MAX_REJECTIONS,
   SubmissionOutcome,
   submissionOutcome,
@@ -117,7 +118,8 @@ export async function POST(request: Request) {
       warnings,
     });
     if (accepted) return museResponse({ status: 'published', warnings });
-    const attempts = countRejections(notice, input.rejections) + 1;
+    const detail = findDetail(notice, input.details);
+    const attempts = countRejections(notice, input.rejections, detail) + 1;
     return museResponse(
       { status: 'rejected', errors, attemptsLeft: HOUSING_MAX_REJECTIONS - attempts },
       422,

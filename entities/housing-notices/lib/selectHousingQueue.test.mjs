@@ -193,3 +193,28 @@ test('daily limit can be overridden', () => {
   assert.equal(housingDailyLimit('-1'), 30);
   assert.equal(housingDailyLimit('abc'), 30);
 });
+
+test('a published detail without a brief goes back behind notices without a detail', () => {
+  const a = notice('a', { endsOn: '2026-12-15' });
+  const b = notice('b', { endsOn: '2026-12-30' });
+  const old = { ...schemaRow(a, 2), brief_lead: null };
+  assert.deepEqual(slugs({ notices: [a, b], details: [old] }), ['b', 'a']);
+  const version = housingDocumentVersion(a);
+  assert.equal(submissionOutcome(input({ notices: [a], details: [old] }), 'a', version), 'accept');
+  const done = { ...old, brief_lead: '수원당수에 짓는 집이에요.' };
+  assert.equal(
+    submissionOutcome(input({ notices: [a], details: [done] }), 'a', version),
+    'published',
+  );
+  assert.deepEqual(slugs({ notices: [a], details: [schemaRow(a, 2)] }), []);
+});
+
+test('rejections before the published detail do not use up new attempts', () => {
+  const a = notice('gh-1');
+  const detail = { ...schemaRow(a, 2), brief_lead: null, organized_at: '2026-12-10T05:00:00Z' };
+  const rejected = (submitted_at) => ({ ...schemaRow(a, 2), submitted_at });
+  const before = Array(3).fill(rejected('2026-12-10T04:00:00Z'));
+  assert.equal(countRejections(a, before, detail), 0);
+  assert.equal(countRejections(a, [...before, rejected('2026-12-11T04:00:00Z')], detail), 1);
+  assert.equal(countRejections(a, before), 3);
+});

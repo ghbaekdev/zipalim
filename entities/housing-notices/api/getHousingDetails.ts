@@ -18,6 +18,8 @@ export type HousingDetailRow = {
   first_location?: unknown;
   unresolved?: unknown;
   tenure?: unknown;
+  /** Muse 경로(fresh)에서만 읽는다. null이면 `brief`가 없어 다시 정리한다. */
+  brief_lead?: unknown;
   organized_at: string;
 };
 
@@ -43,7 +45,7 @@ async function readSharedDetails() {
   return readDetails();
 }
 
-async function readDetails(withLocations = false) {
+async function readDetails(forQueue = false) {
   await io();
   const client = createServerSupabase();
   const read = (columns: string) =>
@@ -55,8 +57,11 @@ async function readDetails(withLocations = false) {
       .overrideTypes<HousingDetailRow[], { merge: false }>();
   const columns = [
     'notice_slug, document_version, organized_at, facts:result->facts',
-    ...(withLocations
-      ? ['tenure, first_location:result->locations->0, unresolved:result->unresolved']
+    ...(forQueue
+      ? [
+          'tenure, first_location:result->locations->0, unresolved:result->unresolved',
+          'brief_lead:result->brief->lead',
+        ]
       : []),
   ].join(', ');
   let { data, error } = await read(`${columns}, schema_version`);

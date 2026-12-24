@@ -18,7 +18,8 @@ export type SubmissionOutcome = (typeof SubmissionOutcome)[keyof typeof Submissi
 
 /**
  * schema_version이 없으면(마이그레이션 전) 1로 본다.
- * 위치 열(`first_location`, `unresolved`, `tenure`)은 게시된 상세를 읽을 때만 있다.
+ * 위치 열(`first_location`, `unresolved`, `tenure`)과 `brief_lead`는 게시된 상세를 읽을 때만 있고,
+ * 시각은 상세의 `organized_at`과 제출 기록의 `submitted_at`이다.
  */
 export type DocumentRow = {
   notice_slug: string;
@@ -28,6 +29,10 @@ export type DocumentRow = {
   first_location?: unknown;
   unresolved?: unknown;
   tenure?: unknown;
+  /** `result->brief->lead`. `brief`가 없으면 null */
+  brief_lead?: unknown;
+  organized_at?: string;
+  submitted_at?: string;
 };
 
 const isCurrentSchema = (row: DocumentRow) => (row.schema_version ?? 1) === HOUSING_DETAIL_SCHEMA;
@@ -54,25 +59,39 @@ type QueueInput = {
   now: number;
 };
 
-export function countRejections(notice: MyhomeCatalogItem, rejections: DocumentRow[]) {
+/** 상세를 넘기면 그 상세를 게시한 뒤의 거절만 센다. 시각을 모르는 행은 센다. */
+export function countRejections(
+  notice: MyhomeCatalogItem,
+  rejections: DocumentRow[],
+  detail?: DocumentRow,
+) {
   const version = housingDocumentVersion(notice);
+  const published = detail?.organized_at;
   return rejections.filter(
     (row) =>
-      row.notice_slug === notice.slug && row.document_version === version && isCurrentSchema(row),
+      row.notice_slug === notice.slug &&
+      row.document_version === version &&
+      isCurrentSchema(row) &&
+      !(published && row.submitted_at && Date.parse(row.submitted_at) <= Date.parse(published)),
   ).length;
 }
 
-function findDetail(notice: MyhomeCatalogItem, details: DocumentRow[]) {
+export function findDetail(notice: MyhomeCatalogItem, details: DocumentRow[]) {
   return currentHousingDetail(
     notice,
     details.find((row) => row.notice_slug === notice.slug),
   );
 }
 
-/** 현재 원문이고 현재 규격인 상세만. 옛 규격 상세는 화면에는 남지만 다시 정리 대상이다. */
+/**
+ * 현재 원문이고 현재 규격인 상세만. 옛 규격이거나 `brief`가 없는 상세는 화면에는 남지만 다시 정리 대상이다.
+ * `brief_lead`를 읽지 않은 행은 `brief` 유무를 판단하지 않는다.
+ */
 function findCurrent(notice: MyhomeCatalogItem, details: DocumentRow[]) {
   const detail = findDetail(notice, details);
-  return detail && isCurrentSchema(detail) && !lacksLocations(detail) ? detail : undefined;
+  return detail && isCurrentSchema(detail) && !lacksLocations(detail) && detail.brief_lead !== null
+    ? detail
+    : undefined;
 }
 
 export function pendingHousingNotices({ notices, details, rejections, now }: QueueInput) {
@@ -81,7 +100,7 @@ export function pendingHousingNotices({ notices, details, rejections, now }: Que
       housingDocumentVersion(notice) !== null &&
       isHousingDetailTarget(notice, null, now) &&
       !findCurrent(notice, details) &&
-      countRejections(notice, rejections) < HOUSING_MAX_REJECTIONS,
+      countRejections(notice, rejections, findDetail(notice, details)) < HOUSING_MAX_REJECTIONS,
   );
 }
 
