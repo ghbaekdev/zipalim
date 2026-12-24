@@ -78,6 +78,27 @@ test('without a detail a notice is preparing only when it will be summarized', (
   assert.equal(state({}, { loadFailed: true }), NoticeState.LOAD_FAILED);
 });
 
+test('only a rental outside the capital area is said to be left out of the summaries', () => {
+  // 마감일을 모르고 시작일만 지난 오래된 공고는 정리 대상이 아니다.
+  const old = { announceDate: '2026-08-21', startsOn: '2026-09-01', endsOn: null };
+  assert.equal(state({ ...old, regions: ['부산광역시 북구'] }), NoticeState.NOT_COVERED);
+  assert.equal(state(old), NoticeState.CHECK_OFFICIAL);
+  assert.equal(
+    state({ ...old, kind: '분양', regions: ['부산광역시 북구'] }),
+    NoticeState.CHECK_OFFICIAL,
+  );
+});
+
+test('no summary is promised for a notice whose document cannot be had', () => {
+  assert.equal(state({ pdfStatus: 'unavailable' }), NoticeState.CHECK_OFFICIAL);
+  assert.equal(state({ pdfStatus: 'manual' }), NoticeState.CHECK_OFFICIAL);
+  // 다음 동기화 때 다시 확인한다.
+  assert.equal(state({ pdfStatus: 'failed' }), NoticeState.PREPARING);
+  assert.equal(state({ pdfStatus: 'pending' }), NoticeState.PREPARING);
+  const regional = { regions: ['부산광역시 북구'], pdfStatus: 'unavailable' };
+  assert.equal(state(regional), NoticeState.NOT_COVERED);
+});
+
 test('a rolling notice has no extracted deadline and says first come first served', () => {
   const words = { type: 'text', text: '선착순으로 계약합니다' };
   assert.equal(isRollingNotice(notice({ title: '잔여세대 선착순 모집' }), detail()), true);

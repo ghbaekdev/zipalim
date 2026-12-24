@@ -3,15 +3,19 @@ import { formatKrw } from '@/entities/housing-notices/lib/formatHousingFacts';
 import { PriceTableKind } from '../lib/areaPrices';
 import type { AreaPrice, ListedHome, PriceTable } from '../lib/areaPrices';
 
-type Props = { prices: NonNullable<PriceTable> };
+type Props = {
+  prices: NonNullable<PriceTable>;
+  /** 집을 세는 말. '세대'나 '호' */
+  unit: string;
+};
 
 /** 면적별 금액. 단지가 몇 곳이면 단지로 묶고, 몇 집뿐이면 집을 하나씩 적는다. */
-export default function AreaPriceList({ prices }: Props) {
+export default function AreaPriceList({ prices, unit }: Props) {
   switch (prices.kind) {
     case PriceTableKind.HOMES:
       return <HomeList homes={prices.homes} />;
     case PriceTableKind.AREAS:
-      return <AreaRows rows={prices.rows} maxRentKrw={highestRent(prices.rows)} />;
+      return <AreaRows rows={prices.rows} unit={unit} maxRentKrw={highestRent(prices.rows)} />;
     case PriceTableKind.PLACES: {
       // 단지끼리도 막대를 견줄 수 있게 같은 눈금을 쓴다.
       const maxRentKrw = highestRent(prices.places.flatMap(({ rows }) => rows));
@@ -20,7 +24,7 @@ export default function AreaPriceList({ prices }: Props) {
           {prices.places.map(({ name, rows }, index) => (
             <div key={index}>
               <h3 className="mb-2 font-bold">{name}</h3>
-              <AreaRows rows={rows} maxRentKrw={maxRentKrw} />
+              <AreaRows rows={rows} unit={unit} maxRentKrw={maxRentKrw} />
             </div>
           ))}
         </div>
@@ -33,9 +37,9 @@ function highestRent(rows: AreaPrice[]) {
   return Math.max(...rows.flatMap(({ bar }) => (bar ? [bar.base.rentKrw, bar.max.rentKrw] : [])));
 }
 
-type AreaRowsProps = { rows: AreaPrice[]; maxRentKrw: number };
+type AreaRowsProps = { rows: AreaPrice[]; unit: string; maxRentKrw: number };
 
-function AreaRows({ rows, maxRentKrw }: AreaRowsProps) {
+function AreaRows({ rows, unit, maxRentKrw }: AreaRowsProps) {
   return (
     <ul className="grid gap-2.5 sm:grid-cols-2">
       {rows.map(({ label, units, price, rent, bar }) => (
@@ -43,7 +47,10 @@ function AreaRows({ rows, maxRentKrw }: AreaRowsProps) {
           <div className="flex items-baseline justify-between gap-3">
             <p className="text-[1.0625rem] font-extrabold">{label}</p>
             {units !== null && (
-              <p className="text-hub-muted shrink-0 text-sm">{units.toLocaleString('ko-KR')}호</p>
+              <p className="text-hub-muted shrink-0 text-sm">
+                {units.toLocaleString('ko-KR')}
+                {unit}
+              </p>
             )}
           </div>
           {bar ? (

@@ -146,7 +146,8 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
   const comparable =
     state === NoticeState.ACTIVE ||
     state === NoticeState.PREPARING ||
-    (state === NoticeState.CORRECTING && isHousingDetailTarget(notice, null, now));
+    ((state === NoticeState.CORRECTING || state === NoticeState.CHECK_OFFICIAL) &&
+      isHousingDetailTarget(notice, null, now));
   // 취소·정정 중인 공고의 기간은 옛 값일 수 있어 보여주지 않는다.
   const period =
     cancelled || state === NoticeState.CORRECTING
@@ -158,10 +159,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
   const singlesOnly = comparable && detail?.facts.marriage?.unmarriedRequired === true;
   const share = {
     title: notice.title,
-    period:
-      period &&
-      formatHousingPeriod(notice, detail?.facts) &&
-      noticePeriod(notice, detail, now).text,
+    period: period && sharePeriod(notice, detail, now),
     path: canonicalHousingNoticePath(notice),
     appKey: process.env.KAKAO_JAVASCRIPT_KEY,
   };
@@ -204,6 +202,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         state={state}
         applicationStatus={applicationStatus}
         period={period}
+        today={koreanToday(now)}
         listPath={listPath(notice)}
         backLink={
           <Suspense fallback={<NoticeListLink href={listPath(notice)} />}>
@@ -326,6 +325,11 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
       />
     </>
   );
+}
+
+/** 공유 문구에 넣는 신청 기간. 시작일과 마감일을 모두 모르면 뺀다. */
+function sharePeriod(notice: MyhomeCatalogItem, detail: HousingDetail | undefined, now: number) {
+  return formatHousingPeriod(notice, detail?.facts) && noticePeriod(notice, detail, now).text;
 }
 
 /** 신청이 끝난 뒤의 발표·계약처럼 확실히 읽히는 일정 */

@@ -55,8 +55,8 @@ export function readLastDate(when: string): string | null {
 }
 
 /** 확실히 끝난 일정(past)과 나머지(rest). 순서는 그대로 둔다. today는 한국 날짜 YYYY-MM-DD */
-export function splitSteps(items: StepItem[], today: string) {
-  const isPast = ({ when }: StepItem) => {
+export function splitSteps<T extends StepItem>(items: T[], today: string) {
+  const isPast = ({ when }: T) => {
     const last = readLastDate(when);
     return last !== null && last < today;
   };

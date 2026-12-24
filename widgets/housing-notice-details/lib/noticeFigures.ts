@@ -59,10 +59,12 @@ export function noticeFigures(facts: HousingFacts, places: NoticePlace[]): Figur
   ].flatMap(({ label, value }) => (value === null ? [] : [{ label, value }]));
 }
 
+/** 집을 세는 말. 분양은 '세대', 임대는 '호' */
+export const homeUnit = (tenure: HousingTenure) => (tenure === HousingTenure.SALE ? '세대' : '호');
+
 function recruitText({ tenure, recruitUnits }: HousingFacts, places: NoticePlace[]) {
-  const suffix = tenure === HousingTenure.SALE ? '세대' : '호';
   const count = recruitUnits ?? totalUnits(places, recruitUnits);
-  const total = count === null ? null : `${count.toLocaleString('ko-KR')}${suffix}`;
+  const total = count === null ? null : `${count.toLocaleString('ko-KR')}${homeUnit(tenure)}`;
   if (places.length < MANY_PLACES) return total;
   return [`${places.length}개 단지`, total].filter(Boolean).join(' · ');
 }

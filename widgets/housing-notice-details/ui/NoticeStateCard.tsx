@@ -13,13 +13,14 @@ const messages: Record<
     NoticeState,
     typeof NoticeState.ACTIVE | typeof NoticeState.CLOSED | typeof NoticeState.LIKELY_CLOSED
   >,
-  { title: string; body: string }
+  { title: string; body?: string }
 > = {
   [NoticeState.PREPARING]: { title: '공고문을 정리하고 있어요', body: CHECK_OFFICIAL },
   [NoticeState.NOT_COVERED]: {
     title: '이 지역 임대 공고는 요약을 제공하지 않아요',
     body: CHECK_OFFICIAL,
   },
+  [NoticeState.CHECK_OFFICIAL]: { title: '자세한 내용은 공식 공고문에서 확인해 주세요' },
   [NoticeState.CANCELLED]: { title: '취소된 공고예요', body: '신청을 받지 않아요.' },
   [NoticeState.CORRECTING]: {
     title: '공고가 바뀌었어요',
@@ -48,7 +49,7 @@ export default function NoticeStateCard({ state, officialUrl, listPath }: Props)
   const cancelled = state === NoticeState.CANCELLED;
   return (
     <DetailCard id="detail-pending" title={title}>
-      <p className="text-hub-muted mt-2 leading-relaxed">{body}</p>
+      {body && <p className="text-hub-muted mt-2 leading-relaxed">{body}</p>}
       {cancelled && (
         <Button asChild className={buttonClass}>
           <Link href={listPath}>다른 공고 보기</Link>

@@ -11,14 +11,18 @@ import Table, {
   TableRow,
 } from '@/shared/ui/Table';
 
+import StepList from './StepList';
+
 type Props = {
   block: HousingBlock;
   /** 제목이 없는 표를 읽어 줄 이름 */
   label: string;
+  /** 지난 일정을 접을 때 견줄 한국 날짜 YYYY-MM-DD. 접지 않으면 비운다. */
+  today?: string;
 };
 
 /** 공고 섹션의 블록 하나 */
-export default function DetailBlock({ block, label }: Props) {
+export default function DetailBlock({ block, label, today }: Props) {
   switch (block.type) {
     case HousingBlockType.TEXT:
       return <p className="leading-relaxed whitespace-pre-line">{block.text}</p>;
@@ -31,25 +35,7 @@ export default function DetailBlock({ block, label }: Props) {
         </ul>
       );
     case HousingBlockType.STEPS:
-      return (
-        <ol>
-          {block.items.map(({ label: step, when, how }, index) => (
-            <li key={index} className="group/step grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3">
-              <span aria-hidden="true" className="flex flex-col items-center gap-1">
-                <span className="bg-hub-filter-blue-surface text-hub-blue-ink grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums">
-                  {index + 1}
-                </span>
-                <span className="bg-hub-line w-0.5 flex-1 group-last/step:hidden" />
-              </span>
-              <div className="pb-5 group-last/step:pb-0">
-                <p className="font-semibold">{step}</p>
-                <p className="tabular-nums">{when}</p>
-                {how && <p className="text-hub-muted text-sm leading-relaxed">{how}</p>}
-              </div>
-            </li>
-          ))}
-        </ol>
-      );
+      return <StepList items={block.items} today={today} />;
     case HousingBlockType.TABLE:
       return (
         <ExpandableTable rowCount={block.rows.length}>

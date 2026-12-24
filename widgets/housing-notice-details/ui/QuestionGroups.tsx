@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 
 import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
-import { HousingBlockType } from '@/entities/housing-notices/model/housingDetail';
+import { HousingBlockType, HousingSectionId } from '@/entities/housing-notices/model/housingDetail';
 
 import Badge from '@/shared/ui/Badge';
 import DetailCard from '@/shared/ui/DetailCard';
@@ -11,6 +11,7 @@ import type { PriceTable } from '../lib/areaPrices';
 import type { EligibilityPoint } from '../lib/eligibilityPoints';
 import { QuestionId } from '../lib/questionGroups';
 import type { Pitfall, QuestionGroup, SectionPart } from '../lib/questionGroups';
+import { foldsPastSteps } from '../lib/scheduleParts';
 import AreaPriceList from './AreaPriceList';
 import FoldedSection from './FoldedSection';
 import HousingSourceLink from './HousingSourceLink';
@@ -20,10 +21,14 @@ type Props = {
   /** withFactGroups를 거친 묶음. 탭과 광고 자리도 같은 배열로 정한다. */
   groups: QuestionGroup[];
   documents: HousingDocument[];
+  /** 지난 일정을 접을 때 견줄 한국 날짜 YYYY-MM-DD */
+  today: string;
   /** "누가 신청할 수 있나요?"의 요건 줄 */
   points: EligibilityPoint[];
   /** "어떤 집이고, 얼마인가요?"의 금액, 주택 위치, 보증금·월세 전환 계산기 */
   prices: PriceTable;
+  /** 금액 줄에서 집을 세는 말. '세대'나 '호' */
+  homeUnit: string;
   /** 금액을 보여줄 집이 없을 때의 안내. 있으면 null */
   homeNote: string | null;
   locationPreview?: ReactNode;
@@ -37,8 +42,10 @@ type Props = {
 export default function QuestionGroups({
   groups,
   documents,
+  today,
   points,
   prices,
+  homeUnit,
   homeNote,
   locationPreview,
   rentConversion,
@@ -55,7 +62,7 @@ export default function QuestionGroups({
             {id === QuestionId.HOME && (
               <>
                 {homeNote && <p className="leading-relaxed">{homeNote}</p>}
-                {prices && <AreaPriceList prices={prices} />}
+                {prices && <AreaPriceList prices={prices} unit={homeUnit} />}
                 {locationPreview}
                 {rentConversion}
               </>
@@ -77,7 +84,16 @@ export default function QuestionGroups({
                   <HousingSourceLink source={section.source} documents={documents} />
                 </div>
                 {pitfalls.length > 0 && <PitfallList pitfalls={pitfalls} documents={documents} />}
-                <SectionBlocks section={section} blocks={blocks} documents={documents} />
+                <SectionBlocks
+                  section={section}
+                  blocks={blocks}
+                  documents={documents}
+                  today={
+                    section.id === HousingSectionId.SCHEDULE && foldsPastSteps(blocks, today)
+                      ? today
+                      : undefined
+                  }
+                />
               </section>
             ))}
           </div>

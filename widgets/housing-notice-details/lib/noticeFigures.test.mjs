@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { noticeFigures } from './noticeFigures.ts';
+import { homeUnit, noticeFigures } from './noticeFigures.ts';
 
 const unit = (fields = {}) => ({
   supplyType: '일반',
@@ -155,4 +155,13 @@ test('단지가 5곳 이상이면 단지 수를 함께 적고, 호수를 모르�
 test('모르는 값뿐이면 칸이 없다', () => {
   assert.deepEqual(noticeFigures(facts(), [place([unknown])]), []);
   assert.deepEqual(noticeFigures(facts(), []), []);
+});
+
+test('모집 칸과 면적별 줄은 집을 같은 단위로 센다', () => {
+  // sale-1434: 머리는 55세대인데 면적별 줄은 55호였다.
+  const sold = place([unit({ salePriceKrw: 400_000_000, count: 55 })]);
+  const recruit = (tenure) => texts(facts({ tenure }), [sold]).at(-1);
+  assert.equal(recruit('분양'), `모집 55${homeUnit('분양')}`);
+  assert.equal(recruit('월세'), `모집 55${homeUnit('월세')}`);
+  assert.deepEqual([homeUnit('분양'), homeUnit('전세'), homeUnit('월세')], ['세대', '호', '호']);
 });

@@ -6,6 +6,7 @@ import { eligibilityPoints } from '@/widgets/housing-notice-details/lib/eligibil
 import { homeSelectionNote } from '@/widgets/housing-notice-details/lib/homeSelectionNote';
 import { housingDetailToc } from '@/widgets/housing-notice-details/lib/housingDetailToc';
 import { middleAdIndex } from '@/widgets/housing-notice-details/lib/middleAdIndex';
+import { homeUnit } from '@/widgets/housing-notice-details/lib/noticeFigures';
 import { noticeLinks } from '@/widgets/housing-notice-details/lib/noticeLinks';
 import {
   questionGroups,
@@ -53,6 +54,8 @@ type Props = {
   applicationStatus: ApplicationStatus;
   /** 신청 기간과 배지. 취소·정정 중인 공고면 null */
   period: NoticePeriod | null;
+  /** 한국 날짜 YYYY-MM-DD */
+  today: string;
   /** 이 공고가 속한 목록 */
   listPath: '/housing' | '/housing/sales';
   backLink: ReactNode;
@@ -97,6 +100,7 @@ export default function HousingNoticeCatalogView({
   state,
   applicationStatus,
   period,
+  today,
   listPath,
   backLink,
   controls,
@@ -126,7 +130,7 @@ export default function HousingNoticeCatalogView({
   const content =
     detail &&
     detailContent(detail, { hasPreview: Boolean(locationPreview), hasConversion: !ended });
-  const { official, main, side, bar } = noticeLinks({
+  const { official, main, side, bar, originalInBar } = noticeLinks({
     state,
     officialUrl,
     pdf: original ?? null,
@@ -151,8 +155,10 @@ export default function HousingNoticeCatalogView({
       <QuestionGroups
         groups={content.groups}
         documents={documents}
+        today={today}
         points={content.points}
         prices={content.prices}
+        homeUnit={homeUnit(detail.facts.tenure)}
         homeNote={content.homeNote}
         locationPreview={locationPreview}
         rentConversion={
@@ -272,6 +278,7 @@ export default function HousingNoticeCatalogView({
               )}
               side={side && officialButton}
               original={original}
+              originalInBar={originalInBar}
               controls={controls}
               mapLink={mapLink}
               calendarLink={calendarLink}

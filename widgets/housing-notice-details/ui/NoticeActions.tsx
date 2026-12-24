@@ -16,6 +16,8 @@ type Props = {
   side?: ReactNode;
   /** 공고문 PDF. 기관이 HWP로만 올려 우리가 바꾼 사본이면 converted */
   original?: { url: string; converted?: boolean };
+  /** 좁은 화면의 하단 막대가 원문을 여는지. 기혼인 사람에게 막힌 공고의 막대는 다른 공고를 연다. */
+  originalInBar: boolean;
   /** 저장과 공유. 좁은 화면에서는 하단 막대(NoticeActionBar)가 대신한다. */
   controls: ReactNode;
   mapLink?: ReactNode;
@@ -28,6 +30,7 @@ export default function NoticeActions({
   main,
   side,
   original,
+  originalInBar,
   controls,
   mapLink,
   calendarLink,
@@ -47,8 +50,7 @@ export default function NoticeActions({
             variant="secondary"
             className={cn(
               'flex min-h-13 items-center justify-center rounded-[0.875rem] px-4 text-sm font-semibold sm:max-lg:px-8',
-              // 끝난 공고가 아니면 좁은 화면에서는 하단 막대가 원문을 연다.
-              !period?.title && 'max-sm:hidden',
+              originalInBar && 'max-sm:group-not-has-[[data-couple-blocked]]/notice:hidden',
             )}
           >
             <a href={original.url} target="_blank" rel="noreferrer">

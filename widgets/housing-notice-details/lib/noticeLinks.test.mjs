@@ -28,6 +28,13 @@ test('an open notice leads to the official page, and the bottom bar to the docum
   ]);
 });
 
+test('says when the bottom bar really opens the document', () => {
+  assert.equal(links(NoticeState.ACTIVE).originalInBar, true);
+  assert.equal(links(NoticeState.ACTIVE, { pdf: null }).originalInBar, false);
+  for (const state of [NoticeState.CANCELLED, NoticeState.CLOSED, NoticeState.LIKELY_CLOSED])
+    assert.equal(links(state).originalInBar, false, state);
+});
+
 test('the official page is there for viewers whose main button leads elsewhere', () => {
   assert.equal(links(NoticeState.ACTIVE, { online: true }).official.label, '공식 공고 보기');
   assert.equal(links(NoticeState.ACTIVE, { officialUrl: null }).official, null);

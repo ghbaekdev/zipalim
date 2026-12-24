@@ -5,8 +5,8 @@ type Props = {
   /** 이 섹션으로 이동할 id. 보이는 쪽이 이미 id를 가졌으면 비운다. */
   id?: string;
   title: string;
-  /** 본문 첫 줄에 놓는 원문 링크 */
-  source: ReactNode;
+  /** 본문 첫 줄에 놓는 원문 링크. 보이는 쪽에 이미 있으면 비운다. */
+  source?: ReactNode;
   children: ReactNode;
 };
 
