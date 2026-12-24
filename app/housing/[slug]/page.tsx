@@ -273,6 +273,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
                 notice={notice}
                 detail={detail}
                 comparable={comparable}
+                checkOfficial={state === NoticeState.CHECK_OFFICIAL}
                 upcoming={upcoming}
                 relatedSlugs={relatedSlugs}
                 now={now}
@@ -683,17 +684,22 @@ async function NoticeFigures({ comparable, ...input }: NoticeFiguresProps) {
   return <FigureList figures={mine?.length === figures.length ? mine : figures} />;
 }
 
-type NoticeMatchAndFinderProps = NoticeAssessmentProps & Pick<NoticeFiguresProps, 'comparable'>;
+type NoticeMatchAndFinderProps = NoticeAssessmentProps &
+  Pick<NoticeFiguresProps, 'comparable'> & { checkOfficial: boolean };
 
 /** 조건이 있거나 읽지 못했으면 내 조건 카드가, 조건이 없으면 집 찾기가 앞에 온다. */
-async function NoticeMatchAndFinder({ comparable, ...input }: NoticeMatchAndFinderProps) {
+async function NoticeMatchAndFinder({
+  comparable,
+  checkOfficial,
+  ...input
+}: NoticeMatchAndFinderProps) {
   const { notice, detail, now } = input;
   const profile = comparable ? (await getViewer()).profile : null;
   // 미혼만 신청하는 공고의 기혼인 사람에게는 NoticeSinglesOnly가 이 자리를 대신한다.
   if (coupleAccess(detail?.facts, profile ?? null) === CoupleAccess.BLOCKED) return null;
   return (
     <MatchAndFinder
-      match={comparable && <NoticeAssessment {...input} />}
+      match={comparable && <NoticeAssessment {...input} checkOfficial={checkOfficial} />}
       finder={
         detail &&
         isHomeFinderTarget(detail) && (
@@ -745,7 +751,8 @@ async function NoticeAssessment({
   relatedSlugs,
   now,
   searchParams,
-}: NoticeAssessmentProps) {
+  checkOfficial,
+}: NoticeAssessmentProps & { checkOfficial: boolean }) {
   const [{ account, profile }, params] = await Promise.all([
     getViewer(),
     readListParams(searchParams),
@@ -764,6 +771,7 @@ async function NoticeAssessment({
     <HousingAssessmentPanel
       assessment={profile && assessForViewer({ notice, detail, now }, profile)}
       hasDetail={Boolean(detail)}
+      checkOfficial={checkOfficial}
       upcoming={upcoming}
       supplier={notice.supplier}
       conditionPath={`${housingConditionPath(params)}&notice=${encodeURIComponent(notice.slug)}`}

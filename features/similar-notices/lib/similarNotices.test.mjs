@@ -303,4 +303,13 @@ test('leaves the price out when each supply type has its own', () => {
   assert.equal(priceOf(split, ['청년', '신혼부부']), null);
   const same = split.map((unit) => ({ ...unit, supplyType: '일반' }));
   assert.equal(priceOf(same, ['청년', '신혼부부']), '보증금 2,856만원부터 · 월 11만 9,000원부터');
+  // rent-21693: '대학생·청년'은 계층이 둘이라 집 찾기는 유형을 나누지 않지만, 가장 낮은 금액은 청년의 것이다.
+  const combined = [
+    home('대학생·청년(소득없음)', 33_651_000, 126_190),
+    home('청년(소득있음)', 35_630_000, 133_610),
+    home('주거급여수급자', 37_610_000, 141_030),
+    home('고령자', 75_220_000, 282_080),
+    home('신혼부부', 84_000_000, 315_000),
+  ];
+  assert.equal(priceOf(combined, ['대학생', '청년', '신혼부부', '고령자']), null);
 });
