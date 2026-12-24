@@ -134,6 +134,11 @@ export function gapText({ value, limit }: { value: number; limit: number }) {
   return `${formatManwon(Math.abs(limit - value))} ${value < limit ? '여유' : '초과'}`;
 }
 
+/** 기준을 따로 보여주는 줄에서는 이유 끝의 괄호에 든 같은 기준을 뺀다. */
+export function reasonText({ reason, requirement }: AssessmentItem) {
+  return requirement ? reason.replace(/ \([^()]*\)$/, '') : reason;
+}
+
 export function regionText({ status, reason }: AssessmentItem) {
   if (status === AssessmentStatus.ELIGIBLE) return '희망 지역에 있는 집이에요.';
   if (status === AssessmentStatus.INELIGIBLE) return '희망 지역이 아니에요.';

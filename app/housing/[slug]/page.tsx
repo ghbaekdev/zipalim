@@ -16,6 +16,7 @@ import { toFinderHomes } from '@/features/home-finder/lib/toFinderHomes';
 import { HOME_FINDER_SECTION, priceBasis } from '@/features/home-finder/model/homeFinder';
 import ConvertibleHomeFinder from '@/features/home-finder/ui/ConvertibleHomeFinder';
 import HomeFinderCard from '@/features/home-finder/ui/HomeFinderCard';
+import { keepAskableConditions } from '@/features/household-profiles/lib/keepAskableConditions';
 import {
   CONDITIONS_ON,
   housingConditionPath,
@@ -114,6 +115,12 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
   const [now, row] = await Promise.all([requestTime(), getHousingDetail(notice).catch(() => null)]);
   const detail = row?.result;
   const applicationStatus = housingApplicationStatus(notice, detail?.facts, now);
+  // 끝났거나 취소된 공고는 비교하지 않는다. 상세를 읽지 못했으면 정리 전이라고 말하지 않게 뺀다.
+  const comparable =
+    applicationStatus !== ApplicationStatus.CLOSED &&
+    notice.pdfStatus !== MyhomePdfStatus.CANCELLED &&
+    row !== null &&
+    (detail || isHousingDetailTarget(notice, null, now));
   const saveControl = (
     <Suspense fallback={<Skeleton className="h-11 w-36 rounded-xl" />}>
       <NoticeSaveControl slug={notice.slug} relatedSlugs={relatedSlugs} />
@@ -195,7 +202,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
           </Suspense>
         }
         comparison={
-          (detail || isHousingDetailTarget(notice, null, now)) && (
+          comparable && (
             // 상세가 없으면 조건이 없는 사람에게는 카드가 없으므로 자리를 잡아 두지 않는다.
             <Suspense fallback={detail && <AssessmentLoading />}>
               <NoticeAssessment
@@ -442,11 +449,14 @@ async function NoticeAssessment({
     <HousingAssessmentPanel
       assessment={
         profile &&
-        assessHousingNotice(
-          detail?.facts,
+        keepAskableConditions(
+          assessHousingNotice(
+            detail?.facts,
+            profile,
+            notice.announceDate ?? koreanToday(now),
+            notice.regions,
+          ),
           profile,
-          notice.announceDate ?? koreanToday(now),
-          notice.regions,
         )
       }
       hasDetail={Boolean(detail)}
@@ -454,7 +464,11 @@ async function NoticeAssessment({
       supplier={notice.supplier}
       conditionPath={`${housingConditionPath(params)}&notice=${encodeURIComponent(notice.slug)}`}
       loginHref={account ? null : loginPath(matchPath)}
-      othersHref={isSale(notice) ? '/housing/sales' : `/housing?conditions=${CONDITIONS_ON}`}
+      others={
+        isSale(notice)
+          ? { href: listPath(notice), label: '다른 분양 공고 보기' }
+          : { href: `/housing?conditions=${CONDITIONS_ON}`, label: '조건에 맞는 다른 공고 보기' }
+      }
       sources={assessmentSources(detail?.sections ?? [])}
       documents={documents}
       noticeHref={documents[0]?.url ?? notice.resolvedOfficialUrl ?? notice.officialUrl}
@@ -464,8 +478,8 @@ async function NoticeAssessment({
             slug={notice.slug}
             relatedSlugs={relatedSlugs}
             loginNext={matchPath}
-            label={{ save: '신청일 알림 받기', saved: '신청일에 알려드려요' }}
-            className="text-hub-blue-ink hover:bg-hub-filter-blue-surface hover:text-hub-blue-ink min-h-13 w-full max-w-sm rounded-[0.875rem] bg-white text-base font-bold focus-visible:outline-white"
+            label={{ save: '신청일 알림 받기', saved: '관심 공고에 저장했어요' }}
+            className="text-hub-blue-ink hover:bg-hub-filter-blue-surface hover:text-hub-blue-ink min-h-13 w-full max-w-sm rounded-[0.875rem] bg-white text-base font-bold focus-visible:outline-white data-saved:bg-transparent data-saved:text-white data-saved:ring-1 data-saved:ring-white data-saved:ring-inset data-saved:hover:bg-white/10"
           />
         </Suspense>
       }

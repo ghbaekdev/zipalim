@@ -59,3 +59,9 @@ test('집 찾기는 주택 섹션 뒤, 전환 계산기는 비용 섹션 뒤에 
     '01 detail-overview',
   ]);
 });
+
+test('내 조건 카드가 없으면 목차에서도 뺀다', () => {
+  const toc = housingDetailToc({ sections, unresolved: [] }, { match: false });
+  assert.ok(!toc.some(({ id }) => id === 'housing-match'));
+  assert.equal(toc[2].id, 'detail-overview');
+});

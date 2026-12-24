@@ -44,6 +44,7 @@ type Props = {
   mapLink?: ReactNode;
   /** 머리의 "캘린더에서 보기". 캘린더에 없는 공고면 비운다. */
   calendarLink?: ReactNode;
+  /** 내 조건 카드. 마감·취소된 공고면 비운다. */
   comparison?: ReactNode;
   /** 상세의 "단지 개요" 아래에 넣을 주택 위치 미리보기 */
   locationPreview?: ReactNode;
@@ -102,6 +103,7 @@ export default function HousingNoticeCatalogView({
             items={housingDetailToc(detail, {
               homeFinder: isHomeFinderTarget(detail),
               rentConversion: Boolean(conversion),
+              match: Boolean(comparison),
             })}
           />
         )}

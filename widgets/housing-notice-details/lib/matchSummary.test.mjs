@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { gapText, matchSummary, regionText } from './matchSummary.ts';
+import { gapText, matchSummary, reasonText, regionText } from './matchSummary.ts';
 
 const labels = {
   region: '지역',
@@ -178,4 +178,14 @@ test('지역 한 줄', () => {
   assert.equal(regionText(ok('region')), '희망 지역에 있는 집이에요.');
   assert.equal(regionText(no('region')), '희망 지역이 아니에요.');
   assert.equal(regionText(unknown('region')), '지역 이유');
+});
+
+test('기준을 따로 보여주면 이유 끝의 같은 기준은 뺀다', () => {
+  const reason = '자동차가액을 저장하지 않았어요 (최대 5,451만원)';
+  assert.equal(
+    reasonText(unknown('car', { reason, requirement: '최대 5,451만원' })),
+    '자동차가액을 저장하지 않았어요',
+  );
+  assert.equal(reasonText(unknown('car', { reason })), reason);
+  assert.equal(reasonText(unknown('age', { requirement: '만 19세 이상' })), '나이 이유');
 });

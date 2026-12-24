@@ -302,7 +302,7 @@ export function assessTarget(facts: HousingFacts, profile: HouseholdProfile, asO
   const names = targetGroups.join('·');
   const requirement = names
     ? targetGroups.slice(0, 2).join('·') +
-      (targetGroups.length > 2 ? ` 외 ${targetGroups.length - 2}` : '')
+      (targetGroups.length > 2 ? ` 외 ${targetGroups.length - 2}개` : '')
     : undefined;
   const matched = targetGroups.filter((target) => inTarget(target, facts, profile, asOf));
   if (matched.length)

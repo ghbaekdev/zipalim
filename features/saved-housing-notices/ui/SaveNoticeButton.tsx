@@ -1,6 +1,6 @@
 'use client';
 
-import { Bookmark } from 'lucide-react';
+import { Bookmark, Check } from 'lucide-react';
 import Link from 'next/link';
 import { useActionState, useOptimistic } from 'react';
 
@@ -20,9 +20,9 @@ type Props = {
   compact?: boolean;
   /** 로그인 뒤 돌아올 경로. 기본값은 공고 상세다. */
   loginNext?: string;
-  /** 저장을 다른 말로 권할 때 쓰는 글자. 책갈피 아이콘을 빼고 글자만 보여준다. */
+  /** 저장을 다른 말로 권할 때 쓰는 글자. 책갈피 대신 저장한 뒤에만 체크를 붙인다. */
   label?: { save: string; saved: string };
-  /** 놓이는 바탕에 맞춘 버튼 모양 */
+  /** 놓이는 바탕에 맞춘 버튼 모양. 저장한 모양은 `data-saved:`로 준다. */
   className?: string;
 };
 
@@ -74,7 +74,7 @@ export default function SaveNoticeButton({
         )}
         href={loginPath(loginNext ?? `/housing/${slug}`)}
         aria-label={customLabel ? `로그인하고 ${customLabel.save}` : '로그인하고 관심 공고 저장'}
-        title="로그인하고 저장"
+        title={customLabel ? undefined : '로그인하고 저장'}
       >
         {!customLabel && <Bookmark size={18} aria-hidden="true" />}
         {!compact && (customLabel?.save ?? '로그인하고 저장')}
@@ -83,6 +83,13 @@ export default function SaveNoticeButton({
   }
 
   const label = optimisticSaved ? '관심 공고 저장 해제' : '관심 공고 저장';
+  const accessibleName = compact
+    ? '관심 공고'
+    : customLabel
+      ? optimisticSaved
+        ? `${customLabel.saved}. 누르면 저장을 해제해요.`
+        : customLabel.save
+      : label;
   return (
     <form action={action}>
       <input type="hidden" name="slug" value={slug} />
@@ -105,11 +112,15 @@ export default function SaveNoticeButton({
         )}
         type="submit"
         disabled={pending}
-        aria-pressed={optimisticSaved}
-        aria-label={compact ? '관심 공고' : customLabel ? undefined : label}
+        data-saved={optimisticSaved || undefined}
+        // 글자가 바뀌는 버튼에는 눌림 상태를 함께 쓰지 않는다.
+        aria-pressed={compact ? optimisticSaved : undefined}
+        aria-label={accessibleName}
         title={compact ? label : undefined}
       >
-        {!customLabel && (
+        {customLabel ? (
+          optimisticSaved && <Check size={18} aria-hidden="true" />
+        ) : (
           <Bookmark
             size={18}
             className={optimisticSaved ? 'fill-current' : undefined}

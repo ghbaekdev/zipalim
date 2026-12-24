@@ -797,7 +797,7 @@ test('the target row names my group or the answer that decides it', () => {
   const target = (targetGroups, fields, conditions, facts) =>
     pick('target', { targetGroups, ...facts }, couple(fields, conditions));
   assert.deepEqual(pick('target', {}, couple()), [
-    '신혼부부·예비신혼부부 외 3',
+    '신혼부부·예비신혼부부 외 3개',
     '신혼부부',
     undefined,
   ]);

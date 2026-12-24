@@ -17,7 +17,7 @@ import type {
 
 import { cn } from '@/shared/lib/cn';
 
-import { MatchAction, matchSummary, MatchTone, regionText } from '../lib/matchSummary';
+import { MatchAction, matchSummary, MatchTone, reasonText, regionText } from '../lib/matchSummary';
 import type { MatchSummary } from '../lib/matchSummary';
 import { withSubjectParticle } from '../lib/withSubjectParticle';
 import ComparisonBar from './ComparisonBar';
@@ -29,7 +29,8 @@ type Props = {
   conditionPath: string;
   /** 로그인했으면 null */
   loginHref: string | null;
-  othersHref: string;
+  /** 맞지 않을 때 권하는 다른 공고 목록 */
+  others: { href: string; label: string };
   sources: Partial<Record<AssessmentKey, HousingSource>>;
   documents: HousingDocument[];
   /** 항목의 원문 위치를 모를 때 여는 공고문. 공고문도 없으면 null */
@@ -70,7 +71,7 @@ export default function MatchResultCard({
   supplier,
   conditionPath,
   loginHref,
-  othersHref,
+  others,
   sources,
   documents,
   noticeHref,
@@ -117,7 +118,7 @@ export default function MatchResultCard({
             <ActionControl
               action={action}
               conditionPath={conditionPath}
-              othersHref={othersHref}
+              others={others}
               sourceHref={sourceHref}
               alertControl={alertControl}
             />
@@ -157,7 +158,7 @@ export default function MatchResultCard({
   );
 }
 
-type ActionControlProps = Pick<Props, 'conditionPath' | 'othersHref' | 'alertControl'> & {
+type ActionControlProps = Pick<Props, 'conditionPath' | 'others' | 'alertControl'> & {
   action: NonNullable<MatchSummary['action']>;
   sourceHref: (item: AssessmentItem) => string | null;
 };
@@ -165,7 +166,7 @@ type ActionControlProps = Pick<Props, 'conditionPath' | 'othersHref' | 'alertCon
 function ActionControl({
   action,
   conditionPath,
-  othersHref,
+  others,
   sourceHref,
   alertControl,
 }: ActionControlProps) {
@@ -174,8 +175,8 @@ function ActionControl({
       return alertControl;
     case MatchAction.OTHERS:
       return (
-        <Link href={othersHref} className={actionClass}>
-          조건에 맞는 다른 공고 보기
+        <Link href={others.href} className={actionClass}>
+          {others.label}
         </Link>
       );
     case MatchAction.INPUT: {
@@ -226,12 +227,13 @@ function MatchRow({ item }: { item: AssessmentItem }) {
             status === AssessmentStatus.INELIGIBLE && 'text-hub-urgent-ink',
           )}
         >
+          {mine && <span className="sr-only">내 조건 </span>}
           {value}
         </p>
       )}
       {unknown && requirement && (
         <p className="text-hub-muted col-span-2 col-start-2 mt-0.5 text-sm leading-normal">
-          {reason}
+          {reasonText(item)}
         </p>
       )}
       {comparison && (
