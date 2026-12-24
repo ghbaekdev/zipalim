@@ -1311,3 +1311,60 @@ test('newborn and add-on tiers are not certain for every dual earner', () => {
   const plain = tier('신생아 우선공급 100% 이하', { 3: 9802115 });
   assert.equal(nonDualRow(3, 9_000_000, false, [lower, plain]).status, '확인 필요');
 });
+
+test('a tier named for another household size does not apply to mine', () => {
+  // rent-21665
+  const bySize = [
+    tier('1인 가구 90% 이하(70%에 20% 가산)', { 1: 3432027 }, 90),
+    tier('2인 가구 80% 이하(70%에 10% 가산)', { 2: 4693016 }, 80),
+    tier('3인 이상 가구 70% 이하', { 3: 5717900, 4: 6161541 }, 70),
+  ];
+  const result = (size, value, income = bySize, conditions = {}) => {
+    const row = nonDualRow(size, value, false, income, conditions);
+    return [row.status, row.comparison?.limit];
+  };
+  assert.deepEqual(result(2, 4_500_000), ['적합', 4693016]);
+  assert.deepEqual(result(2, 6_200_000), ['부적합', 4693016]);
+  assert.deepEqual(result(3, 6_200_000), ['부적합', 5717900]);
+  // 태아를 세면 3인 구간이 내 구간이 된다
+  assert.equal(result(2, 5_000_000, bySize, { pregnant: true })[0], '확인 필요');
+  assert.equal(result(2, 6_200_000, bySize, { pregnant: true })[0], '부적합');
+
+  const other = (label, limits = { 1: 9_000_000 }) =>
+    result(2, 6_200_000, [bySize[1], tier(label, limits, 200)])[0];
+  assert.equal(other('대학생·청년·고령자 1인 가구 120% 이하'), '부적합');
+  // rent-21657: 본인 소득만 1인 기준으로 보는 순위라 여럿이 살아도 해당할 수 있다
+  for (const label of ['3순위 본인 1인가구 100% 이하', '3순위 본인 1인 가구 100% 이하'])
+    assert.equal(other(label), '확인 필요', label);
+  // 다른 가구원 수가 이 구간의 대상이 아니면 내 구간일 수 있다
+  for (const label of [
+    '일반공급 200% 이하(1인가구 220%, 3인가구 210%)',
+    '1인 가구·3인 이상 가구 200% 이하',
+    '3인 가구·출산자녀 가산 200% 이하',
+    '3인 가구 제외 200% 이하',
+    '3인 이하 가구 200% 이하',
+  ])
+    assert.equal(other(label), '확인 필요', label);
+  // 이름이 달라도 내 가구원 수의 금액이 있으면 그대로 비교한다
+  assert.equal(other('1인 가구 200% 이하', { 1: 9_000_000, 2: 9_000_000 }), '적합');
+});
+
+test('alternatives joined by 또는 share the percentage', () => {
+  // sh-315316
+  const income = [
+    tier('공통 100% 이하', { 2: 6452897, 3: 8168429 }),
+    tier('2023. 3. 28. 이후 출생 자녀 1명 110% 이하', { 2: 7039524, 3: 8985272 }, 110),
+    tier('맞벌이 신혼부부 또는 출생자녀 가산 20%p 120% 이하', { 2: 7626151, 3: 9802115 }, 120),
+    tier('맞벌이이면서 2023. 3. 28. 이후 출생 자녀 1명 130% 이하', { 3: 10618958 }, 130),
+  ];
+  for (const value of [6_200_000, 7_000_000]) {
+    const row = nonDualRow(2, value, true, income);
+    assert.deepEqual([row.status, row.comparison?.limit], ['적합', 7626151]);
+  }
+  assert.equal(nonDualRow(3, 10_000_000, true, income).status, '확인 필요');
+  assert.equal(nonDualRow(2, 7_000_000, null, income).missing, 'dualIncome');
+  // sh-312005: 신생아 유형에 해당하는지는 모른다
+  const newborn = '신혼부부·생애최초·신생아 맞벌이 추첨공급 200% 이하(3인 이하는 3으로 표기)';
+  const row = nonDualRow(3, 9_000_000, true, [income[0], tier(newborn, { 3: 15067526 }, 200)]);
+  assert.equal(row.status, '확인 필요');
+});

@@ -33,20 +33,43 @@ const withoutNotes = (label: string) => label.replace(/\([^)]*\)/g, '');
 /** 자녀 수나 '예비신혼부부 맞벌이 가산'처럼 더 맞아야 하는 조건이 있는 구간 */
 const isConditionalTier = (label: string) =>
   isChildTier(label) || withoutNotes(label).includes('가산');
+/** 구간 이름의 비율. '20%p'는 더하는 폭이라 뺀다. */
 const percentsOf = (label: string) =>
-  [...label.matchAll(/(\d+(?:\.\d+)?)\s*%/g)].map(([, percent]) => Number(percent));
+  [...label.matchAll(/(\d+(?:\.\d+)?)\s*%(?!p)/g)].map(([, percent]) => Number(percent));
+
+/** 구간의 대상으로 적힌 가구원 수. 괄호 안의 가산 안내는 대상이 아니고, 여럿이면 알 수 없다. */
+function subjectSize(label: string) {
+  const subject = withoutNotes(label);
+  const named = [...subject.matchAll(/(\d+)인 ?(?:(이상|이하) ?)?가구/g)];
+  if (new Set(named.map(([name]) => name.replace(/ /g, ''))).size !== 1) return null;
+  if (/가구(?:가|는)?\s*(?:아님|아닌|제외)/.test(subject)) return null;
+  const [, count, bound] = named[0];
+  return {
+    min: bound === '이하' ? 1 : Number(count),
+    max: bound === '이상' ? Infinity : Number(count),
+  };
+}
 
 /**
- * '2인 가구'처럼 내 가구원 수만 적은 구간인지. 괄호 안의 가산 안내는 구간의 대상이 아니다.
- * '2인 가구·출산자녀 가산 110%'는 둘 중 하나면 되지만, 자녀 조건을 달리 적은 구간은
- * 가구원 수만으로 해당한다고 볼 수 없다.
+ * '2인 가구'처럼 내 가구원 수만 적은 구간인지. '2인 가구·출산자녀 가산 110%'는 둘 중 하나면 되지만,
+ * 자녀 조건을 달리 적은 구간은 가구원 수만으로 해당한다고 볼 수 없다.
  */
 function namesMySize(label: string, size: number) {
-  const subject = withoutNotes(label);
-  const sizes = new Set([...subject.matchAll(/(\d+)인 ?가구/g)].map(([, count]) => Number(count)));
-  if (sizes.size !== 1 || !sizes.has(size)) return false;
-  if (/인 ?가구(?:가|는)?\s*(?:아님|아닌|제외)/.test(subject)) return false;
-  return !isChildTier(label) || /인 ?가구\s*·\s*출산\s*자녀 가산\s*\d+\s*%/.test(subject);
+  const named = subjectSize(label);
+  if (named?.min !== size || named.max !== size) return false;
+  return (
+    !isChildTier(label) || /인 ?가구\s*·\s*출산\s*자녀 가산\s*\d+\s*%/.test(withoutNotes(label))
+  );
+}
+
+/** '1인 가구', '3인 이상 가구'처럼 다른 가구원 수만 적은 구간인지. 금액표에 내 가구원 수가 있으면 아니다. */
+function excludesSize({ label, monthlyLimitKrwByHouseholdSize: limits }: IncomeTier, size: number) {
+  const named = subjectSize(label);
+  if (!named || !limits || limits[size] !== undefined) return false;
+  // '2인 가구·출산자녀 가산'은 가구원 수가 달라도 해당할 수 있고, '3순위 본인 1인 가구'는
+  // 본인 소득만 1인 기준으로 본다는 뜻일 수 있다.
+  if (/가구\s*(?:·|또는)|본인/.test(withoutNotes(label))) return false;
+  return size < named.min || size > named.max;
 }
 
 /** 가구원 수와 맞벌이 여부로 내게 적용되는 것이 확실한 구간 */
@@ -61,7 +84,8 @@ function isMySizeTier(label: string, size: number, dualIncome: boolean | null | 
 
 /**
  * '맞벌이 120% 이하·출산자녀 가산 120% 이하'처럼 `·`로 나눈 조각 하나가 맞벌이 여부와 비율을
- * 자녀 조건 없이 적은 구간인지. 비율이 모두 같아야 금액이 그 조각의 것이고, 자녀 조각은 비율이
+ * 자녀 조건 없이 적은 구간인지. '맞벌이 신혼부부 또는 출생자녀 가산 20%p 120% 이하'처럼 '또는'으로
+ * 나누면 끝에 적은 비율을 함께 쓴다. 비율이 모두 같아야 금액이 그 조각의 것이고, 자녀 조각은 비율이
  * 따로 있어야 다른 선택지다. 다른 가구원 수를 적은 조각일 수 있어 'N인'이 있으면 뺀다.
  */
 function hasCompleteSegment(
@@ -70,14 +94,17 @@ function hasCompleteSegment(
 ) {
   if (dualIncome == null || percent === null || namesBothKinds(label)) return false;
   if (percentsOf(label).some((listed) => listed !== percent)) return false;
-  const segments = label.split('·');
+  const shared = label.includes('또는') && /\d\s*%\s*이하/.test(label);
+  const segments = label.split(shared ? /또는/ : /·/);
   return (
     segments.length > 1 &&
-    segments.every((segment) => !isChildTier(segment) || percentsOf(segment).length > 0) &&
+    segments.every(
+      (segment) => shared || !isChildTier(segment) || percentsOf(segment).length > 0,
+    ) &&
     segments.some(
       (segment) =>
         (dualIncome ? isDualTier(segment) : isNonDualTier(segment)) &&
-        /\d\s*%\s*이하/.test(segment) &&
+        (shared || /\d\s*%\s*이하/.test(segment)) &&
         !isConditionalTier(segment) &&
         !/\d+인/.test(segment),
     )
@@ -279,7 +306,7 @@ function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfi
     (tier) =>
       tier.limit !== undefined ||
       !tier.monthlyLimitKrwByHouseholdSize ||
-      !named.some((mine) => replaces(mine, tier)),
+      !(excludesSize(tier, size) || named.some((mine) => replaces(mine, tier))),
   );
   const known = applied.flatMap((tier) =>
     tier.limit === undefined ? [] : [{ ...tier, limit: tier.limit }],
@@ -288,7 +315,9 @@ function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfi
     known,
     allKnown: known.length > 0 && known.length === applied.length,
     // 태아를 세면 가구원 수가 달라져 위에서 뺀 구간도 내 구간일 수 있다.
-    pregnantLimits: possible.map(({ pregnantLimit }) => pregnantLimit),
+    pregnantLimits: possible
+      .filter((tier) => !excludesSize(tier, size + 1))
+      .map(({ pregnantLimit }) => pregnantLimit),
   };
 }
 
