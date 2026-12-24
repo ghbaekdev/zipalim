@@ -10,17 +10,19 @@ export const AssessmentStatus = {
 } as const;
 export type AssessmentStatus = (typeof AssessmentStatus)[keyof typeof AssessmentStatus];
 
-export type AssessmentKey =
-  | 'region'
-  | 'residence'
-  | 'homeless'
-  | 'income'
-  | 'totalAssets'
-  | 'car'
-  | 'age'
-  | 'marriage'
-  | 'target'
-  | 'subscription';
+export const AssessmentKey = {
+  REGION: 'region',
+  RESIDENCE: 'residence',
+  HOMELESS: 'homeless',
+  INCOME: 'income',
+  TOTAL_ASSETS: 'totalAssets',
+  CAR: 'car',
+  AGE: 'age',
+  MARRIAGE: 'marriage',
+  TARGET: 'target',
+  SUBSCRIPTION: 'subscription',
+} as const;
+export type AssessmentKey = (typeof AssessmentKey)[keyof typeof AssessmentKey];
 
 /** 확인하려면 더 입력해야 하는 조건 */
 export type MissingCondition = keyof HouseholdProfile | keyof HousingConditions;
