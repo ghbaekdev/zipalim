@@ -91,7 +91,9 @@ function conclude(
       description: hasSelfChecks
         ? `${total}개 조건이 맞아요. 직접 확인할 조건이 남아 있어요.`
         : `${total}개 조건이 모두 맞아요.`,
-      headline: `내 조건 ${total}개 모두 맞아요`,
+      headline: hasSelfChecks
+        ? `${total}개 맞아요 · 직접 확인할 조건이 있어요`
+        : `내 조건 ${total}개 모두 맞아요`,
       action: upcoming ? { kind: MatchAction.ALERT } : null,
     };
 

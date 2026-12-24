@@ -151,12 +151,13 @@ test('비교할 항목 없음', () => {
   assert.equal(summary.region, region);
 });
 
-test('직접 확인할 조건이 있으면 세지 않고 설명에서만 알린다', () => {
+test('직접 확인할 조건이 있으면 세지 않고 설명과 한 줄에서 알린다', () => {
   const items = [ok('income'), ok('homeless'), ok('age')];
   const summary = summarize(items, true, true);
   assert.equal(summary.tone, 'good');
   assert.equal(summary.title, '신청할 수 있어 보여요');
   assert.equal(summary.description, '3개 조건이 맞아요. 직접 확인할 조건이 남아 있어요.');
+  assert.equal(summary.headline, '3개 맞아요 · 직접 확인할 조건이 있어요');
   assert.deepEqual(summary.items, items);
   assert.deepEqual(summary.action, { kind: 'alert' });
 });
