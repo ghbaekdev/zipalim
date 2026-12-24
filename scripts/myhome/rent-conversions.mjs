@@ -42,11 +42,15 @@ function prepare(entry, notice, row) {
     return { reason: '공고 원문이 정정됐어요' };
   try {
     const next = applyConversion(row.result, entry);
-    const { errors } = checkHousingDetail(next, {
-      slug: notice.slug,
-      announceDate: notice.announceDate,
-      documents: housingDocuments(notice),
-    });
+    const { errors } = checkHousingDetail(
+      next,
+      {
+        slug: notice.slug,
+        announceDate: notice.announceDate,
+        documents: housingDocuments(notice),
+      },
+      { alreadyPublished: true },
+    );
     return errors.length ? { reason: errors.join(' / ') } : { next };
   } catch (error) {
     return { reason: error.message };

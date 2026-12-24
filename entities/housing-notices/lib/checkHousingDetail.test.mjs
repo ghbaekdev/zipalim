@@ -22,6 +22,35 @@ const location = {
   ],
   source: { documentHash: main, page: 4 },
 };
+const brief = {
+  lead: '방배동에 있는 청년안심주택 9세대예요.',
+  points: [
+    { label: '비용', text: '보증금은 5,000만원, 월세는 25만원이에요.', source },
+    { label: '주의', text: '한 사람이 한 곳만 신청할 수 있어요.', source },
+  ],
+  questions: [],
+  selfChecks: [],
+  contractDepositPercent: null,
+  priceTiers: [],
+  supplyTracks: [],
+  paymentPlans: [],
+  depositOptions: [],
+  homeSelection: 'listed',
+  support: [],
+};
+const track = {
+  name: '청년 특별공급',
+  units: 9,
+  opensAt: null,
+  closesAt: null,
+  requiresAny: ['미혼 청년'],
+  maxMarriageYears: null,
+  subscription: null,
+  incomeLabels: ['100% 이하'],
+  assetLabels: ['기본'],
+  selfChecks: [],
+  source,
+};
 const notice = {
   slug: 'gh-1',
   announceDate: '2026-12-04',
@@ -109,6 +138,7 @@ function validResult(change = () => {}) {
     },
     locations: [location],
     unresolved: [],
+    brief: structuredClone(brief),
   };
   change(result);
   return result;
@@ -361,3 +391,54 @@ for (const [name, change] of Object.entries(brokenConversion))
   test(`rejects conversion terms when ${name}`, () => {
     assert.equal(checkHousingDetail(convertible(change), notice).errors.length, 1);
   });
+
+test('a new result needs a brief but an old one can still be rechecked', () => {
+  const old = validResult((result) => delete result.brief);
+  assert.match(checkHousingDetail(old, notice).errors.join(), /brief/);
+  assert.deepEqual(checkHousingDetail(old, notice, { alreadyPublished: true }).errors, []);
+  const empty = validResult((result) => (result.brief = null));
+  assert.match(checkHousingDetail(empty, notice).errors.join(), /brief/);
+  assert.deepEqual(checkHousingDetail(empty, notice, { alreadyPublished: true }).errors, []);
+});
+
+test('a brief that is present is checked even when already published', () => {
+  const result = validResult((r) => (r.brief.lead = ''));
+  const { errors } = checkHousingDetail(result, notice, { alreadyPublished: true });
+  assert.equal(errors.length, 1);
+  assert.ok(errors[0].startsWith('brief.lead'));
+});
+
+test('a track must point at labels that exist in facts', () => {
+  const accepted = validResult((r) => (r.brief.supplyTracks = [track]));
+  assert.deepEqual(checkHousingDetail(accepted, notice), { errors: [], warnings: [] });
+  const { errors } = checkHousingDetail(
+    validResult(({ brief }) => {
+      brief.supplyTracks = [{ ...track, incomeLabels: ['100%이하'] }];
+    }),
+    notice,
+  );
+  assert.deepEqual(errors, [
+    "brief.supplyTracks[0].incomeLabels: '100%이하'가 facts.income의 label에 없어요. 글자까지 그대로 옮겨 주세요.",
+  ]);
+});
+
+test('a brief source must be a page of the document', () => {
+  for (const page of [31, 0, null, { toString: 1 }]) {
+    const { errors } = checkHousingDetail(
+      validResult((r) => (r.brief.points[0].source = { ...source, page })),
+      notice,
+    );
+    assert.equal(errors.length, 1);
+    assert.ok(errors[0].startsWith('brief.points[0].source: '));
+  }
+});
+
+test('a malformed brief is an error instead of an exception', () => {
+  for (const value of [[], 'x', 1])
+    for (const options of [undefined, { alreadyPublished: true }]) {
+      const result = validResult((r) => (r.brief = value));
+      const { errors } = checkHousingDetail(result, notice, options);
+      assert.equal(errors.length, 1);
+      assert.ok(errors[0].startsWith('brief: '));
+    }
+});

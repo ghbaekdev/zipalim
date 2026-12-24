@@ -8,10 +8,26 @@ import {
   HousingTenure,
   IncomeBasis,
 } from '../model/housingDetail.ts';
+import { checkHousingBrief } from './checkHousingBrief.ts';
+import {
+  isCount,
+  isDate,
+  isHouseholdSize,
+  isLater,
+  isMonthlyIncome,
+  isRecord,
+  isText,
+  isWon,
+  record,
+} from './housingDetailValues.ts';
+import type { Json } from './housingDetailValues.ts';
 import type { HousingDocument } from './housingDocuments';
 
-type Json = Record<string, unknown>;
 type Notice = { slug: string; announceDate: string | null; documents: HousingDocument[] };
+type Options = {
+  /** 이미 게시된 결과를 다시 검사할 때. 이 규격이 생기기 전 결과에는 brief가 없다. */
+  alreadyPublished?: boolean;
+};
 
 const sectionOrder: unknown[] = Object.values(HousingSectionId);
 const requiredSections = [
@@ -32,30 +48,17 @@ const costRanges = [
 ] as const;
 const sidos = Object.keys(regions);
 
-const isRecord = (value: unknown): value is Json =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-const record = (value: unknown): Json => (isRecord(value) ? value : {});
-const isText = (value: unknown): value is string =>
-  typeof value === 'string' && value.trim().length > 0;
 const isTextList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length > 0 && value.every(isText);
 const isOptionalText = (value: unknown) => value == null || typeof value === 'string';
 const isFlag = (value: unknown) => value === null || typeof value === 'boolean';
-const isCount = (value: unknown, max: number) =>
-  value === null ||
-  (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max);
-const isWon = (value: unknown) => isCount(value, 5_000_000_000);
-
-function isDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d)?$/.test(value))
-    return false;
-  const day = value.slice(0, 10);
-  const parsed = new Date(`${day}T00:00:00Z`);
-  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().startsWith(day);
-}
 
 /** 게시를 막는 오류와, 게시하되 확인할 경고를 나눈다. 원문 내용과의 대조는 하지 않는다. */
-export function checkHousingDetail(result: unknown, notice: Notice) {
+export function checkHousingDetail(
+  result: unknown,
+  notice: Notice,
+  { alreadyPublished = false }: Options = {},
+) {
   const errors: string[] = [];
   const warnings: string[] = [];
   const fail = (where: string, message: string) => {
@@ -79,7 +82,10 @@ export function checkHousingDetail(result: unknown, notice: Notice) {
     const { page } = source;
     const last = document.pageCount ?? Number.MAX_SAFE_INTEGER;
     if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > last)
-      fail(where, `page ${page}가 문서 범위(1~${document.pageCount ?? '마지막 쪽'}) 밖이에요.`);
+      fail(
+        where,
+        `page ${JSON.stringify(page)}가 문서 범위(1~${document.pageCount ?? '마지막 쪽'}) 밖이에요.`,
+      );
   }
 
   function checkBlock(where: string, block: unknown) {
@@ -162,8 +168,7 @@ export function checkHousingDetail(result: unknown, notice: Notice) {
       fail(`${where}.closesAt`, `공고일(${notice.announceDate})보다 빨라요. 연도를 확인하세요.`);
     if (!isDate(opensAt) || !isDate(closesAt)) return;
     // 시각이 없는 마감일은 그날 끝까지다.
-    if (opensAt > (closesAt.length === 10 ? `${closesAt}T23:59` : closesAt))
-      fail(where, '시작이 마감보다 늦어요.');
+    if (isLater(opensAt, closesAt)) fail(where, '시작이 마감보다 늦어요.');
     const days = (Date.parse(closesAt) - Date.parse(opensAt)) / DAY_MS;
     if (days > 120) warn(where, `접수 기간이 ${Math.round(days)}일이에요.`);
   }
@@ -191,13 +196,8 @@ export function checkHousingDetail(result: unknown, notice: Notice) {
       let smaller = 0;
       for (const size of Object.keys(limits).sort((a, b) => Number(a) - Number(b))) {
         const limit = limits[size];
-        if (!/^[1-9]$/.test(size)) fail(where, `가구원 수 키(${size})가 이상해요.`);
-        if (
-          typeof limit !== 'number' ||
-          !Number.isInteger(limit) ||
-          limit < 500_000 ||
-          limit > 40_000_000
-        ) {
+        if (!isHouseholdSize(size)) fail(where, `가구원 수 키(${size})가 이상해요.`);
+        if (!isMonthlyIncome(limit)) {
           fail(where, `${size}인 금액(${limit})이 월 소득 범위를 벗어나요. 원 단위로 적어 주세요.`);
           continue;
         }
@@ -464,5 +464,11 @@ export function checkHousingDetail(result: unknown, notice: Notice) {
   checkLocations(result.locations, result.facts, result.unresolved);
   if (!Array.isArray(result.unresolved) || !result.unresolved.every(isText))
     fail('unresolved', '문자열 배열이어야 해요(없으면 []).');
+  if (!alreadyPublished || result.brief != null)
+    checkHousingBrief(
+      result.brief,
+      { facts: result.facts, locations: result.locations },
+      { fail, warn, checkSource },
+    );
   return { errors, warnings };
 }
