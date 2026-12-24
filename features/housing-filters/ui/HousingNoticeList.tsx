@@ -362,7 +362,11 @@ function NewBadge() {
 function NoticeAssessment({ notice: { assessment } }: NoticeProps) {
   if (!assessment) return null;
   const reasons = assessment.items
-    .filter(({ status }) => status === assessment.status && status !== AssessmentStatus.ELIGIBLE)
+    .filter(
+      ({ key, status }) =>
+        // 거주지는 전체 결과에 넣지 않으므로 이유로도 보여주지 않는다.
+        key !== 'residence' && status === assessment.status && status !== AssessmentStatus.ELIGIBLE,
+    )
     .map(({ label, reason }) => `${label}: ${reason}`);
   return (
     <div className="text-hub-muted flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm lg:col-start-1 lg:row-start-2">
