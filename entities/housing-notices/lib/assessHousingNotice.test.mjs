@@ -1053,3 +1053,138 @@ test('the income reason names the same amount as the requirement', () => {
   assert.equal(row.comparison.limit, 6_000_000);
   assert.equal(row.reason, '3인 기준 월 600만원 이하');
 });
+
+// rent-21681
+const nonDualIncome = [
+  tier('일반(맞벌이 아님) 100% 이하', { 3: 8168429, 4: 8802202, 5: 9326985, 6: 9906263 }),
+  tier(
+    '일반 2인 가구·출산자녀 가산 110% 이하',
+    { 2: 6452897, 3: 8985272, 4: 9682422, 5: 10259684, 6: 10896889 },
+    110,
+  ),
+  tier(
+    '맞벌이 120% 이하·출산자녀 가산 120% 이하',
+    { 2: 7039524, 3: 9802115, 4: 10562642, 5: 11192382, 6: 11887516 },
+    120,
+  ),
+  tier(
+    '맞벌이 2인 가구·출산자녀 가산 130% 이하',
+    { 2: 7626151, 3: 10618958, 4: 11442863, 5: 12125081, 6: 12878142 },
+    130,
+  ),
+  tier(
+    '맞벌이 출산자녀 2인 이상 가산 140% 이하',
+    { 2: 8212778, 3: 11435801, 4: 12323083, 5: 13057779, 6: 13868768 },
+    140,
+  ),
+];
+const nonDualRow = (size, value, dualIncome, income = nonDualIncome, conditions = {}) =>
+  item(
+    'income',
+    { income },
+    couple(
+      { household_size: size },
+      { assessedHouseholdIncomeKrw: value, dualIncome, ...conditions },
+    ),
+  );
+
+test('a tier for households without two incomes is not a dual-earner tier', () => {
+  const single = nonDualRow(3, 8_000_000, false);
+  assert.equal(single.status, '적합');
+  assert.equal(single.comparison.limit, 8168429);
+  assert.equal(single.requirement, '월 816만원 이하');
+  // 출산자녀 가산에 해당하는지는 모른다
+  assert.equal(nonDualRow(3, 8_500_000, false).status, '확인 필요');
+  const over = nonDualRow(3, 9_000_000, false);
+  assert.deepEqual([over.status, over.comparison.limit], ['부적합', 8985272]);
+
+  // 맞벌이의 기준은 맞벌이가 아닌 구간에서 나오지 않는다
+  const only = [nonDualIncome[0], tier('맞벌이 120% 이하', { 3: 9802115 }, 120)];
+  const dual = nonDualRow(3, 8_000_000, true, only);
+  assert.deepEqual([dual.status, dual.comparison.limit], ['적합', 9802115]);
+  assert.equal(dual.requirement, '맞벌이 3인 월 980만원 이하');
+  assert.equal(nonDualRow(3, 8_000_000, true, [nonDualIncome[0]]).status, '확인 필요');
+
+  // 답하지 않았으면 두 구간 모두 열어 두고, 답하면 정해질 때만 묻는다
+  const open = nonDualRow(3, 8_500_000, null, only);
+  assert.deepEqual([open.status, open.missing], ['확인 필요', 'dualIncome']);
+  assert.equal(nonDualRow(3, 8_000_000, null, only).status, '적합');
+  assert.equal(nonDualRow(3, 10_000_000, null, only).status, '부적합');
+});
+
+test('labels for one income are recognized, labels naming both kinds are not', () => {
+  const limit = (label, dualIncome) =>
+    nonDualRow(3, 5_000_000, dualIncome, [
+      tier(label, { 3: 6_000_000 }),
+      tier('맞벌이', { 3: 7_000_000 }),
+    ]).comparison?.limit;
+  for (const label of ['맞벌이 아님', '맞벌이가 아닌 가구', '맞벌이 제외', '외벌이', '홑벌이']) {
+    assert.equal(limit(label, false), 6_000_000, label);
+    assert.equal(limit(label, true), 7_000_000, label);
+  }
+  // 두 가지를 함께 적은 구간은 지금처럼 맞벌이 구간으로 다룬다
+  const both = '외벌이 100%·맞벌이 120%';
+  assert.equal(limit(both, true), 6_000_000);
+  assert.equal(nonDualRow(3, 5_000_000, false, [tier(both, { 3: 6e6 })]).status, '확인 필요');
+});
+
+test('a tier named for my household size settles the comparison', () => {
+  const dual = nonDualRow(2, 6_200_000, true);
+  assert.equal(dual.status, '적합');
+  assert.deepEqual(dual.comparison, { value: 6_200_000, limit: 7626151 });
+  assert.equal(dual.requirement, '맞벌이 2인 월 762만원 이하');
+  assert.equal(dual.reason, '2인 기준 월 762만 6,151원 이하');
+  // 출산자녀가 2인 이상인지는 모른다
+  const open = nonDualRow(2, 8_000_000, true);
+  assert.deepEqual([open.status, open.comparison], ['확인 필요', undefined]);
+  const over = nonDualRow(2, 12_000_000, true);
+  assert.deepEqual([over.status, over.comparison.limit], ['부적합', 8212778]);
+
+  const single = nonDualRow(2, 6_200_000, false);
+  assert.deepEqual([single.status, single.comparison.limit], ['적합', 6452897]);
+  assert.equal(single.requirement, '월 645만원 이하');
+  const singleOver = nonDualRow(2, 12_000_000, false);
+  assert.deepEqual([singleOver.status, singleOver.comparison.limit], ['부적합', 6452897]);
+
+  assert.equal(nonDualRow(2, 12_000_000, null).status, '부적합');
+  const unanswered = nonDualRow(2, 7_000_000, null);
+  assert.deepEqual([unanswered.status, unanswered.missing], ['확인 필요', 'dualIncome']);
+  assert.equal(nonDualRow(2, 6_200_000, null).comparison, undefined);
+
+  // 같은 종류의 더 낮은 일반 구간보다 내 가구원 수를 적은 구간을 쓴다
+  const general = tier('맞벌이 120% 이하', { 2: 7039524 });
+  assert.equal(
+    nonDualRow(2, 6_200_000, true, [general, nonDualIncome[3]]).comparison.limit,
+    7626151,
+  );
+});
+
+test('a child condition added to a household size is still uncertain', () => {
+  const higher = tier('맞벌이 자녀 3명 이상', { 2: 9_000_000 });
+  const lower = tier('맞벌이', { 2: 5_000_000 });
+  for (const label of ['맞벌이 2인 가구이면서 자녀 1명', '맞벌이 출산자녀 2인 이상 가산']) {
+    const row = nonDualRow(2, 6_200_000, true, [lower, tier(label, { 2: 7_000_000 }), higher]);
+    assert.deepEqual([row.status, row.comparison], ['확인 필요', undefined], label);
+  }
+});
+
+test('only a same-kind tier with an amount table is replaced', () => {
+  const status2 = (income, conditions) =>
+    nonDualRow(2, 12_000_000, false, income, conditions).status;
+  const [general, two] = nonDualIncome;
+  assert.equal(status2([general, two]), '부적합');
+  // 금액표가 없으면 그대로 확인이 필요하다
+  assert.equal(status2([general, two, tier('일반공급', null)]), '확인 필요');
+  // 내 가구원 수가 적혀 있지 않은 구간은 다른 구간을 대신하지 않는다
+  for (const label of ['일반 110% 이하', '일반 12인 가구', '일반 3인 가구'])
+    assert.equal(status2([general, tier(label, { 2: 6452897 })]), '확인 필요', label);
+  // 맞벌이 구간은 맞벌이가 아닌 구간을 대신하지 않는다
+  const dual = [tier('일반공급', { 3: 8168429 }), tier('맞벌이 2인 가구', { 2: 7626151 })];
+  assert.equal(nonDualRow(2, 12_000_000, true, dual).status, '확인 필요');
+  const areas = [tier('60㎡ 초과', { 3: 9e6 }), tier('60㎡ 이하 2인 가구', { 2: 6e6 })];
+  assert.equal(status2(areas), '확인 필요');
+  // 태아를 세면 3인이라 빠진 구간의 3인 한도도 본다
+  const higher = [tier('일반', { 3: 13_000_000 }), tier('일반 2인 가구', { 2: 6e6, 3: 7e6 })];
+  assert.equal(status2(higher), '부적합');
+  assert.equal(status2(higher, { pregnant: true }), '확인 필요');
+});

@@ -17,8 +17,38 @@ import { formatKrw, formatManwon } from './formatHousingFacts.ts';
 
 type IncomeTier = HousingFacts['income'][number];
 
-const isDualTier = (label: string) => /맞벌이|배우자.*소득|모두 소득/.test(label);
+/** 맞벌이가 아닌 가구를 가리키는 말 */
+const nonDualWords =
+  /맞벌이(?:\s*(?:가구|부부|세대))?(?:가|는)?\s*(?:아님|아닌|제외)|(?:외벌이|홑벌이)(?!(?:가|는)?\s*(?:아님|아닌|제외))/g;
+const namesDual = (label: string) => /맞벌이|배우자.*소득|모두 소득/.test(label);
+const withoutNonDual = (label: string) => label.replace(nonDualWords, '');
+/** 맞벌이가 아닌 가구만 가리키는 구간. '외벌이 100%·맞벌이 120%'처럼 둘 다 적으면 아니다. */
+const isNonDualTier = (label: string) =>
+  withoutNonDual(label) !== label && !namesDual(withoutNonDual(label));
+const isDualTier = (label: string) => namesDual(label) && !isNonDualTier(label);
+const namesBothKinds = (label: string) => isDualTier(label) && withoutNonDual(label) !== label;
 const isChildTier = (label: string) => /자녀|출생|출산|태아|한부모/.test(label);
+
+/**
+ * '2인 가구'처럼 내 가구원 수를 적은 구간인지. '2인 가구·출산자녀 가산'은 둘 중 하나면 되지만,
+ * 자녀 조건을 달리 적은 구간은 가구원 수만으로 해당한다고 볼 수 없다.
+ */
+function namesMySize(label: string, size: number) {
+  const household = `(?<!\\d)${size}인 가구`;
+  return new RegExp(isChildTier(label) ? `${household}\\s*·\\s*출산\\s*자녀 가산` : household).test(
+    label,
+  );
+}
+
+/** 가구원 수와 맞벌이 여부로 내게 적용되는 것이 확실한 구간 */
+function isMySizeTier(label: string, size: number, dualIncome: boolean | null | undefined) {
+  return (
+    dualIncome != null &&
+    isDualTier(label) === dualIncome &&
+    !namesBothKinds(label) &&
+    namesMySize(label, size)
+  );
+}
 
 /** 구간 이름에 하나만 적힌 면적 조건. '60㎡ 이하' */
 function areaOf(label: string) {
@@ -53,7 +83,7 @@ function incomeRequirement({ label, limit }: { label: string; limit: number }, s
   const area = areaOf(label);
   const amount = `월 ${formatManwon(limit)} 이하`;
   if (area) return `${area.name} · ${amount}`;
-  return label.includes('맞벌이') ? `맞벌이 ${size}인 ${amount}` : amount;
+  return label.includes('맞벌이') && !isNonDualTier(label) ? `맞벌이 ${size}인 ${amount}` : amount;
 }
 
 export function assessIncome(
@@ -148,19 +178,45 @@ function judgeIncome(
   return { ...eligible(reason), requirement, comparison };
 }
 
-/** 가구원 수에 맞는 구간별 한도. 외벌이면 맞벌이 구간을 뺀다. */
+/** 구간 이름에 적힌 면적 조건 전부 */
+const areaText = (label: string) =>
+  (label.match(/\d+(?:\.\d+)?\s*㎡\s*(?:이하|초과)?/g) ?? []).join().replace(/\s/g, '');
+
+/** 맞벌이 여부와 면적이 같은 구간인지. 맞벌이와 외벌이를 함께 적은 구간은 알 수 없다. */
+const isSameKind = (a: string, b: string) =>
+  ![a, b].some(namesBothKinds) && isDualTier(a) === isDualTier(b) && areaText(a) === areaText(b);
+
+/** 가구원 수에 맞는 구간별 한도. 외벌이면 맞벌이 구간을, 맞벌이면 맞벌이가 아닌 구간을 뺀다. */
 function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfile) {
-  const applied = tiers
-    .filter(({ label }) => profile.housing_conditions?.dualIncome !== false || !isDualTier(label))
+  const dualIncome = profile.housing_conditions?.dualIncome;
+  const possible = tiers
+    .filter(
+      ({ label }) =>
+        !(dualIncome === false && isDualTier(label)) && !(dualIncome && isNonDualTier(label)),
+    )
     .map(({ label, monthlyLimitKrwByHouseholdSize: limits }) => ({
       label,
+      hasTable: limits !== null,
       limit: limits?.[size],
       pregnantLimit: limits?.[size + 1],
     }));
+  // 내 가구원 수를 적은 구간이 있으면, 그 금액이 없는 같은 종류의 구간은 내 구간이 아니다.
+  const named = possible.filter(
+    ({ label, limit }) => limit !== undefined && namesMySize(label, size),
+  );
+  const applied = possible.filter(
+    ({ label, hasTable, limit }) =>
+      limit !== undefined || !hasTable || !named.some((tier) => isSameKind(tier.label, label)),
+  );
   const known = applied.flatMap((tier) =>
     tier.limit === undefined ? [] : [{ ...tier, limit: tier.limit }],
   );
-  return { known, allKnown: known.length > 0 && known.length === applied.length };
+  return {
+    known,
+    allKnown: known.length > 0 && known.length === applied.length,
+    // 태아를 세면 가구원 수가 달라져 위에서 뺀 구간도 내 구간일 수 있다.
+    pregnantLimits: possible.map(({ pregnantLimit }) => pregnantLimit),
+  };
 }
 
 /** 적용 구간을 모를 때 쓰는 기준. 더 높은 한도가 있을 수 있으면 undefined */
@@ -178,14 +234,16 @@ function compareIncome(
   profile: HouseholdProfile,
 ): Result {
   const dualIncome = profile.housing_conditions?.dualIncome;
-  const { known, allKnown } = incomeLimits(tiers, size, profile);
+  const { known, allKnown, pregnantLimits } = incomeLimits(tiers, size, profile);
   if (!known.length) return unknown(`${size}인 가구의 소득 기준을 공고에서 확인해 주세요`);
 
   // 자녀·맞벌이처럼 해당 여부를 모르는 구간은 혼자서 적합의 근거가 되지 않는다.
-  const certain = known.filter(
-    ({ label }) =>
-      (dualIncome && isDualTier(label)) || !(isChildTier(label) || /맞벌이|배우자/.test(label)),
-  );
+  const certain = known.filter(({ label }) => {
+    if (isMySizeTier(label, size, dualIncome)) return true;
+    if (isChildTier(label)) return false;
+    if (isNonDualTier(label)) return dualIncome === false;
+    return (dualIncome && isDualTier(label)) || !/맞벌이|배우자/.test(label);
+  });
   const met =
     certain.find(({ limit }) => income <= limit) ??
     (allKnown && known.every(({ limit }) => income <= limit) ? known[0] : undefined);
@@ -193,11 +251,10 @@ function compareIncome(
   const requirement = highestIncome(tiers, size, profile);
   if (met) {
     // 비교 숫자는 내게 적용되는 것이 확실한 구간에서만 고른다.
-    const settled = certain.filter(({ label }) => !isChildTier(label));
-    const dual = settled.filter(({ label }) => isDualTier(label));
-    const [lowest] = (dual.length ? dual : settled)
-      .filter(({ limit }) => income <= limit)
-      .sort((a, b) => a.limit - b.limit);
+    const dual = certain.filter(({ label }) => isDualTier(label));
+    const settled = (dual.length ? dual : certain).filter(({ limit }) => income <= limit);
+    const mySize = settled.filter(({ label }) => isMySizeTier(label, size, dualIncome));
+    const [lowest] = (mySize.length ? mySize : settled).sort((a, b) => a.limit - b.limit);
     return lowest
       ? {
           ...eligible(describe(lowest.limit)),
@@ -218,7 +275,7 @@ function compareIncome(
   // 태아를 가구원으로 세면 한도가 올라간다.
   if (
     profile.housing_conditions?.pregnant &&
-    known.some(({ pregnantLimit }) => pregnantLimit === undefined || income <= pregnantLimit)
+    pregnantLimits.some((limit) => limit === undefined || income <= limit)
   )
     return unknown('태아를 포함한 가구원 수로 확인해 주세요');
   return {
