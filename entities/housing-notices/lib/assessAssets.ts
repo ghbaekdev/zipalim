@@ -153,6 +153,13 @@ type AssetTier = HousingFacts['assets'][number];
 const isParentsTier = ({ label }: AssetTier) =>
   /(?<![가-힣])부모\s*총자산/.test(label) && !/본인\s*(?:과|및|·)\s*부모/.test(label);
 
+/** '기준 없음(일반공급)' 옆에 '일반공급 자동차'가 따로 있으면 앞의 구간은 자동차 기준을 말하지 않는다. */
+function isSilentOnCar({ label, totalAssetsKrw, carKrw }: AssetTier, tiers: AssetTier[]) {
+  const supply = label.match(/^기준 없음\(([^)]*일반공급)\)$/)?.[1];
+  if (!supply || totalAssetsKrw !== null || carKrw !== null) return false;
+  return tiers.some((other) => other.carKrw !== null && other.label.startsWith(supply));
+}
+
 /** 총자산과 자동차는 같은 구간에서 함께 맞아야 하므로 판정은 한 번에 하고 줄만 나눈다. */
 function judgeAssets(
   tiers: AssetTier[],
@@ -181,17 +188,22 @@ function judgeAssets(
   if (hasParentsTier && mine === AssetClass.YOUTH && total.status === UNKNOWN && !total.missing)
     total.reason = '부모님 총자산 기준도 있어요. 공고에서 확인해 주세요';
   // 다른 계층의 구간에만 자동차 기준이 있어도 줄을 남겨 확인하게 한다.
-  const car = tiers.some(({ carKrw }) => carKrw !== null)
-    ? compareAsset(
-        '자동차',
-        carValue,
-        applied.map(({ carKrw }) => carKrw),
-        conditions?.hasVehicle == null
-          ? { reason: '자동차 보유 여부를 저장하지 않았어요', missing: 'hasVehicle' }
-          : { reason: '자동차가액을 저장하지 않았어요', missing: 'vehicleValueKrw' },
-        '차 없음',
-      )
-    : null;
+  const compareCar = (compared: AssetTier[]) =>
+    compareAsset(
+      '자동차',
+      carValue,
+      compared.map(({ carKrw }) => carKrw),
+      conditions?.hasVehicle == null
+        ? { reason: '자동차 보유 여부를 저장하지 않았어요', missing: 'hasVehicle' }
+        : { reason: '자동차가액을 저장하지 않았어요', missing: 'vehicleValueKrw' },
+      '차 없음',
+    );
+  let car: Result | null = null;
+  if (tiers.some(({ carKrw }) => carKrw !== null)) {
+    car = compareCar(applied.filter((tier) => !isSilentOnCar(tier, applied)));
+    // 적히지 않은 기준을 근거로 부적합이라고 하지는 않는다.
+    if (car.status === INELIGIBLE) car = compareCar(applied);
+  }
   if (car && conditions?.hasVehicle === false) car.mine = '차 없음';
 
   const isOver = (value: number | null, limit: number | null) =>

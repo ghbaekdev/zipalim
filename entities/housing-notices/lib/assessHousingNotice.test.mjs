@@ -311,7 +311,9 @@ test('a supply type without an income or asset limit keeps the notice open', () 
   const income = [tier('신혼부부 특별공급 130% 이하', { 3: 7_000_000 }, 130)];
   const open = { ...tier('기준 없음(일반공급)', null, null), basis: null };
   assert.equal(status('income', { income }, rich), '부적합');
-  assert.equal(status('income', { income: [...income, open] }, rich), '확인 필요');
+  const partly = { ...open, label: '기준 없음(전용 60㎡ 초과 일반공급)' };
+  assert.equal(status('income', { income: [...income, partly] }, rich), '확인 필요');
+  assert.equal(status('income', { income: [...income, open] }, rich), '적합');
   const assets = [...lh.assets, asset('기준 없음(일반공급)', null, null)];
   assert.equal(status('totalAssets', { assets }, rich), '확인 필요');
   assert.equal(status('car', { assets }, rich), '확인 필요');
@@ -1363,10 +1365,16 @@ test('alternatives joined by 또는 share the percentage', () => {
   }
   assert.equal(nonDualRow(3, 10_000_000, true, income).status, '확인 필요');
   assert.equal(nonDualRow(2, 7_000_000, null, income).missing, 'dualIncome');
-  // sh-312005: 신생아 유형에 해당하는지는 모른다
+  // sh-312005: 신혼부부에게는 함께 적힌 신생아가 조건이 되지 않지만, 혼인 7년이 지나면 모른다
   const newborn = '신혼부부·생애최초·신생아 맞벌이 추첨공급 200% 이하(3인 이하는 3으로 표기)';
-  const row = nonDualRow(3, 9_000_000, true, [income[0], tier(newborn, { 3: 15067526 }, 200)]);
-  assert.equal(row.status, '확인 필요');
+  const both = [income[0], tier(newborn, { 3: 15067526 }, 200)];
+  const row = nonDualRow(3, 9_000_000, true, both);
+  assert.deepEqual([row.status, row.comparison?.limit], ['적합', 15067526]);
+  const older = couple(
+    { marriage_registered_on: '2012-05-01' },
+    { assessedHouseholdIncomeKrw: 9_000_000, dualIncome: true },
+  );
+  assert.equal(status('income', { marriage: null, income: both }, older), '확인 필요');
 });
 
 test('a couple saved as one person is asked for the household size again', () => {
@@ -1441,8 +1449,18 @@ test('a couple saved as one person is asked for the household size again', () =>
     ];
     assert.equal(row(status, 5_000_000, false, none), undefined);
   }
+  // rent-21693의 1인 구간은 대학생·청년·고령자의 것이다
+  const rowAlone = (value, tiers) =>
+    item(
+      'income',
+      { income: tiers },
+      couple(
+        { marriage_status: 'other', household_size: 1 },
+        { assessedHouseholdIncomeKrw: value, dualIncome: null, applicantBirthYear: 1996 },
+      ),
+    );
   const alone = (value, tiers) => {
-    const { status, comparison } = row('other', value, null, tiers);
+    const { status, comparison } = rowAlone(value, tiers);
     return [status, comparison.limit];
   };
   for (const tiers of [income, shared]) {
@@ -1500,4 +1518,328 @@ test('the assets of parents are never compared with my own', () => {
     const row = total(singleYouthWith(270_000_000), [asset(label, 345_000_000, null)]);
     assert.deepEqual([row.status, row.comparison.limit], ['적합', 345_000_000], label);
   }
+});
+
+const at = (two, three, four) => ({ 1: two, 2: two, 3: three, 4: four });
+const everySize = (three, four) => at(three, three, four);
+const blankTier = (label) => ({ ...tier(label, null, null), basis: null });
+// sale-1539
+const saleIncome = [
+  tier('다자녀가구·노부모부양 특별공급 우선공급', everySize(9040516, 10562642), 120),
+  tier('다자녀가구·노부모부양 특별공급 우선공급 맞벌이', everySize(9793892, 11442863), 130),
+  tier('생애최초 특별공급 우선공급', everySize(7533763, 8802202)),
+  tier('생애최초 특별공급 우선공급 맞벌이', everySize(9040516, 10562642), 120),
+  tier('생애최초 특별공급 일반공급', everySize(9793892, 11442863), 130),
+  tier('신혼부부 특별공급 우선공급', everySize(7533763, 8802202)),
+  tier('신혼부부 특별공급 우선공급 맞벌이', everySize(9040516, 10562642), 120),
+  tier('신혼부부 특별공급 일반공급', everySize(9793892, 11442863), 130),
+  tier('신혼부부 특별공급 일반공급 맞벌이', everySize(10547268, 12323083), 140),
+  tier('신생아 특별공급 일반공급', everySize(10547268, 12323083), 140),
+  tier('신생아 특별공급 일반공급 맞벌이', everySize(11300645, 13203303), 150),
+  tier('일반공급 전용면적 60㎡ 이하 신생아 우선공급·우선공급', everySize(7533763, 8802202)),
+  tier('일반공급 전용면적 60㎡ 이하 추첨공급', everySize(7533763, 8802202)),
+  blankTier('기준 없음(일반공급 전용면적 60㎡ 초과, 기관추천·국가유공자·지역균형발전 특별공급)'),
+];
+const childless = {
+  children: [],
+  pregnant: false,
+  applicantBirthYear: 1993,
+  partnerBirthYear: 1994,
+};
+const groupRow = (income, fields, conditions, facts = {}) =>
+  item(
+    'income',
+    { marriage: null, income, ...facts },
+    couple({ household_size: 2, ...fields }, { ...childless, ...conditions }),
+  );
+const verdict = (row) => [row.status, row.comparison?.limit];
+const older = { marriage_status: 'other', marriage_registered_on: null };
+const age45 = { applicantBirthYear: 1981, partnerBirthYear: undefined };
+
+test('a supply type for another group does not settle the income row', () => {
+  const dual = (value, fields, conditions) =>
+    groupRow(saleIncome, fields, {
+      assessedHouseholdIncomeKrw: value,
+      dualIncome: true,
+      ...conditions,
+    });
+  assert.deepEqual(verdict(dual(6_200_000)), ['적합', 9040516]);
+  assert.equal(dual(6_200_000).requirement, '맞벌이 2인 월 904만원 이하');
+  assert.deepEqual(
+    verdict(dual(6_200_000, { marriage_status: 'prospective', marriage_registered_on: null })),
+    ['적합', 9040516],
+  );
+  // 생애최초·신혼부부·다자녀 구간에만 맞는 45세 1인
+  const single = (value) =>
+    groupRow(
+      saleIncome,
+      { ...older, household_size: 1 },
+      { ...age45, assessedHouseholdIncomeKrw: value, dualIncome: null },
+    );
+  assert.deepEqual(verdict(single(7_000_000)), ['적합', 7533763]);
+  for (const value of [8_000_000, 9_000_000, 9_700_000])
+    assert.deepEqual(verdict(single(value)), ['확인 필요', undefined]);
+  // 혼인 10년이면 신혼부부라고 확정하지 않는다
+  assert.equal(dual(9_000_000, { marriage_registered_on: '2016-05-01' }).status, '확인 필요');
+  // 자녀가 셋이면 다자녀 구간에 해당한다
+  const children = [{ bornOn: '2015-01-01' }, { bornOn: '2016-01-01' }, { bornOn: '2017-01-01' }];
+  const family = { marriage_registered_on: '2012-05-01', household_size: 5 };
+  const multi = [
+    tier('다자녀가구·노부모부양 우선공급 120%', { 5: 9e6 }, 120),
+    blankTier('기준 없음'),
+  ];
+  assert.deepEqual(verdict(groupRow(multi, family, { children })), ['적합', 9e6]);
+  assert.equal(groupRow(multi, family, {}).status, '확인 필요');
+});
+
+test('a newborn tier settles the row only with a newborn', () => {
+  const row = (label, conditions, fields) =>
+    verdict(
+      groupRow(
+        [tier('일반공급 100% 이하', { 2: 5e6, 3: 5e6 }), tier(label, { 2: 9e6, 3: 9e6 }, 140)],
+        { marriage_registered_on: '2024-05-01', household_size: 3, ...fields },
+        { assessedHouseholdIncomeKrw: 8_000_000, ...conditions },
+      ),
+    );
+  const newborn = { children: [{ bornOn: '2026-01-01' }] };
+  for (const label of ['신생아 일반공급 140%', '일반공급 60㎡ 이하 신생아 우선공급·우선공급']) {
+    assert.deepEqual(row(label, {}), ['확인 필요', undefined], label);
+    assert.deepEqual(row(label, newborn), ['적합', 9e6], label);
+  }
+  // 신혼부부에게는 함께 적힌 신생아가 조건이 되지 않는다
+  assert.deepEqual(row('생애최초·신혼부부·신생아 우선공급 100% 이하', {}), ['적합', 9e6]);
+  assert.deepEqual(row('신혼부부·신생아 출산자녀 가산', {}), ['확인 필요', undefined]);
+});
+
+test('groups are read from the subject of the label', () => {
+  // 구간 하나만 있어도 그 계층이 아니면 적합의 근거가 되지 않는다
+  const only = (label, fields, conditions, facts) =>
+    groupRow([tier(label, { 1: 9e6, 2: 9e6 })], fields, conditions, facts).status;
+  const single = [{ ...older, household_size: 1 }, age45];
+  for (const label of [
+    '국가유공자 등·북한이탈주민·장애인·아동복지시설퇴소자 70% 이하(1인 90%, 2인 80%)',
+    '가구원수별 월평균소득 100% 이하 장애인(2순위, 1인가구 20%p·2인가구 10%p 가산 적용 금액)',
+    '노부모부양 추첨공급(10%) (3인 이하 가구는 3인 기준)',
+    '생애최초 일반공급 130%',
+    '특별공급 추첨공급 200% 이하',
+    '신혼부부·세대통합·임대의무기간 만료주택 2·3순위 120% 이하',
+    '청년 100% 이하',
+  ])
+    assert.equal(only(label, ...single), '확인 필요', label);
+  for (const label of [
+    '일반공급·청년·중장년·임대의무기간 만료주택 1순위 100% 이하',
+    '일반공급 추첨 2순위(지분적립형) 100% 이하',
+    '청년 창업특화주택 100% 이하',
+    '2순위 본인과 부모 100% 이하',
+    '공통 100% 이하',
+    '전용 60㎡ 이하 추첨공급(신혼부부 우대)',
+  ])
+    assert.equal(only(label, ...single), '적합', label);
+  assert.equal(only('신혼부부·(예비)신혼부부 120% 이하'), '적합');
+  assert.equal(
+    only('자립준비청년 100% 이하', { ...older, household_size: 1 }, { applicantBirthYear: 1996 }),
+    '확인 필요',
+  );
+  assert.equal(
+    only('청년 100% 이하', { ...older, household_size: 1 }, { applicantBirthYear: 1996 }),
+    '적합',
+  );
+  assert.equal(only('대학생 100% 이하', older, { employmentStatus: 'student' }), '적합');
+  assert.equal(only('고령자 100% 이하', older, { applicantBirthYear: 1955 }), '적합');
+  // 예비부부를 받지 않는 공고의 신혼부부 구간
+  const strict = { marriage: { maxYears: 7, includesEngaged: false } };
+  const engaged = { marriage_status: 'prospective', marriage_registered_on: null };
+  assert.equal(only('신혼부부 100% 이하', engaged, {}, strict), '확인 필요');
+});
+
+test('a disabled-only tier leaves the row open for others', () => {
+  // rent-21605
+  const note = '1인가구 20%p·2인가구 10%p 가산 적용 금액';
+  const income = [
+    tier(`가구원수별 월평균소득 50% 이하(2순위, ${note})`, { 2: 3519762 }, 50),
+    tier(`가구원수별 월평균소득 70% 이하 장애인(1순위, ${note})`, { 2: 4693016 }, 70),
+    tier(`가구원수별 월평균소득 100% 이하 장애인(2순위, ${note})`, { 2: 6452897 }),
+  ];
+  const row = (value) => verdict(groupRow(income, {}, { assessedHouseholdIncomeKrw: value }));
+  assert.deepEqual(row(3_500_000), ['적합', 3519762]);
+  assert.deepEqual(row(6_000_000), ['확인 필요', undefined]);
+  assert.deepEqual(row(6_500_000), ['부적합', 6452897]);
+});
+
+test('a single parent named beside newlyweds does not make the tier conditional', () => {
+  // rent-21698
+  const income = [
+    tier('신혼부부·한부모가족 2인 가구 110% 이하', { 2: 6452897 }, 110),
+    tier('신혼부부·한부모가족 100% 이하', { 3: 8168429 }),
+    tier('맞벌이 신혼부부 2인 가구 130% 이하', { 2: 7626151 }, 130),
+  ];
+  const row = (tiers, value) => verdict(groupRow(tiers, {}, { assessedHouseholdIncomeKrw: value }));
+  assert.deepEqual(row(income, 4_000_000), ['적합', 6452897]);
+  assert.deepEqual(row(income, 7_000_000), ['확인 필요', undefined]);
+  // rent-21692: 비율만 다른 구간은 맞벌이·출산자녀 조건이 이름에서 빠진 것이라 가장 낮은 구간만 확실하다
+  const bare = [
+    tier('신혼부부·한부모가족 100% 이하', { 3: 8168429 }),
+    tier('신혼부부·한부모가족 110% 이하', { 2: 6452897 }, 110),
+    tier('신혼부부·한부모가족 120% 이하', { 2: 7039524 }, 120),
+    tier('신혼부부·한부모가족 140% 이하', { 2: 8212778 }, 140),
+  ];
+  assert.deepEqual(row(bare, 4_000_000), ['적합', 6452897]);
+  assert.deepEqual(row(bare, 7_000_000), ['확인 필요', undefined]);
+});
+
+test('scoring bands are not income requirements', () => {
+  // sale-1536, lh-0000061235
+  const income = [
+    tier('신혼부부·신생아 배점 80% 이하(맞벌이 100%)', { 2: 6027010 }, 80),
+    tier('신혼부부 배점(가구소득 가점) (3인 이하 가구는 3인 기준)', { 2: 6027010 }, 80),
+    tier('신혼부부 우선공급(70%) (3인 이하 가구는 3인 기준)', { 2: 7533763 }),
+  ];
+  assert.deepEqual(verdict(groupRow(income, {}, {})), ['적합', 7533763]);
+  const only = groupRow(income.slice(0, 2), {}, {});
+  assert.deepEqual(
+    [only.status, only.requirement, only.missing],
+    ['확인 필요', undefined, undefined],
+  );
+});
+
+test('open general supply without an income limit settles the row', () => {
+  // soco-6942
+  const special = [
+    tier('청년 특별공급 1순위 100% 이하', { 1: 3813363, 2: 5866270 }),
+    tier('청년 특별공급 3순위 120% 이하', { 1: 4576036, 2: 7039524 }, 120),
+  ];
+  const youth = { ...older, household_size: 1 };
+  const born = { applicantBirthYear: 1996 };
+  const row = (tiers, fields, conditions) => groupRow(tiers, fields, conditions);
+  for (const label of ['기준 없음(일반공급)', '기준 없음(일반)']) {
+    const income = [...special, blankTier(label)];
+    for (const [fields, value] of [
+      [youth, 9_000_000],
+      [{}, 9_000_000],
+      [{}, 3_000_000],
+      [{}, null],
+      [{ household_size: null }, 3_000_000],
+    ]) {
+      const open = row(income, fields, { ...born, assessedHouseholdIncomeKrw: value });
+      assert.deepEqual(
+        [open.status, open.reason, open.comparison, open.requirement, open.missing],
+        ['적합', '일반공급은 소득 기준이 없어요', undefined, undefined, undefined],
+      );
+    }
+    const fits = row(income, youth, { ...born, assessedHouseholdIncomeKrw: 3_500_000 });
+    assert.deepEqual(verdict(fits), ['적합', 3813363]);
+  }
+  for (const label of [
+    '기준 없음(청년 일반공급)',
+    '기준 없음(공공분양 일반공급·기관추천 특별공급)',
+    '기준 없음(전용 60㎡ 초과 일반공급)',
+  ])
+    assert.equal(
+      row([...special, blankTier(label)], {}, { assessedHouseholdIncomeKrw: 9e6 }).status,
+      '확인 필요',
+      label,
+    );
+  // 일반공급에도 소득 기준을 적었으면 어느 쪽인지 알 수 없다
+  const mixed = [
+    ...special,
+    tier('일반공급 100% 이하', { 2: 5e6 }),
+    blankTier('기준 없음(일반공급)'),
+  ];
+  assert.equal(row(mixed, {}, { assessedHouseholdIncomeKrw: 9e6 }).status, '확인 필요');
+});
+
+test('a group joined to two-income couples keeps the tier for one income', () => {
+  const row = (label, value = 9_000_000) =>
+    groupRow(
+      [tier('100% 이하', { 3: 8168429 }), tier(label, { 3: 9802115 }, 120)],
+      { household_size: 3 },
+      { assessedHouseholdIncomeKrw: value },
+    ).status;
+  for (const label of [
+    '대학생·청년·맞벌이 신혼부부 120% 이하',
+    '대학생·맞벌이 신혼부부 120% 이하',
+    '청년, 맞벌이 신혼부부 120% 이하',
+    '청년/맞벌이 신혼부부 120% 이하',
+    '맞벌이 신혼부부·청년 120% 이하',
+    '맞벌이 신혼부부·예비신혼부부 및 고령자 120% 이하',
+    '신생아 가구 또는 맞벌이 120% 이하',
+    '신생아 일반·추첨 및 맞벌이 구간 140% 이하',
+  ]) {
+    assert.equal(row(label), '확인 필요', label);
+    assert.equal(row(label, 10_000_000), '부적합', label);
+  }
+  for (const label of [
+    '신혼부부·생애최초·신생아 맞벌이 추첨공급 200% 이하(3인 이하는 3으로 표기)',
+    '다자녀가구·노부모부양 우선공급 맞벌이 130%',
+    '맞벌이 신혼부부·예비신혼부부 가산 130% 이하',
+    '예비신혼부부·맞벌이 신혼부부 130% 이하',
+  ])
+    assert.equal(row(label), '부적합', label);
+  // 다른 구간이 없어도 외벌이 가구의 적합 근거가 되지 않는다
+  const alone = [tier('대학생·맞벌이 신혼부부 120% 이하', { 2: 9e6 }, 120)];
+  assert.equal(groupRow(alone, {}, {}).status, '확인 필요');
+});
+
+test('income asks for the answer that decides the group', () => {
+  const income = [
+    tier('신혼부부 우선공급', { 1: 9e6, 2: 9e6 }),
+    tier('신생아 우선공급', { 1: 12e6, 2: 12e6 }),
+    blankTier('기준 없음(기관추천)'),
+  ];
+  const row = (fields, conditions) => {
+    const { status, missing } = groupRow(income, fields, conditions);
+    return [status, missing];
+  };
+  assert.deepEqual(row({ marriage_registered_on: null }), ['확인 필요', 'marriage_registered_on']);
+  assert.deepEqual(row({ marriage_status: null, marriage_registered_on: null }), [
+    '확인 필요',
+    'marriage_status',
+  ]);
+  const over = { assessedHouseholdIncomeKrw: 10_000_000 };
+  assert.deepEqual(row({}, { ...over, children: undefined }), ['확인 필요', 'children']);
+  assert.deepEqual(row({}, { ...over, pregnant: undefined }), ['확인 필요', 'pregnant']);
+  assert.deepEqual(row({}, over), ['확인 필요', undefined]);
+  // 계층을 답하면 정해질 수 있어 소득과 가구원 수도 그대로 묻는다
+  const blank = { marriage_status: null, marriage_registered_on: null };
+  assert.equal(row(blank, { assessedHouseholdIncomeKrw: null })[1], 'assessedHouseholdIncomeKrw');
+  assert.equal(row({ ...blank, household_size: null })[1], 'household_size');
+  const youth = [tier('청년 특별공급', { 1: 9e6 }), blankTier('기준 없음(기관추천)')];
+  const single = groupRow(
+    youth,
+    { ...older, household_size: 1 },
+    { applicantBirthYear: undefined },
+  );
+  assert.deepEqual([single.status, single.missing], ['확인 필요', 'applicantBirthYear']);
+});
+
+test('general supply without other limits does not blur its own car limit', () => {
+  const car = (assets, conditions) =>
+    item('car', { assets }, couple({ household_size: 2 }, { ...childless, ...conditions }));
+  const worth = (vehicleValueKrw) => ({ hasVehicle: true, vehicleValueKrw });
+  // soco-6936, soco-6943, soco-6942
+  for (const assets of [
+    [asset('기준 없음(일반공급)', null, null), asset('일반공급 자동차', null, 45_420_000)],
+    [
+      asset('기준 없음(청년 일반공급)', null, null),
+      asset('청년 일반공급 자동차가액', null, 45_420_000),
+    ],
+    [
+      asset('청년 특별공급', 251_000_000, 45_420_000),
+      asset('(예비)신혼부부 특별공급 자산기준표', 345_000_000, 45_420_000),
+      asset('기준 없음(일반공급)', null, null),
+      asset('일반공급 자동차', null, 45_420_000),
+    ],
+  ]) {
+    assert.equal(car(assets, {}).status, '적합');
+    assert.deepEqual(verdict(car(assets, worth(45_420_000))), ['적합', 45_420_000]);
+    // 넘을 때는 지금처럼 확인이 필요하다
+    assert.deepEqual(verdict(car(assets, worth(45_420_001))), ['확인 필요', undefined]);
+    assert.equal(car(assets, { hasVehicle: null }).missing, 'hasVehicle');
+  }
+  // 자동차 기준을 적은 구간이 다른 유형이면 그대로 알 수 없다
+  const other = [
+    asset('기준 없음(일반공급)', null, null),
+    asset('청년 특별공급', null, 45_420_000),
+  ];
+  assert.equal(car(other, {}).status, '확인 필요');
 });

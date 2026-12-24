@@ -234,6 +234,13 @@ function hasNewborn({ housing_conditions: conditions }: HouseholdProfile, asOf: 
   return !children || children.includes(null) || conditions?.pregnant == null ? null : false;
 }
 
+/** 신혼부부나 예비신혼부부에 해당하는지. 예비부부를 받지 않는 공고의 예비부부는 해당하지 않는다. */
+export function isNewlywed(facts: HousingFacts, profile: HouseholdProfile, asOf: string) {
+  const newlywed = inTarget(HousingTarget.NEWLYWED, facts, profile, asOf);
+  if (newlywed !== null) return newlywed;
+  return inTarget(HousingTarget.ENGAGED, facts, profile, asOf) || null;
+}
+
 /** 저장한 조건으로 판별할 수 없는 계층 */
 const undecidableTargets: HousingTarget[] = [
   HousingTarget.STUDENT,
@@ -247,7 +254,7 @@ const undecidableTargets: HousingTarget[] = [
  * 대상 계층을 판별하려면 더 답해야 하는 조건. 답해도 정해지지 않으면 undefined.
  * 답이 이 계층을 빼는 데만 쓰이면 `canReject`일 때만 묻는다.
  */
-function missingForTarget(
+export function missingForTarget(
   target: HousingTarget,
   facts: HousingFacts,
   profile: HouseholdProfile,

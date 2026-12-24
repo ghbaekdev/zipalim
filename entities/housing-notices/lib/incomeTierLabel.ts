@@ -1,6 +1,7 @@
 import { hasPartner } from '../../household-profiles/lib/hasPartner.ts';
 import type { HouseholdProfile } from '../../household-profiles/model/types';
 import type { HousingFacts } from '../model/housingDetail';
+import { joinsOtherGroup, withoutNotes } from './incomeTierGroup.ts';
 
 export type IncomeTier = HousingFacts['income'][number];
 
@@ -16,10 +17,29 @@ export const isDualTier = (label: string) => namesDual(label) && !isNonDualTier(
 const namesBothKinds = (label: string) => isDualTier(label) && withoutNonDual(label) !== label;
 const isChildTier = (label: string) => /자녀|출생|출산|태아|한부모|신생아/.test(label);
 
-const withoutNotes = (label: string) => label.replace(/\([^)]*\)/g, '');
 /** 자녀 수나 '예비신혼부부 맞벌이 가산'처럼 더 맞아야 하는 조건이 있는 구간 */
-export const isConditionalTier = (label: string) =>
+const isConditionalTier = (label: string) =>
   isChildTier(label) || withoutNotes(label).includes('가산');
+/** 대상 계층에 해당해도 더 맞아야 하는 조건이 있는 구간. 다자녀·한부모·신생아는 계층으로 따로 본다. */
+export function hasOtherCondition(label: string) {
+  const notes = (label.match(/\([^)]*\)/g) ?? []).join('');
+  return isChildTier(notes) || isConditionalTier(withoutNotes(label).replace(groupWords, ''));
+}
+const groupWords = /다자녀|한부모|신생아/g;
+/**
+ * 신혼부부와 나란히 적은 한부모·신생아 구간이 비율만 다르게 여럿이면 맞벌이·출산자녀 조건이 이름에서
+ * 빠진 것일 수 있어, 가장 낮은 구간이 아니면 확실하지 않다.
+ */
+export function mayHideCondition(
+  { label, limit }: { label: string; limit: number },
+  tiers: { label: string; limit: number }[],
+) {
+  const name = (text: string) => text.replace(/\d+(?:\.\d+)?\s*%/g, '');
+  return (
+    /한부모|신생아/.test(withoutNotes(label)) &&
+    tiers.some((other) => name(other.label) === name(label) && other.limit < limit)
+  );
+}
 /** 구간 이름의 비율. '20%p'는 더하는 폭이라 뺀다. */
 const percentsOf = (label: string) =>
   [...label.matchAll(/(\d+(?:\.\d+)?)\s*%(?!p)/g)].map(([, percent]) => Number(percent));
@@ -103,12 +123,10 @@ export function hasCompleteSegment(
 
 /** '맞벌이 … 또는 출생자녀 가산', '맞벌이 120% 이하·출산자녀 가산 120% 이하' */
 const childOrDual = /맞벌이.*또는.*자녀|맞벌이[^·]*%[^·]*·[^·]*자녀[^·]*%/;
-/** '대학생·청년·맞벌이 신혼부부', '신생아 일반·추첨 및 맞벌이 구간' */
-const groupOrDual = /청년·맞벌이|및 맞벌이/;
 
 /** 맞벌이라고 적혀 있어도 외벌이 가구에 해당할 수 있는 구간 */
 export function mayCoverOneIncome(label: string, size: number, profile: HouseholdProfile) {
-  if (groupOrDual.test(label)) return true;
+  if (joinsOtherGroup(label)) return true;
   const { children, pregnant } = profile.housing_conditions ?? {};
   // 부부 둘뿐인 가구에는 자녀가 없다.
   const isChildless = children
@@ -124,7 +142,7 @@ export function areaOf(label: string) {
 }
 
 /** 면적 하나를 경계로 소득 기준이 갈리면 면적별 구간. 아니면 빈 목록 */
-export function splitByArea(tiers: IncomeTier[]) {
+export function splitByArea<Tier extends IncomeTier>(tiers: Tier[]) {
   const areas = tiers
     .filter((tier) => tier.monthlyLimitKrwByHouseholdSize)
     .map(({ label }) => areaOf(label));

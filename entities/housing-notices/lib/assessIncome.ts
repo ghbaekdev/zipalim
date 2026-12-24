@@ -1,7 +1,9 @@
 import { hasPartner } from '../../household-profiles/lib/hasPartner.ts';
 import type { HouseholdProfile } from '../../household-profiles/model/types';
 import type { HousingFacts } from '../model/housingDetail';
+import { HousingTarget } from '../model/housingDetail.ts';
 import type { MissingCondition } from '../model/housingNotice';
+import { inTarget, isNewlywed, missingForTarget } from './assessHousehold.ts';
 import type { Result } from './assessmentResult';
 import {
   ELIGIBLE,
@@ -14,20 +16,41 @@ import {
   unknown,
 } from './assessmentResult.ts';
 import { formatKrw, formatManwon } from './formatHousingFacts.ts';
-import type { IncomeTier } from './incomeTierLabel';
+import type { InGroup } from './incomeTierGroup';
+import { isOpenTo, namedTargets } from './incomeTierGroup.ts';
+import type { IncomeTier as ListedTier } from './incomeTierLabel';
 import {
   areaOf,
   excludesSize,
   hasCompleteSegment,
-  isConditionalTier,
+  hasOtherCondition,
   isDualTier,
   isMySizeTier,
   isNonDualTier,
   mayCoverOneIncome,
+  mayHideCondition,
   namesMySize,
   replaces,
   splitByArea,
 } from './incomeTierLabel.ts';
+
+/** `isOpen`은 이 구간이 확실히 우리 가구에도 열려 있는지. 아니면 비교에는 남기고 적합의 근거로만 쓰지 않는다. */
+type IncomeTier = ListedTier & { isOpen: boolean };
+
+const withGroups = (tiers: ListedTier[], inGroup: InGroup): IncomeTier[] =>
+  tiers.map((tier) => ({ ...tier, isOpen: isOpenTo(tier.label, inGroup) }));
+
+/** 특별공급에만 소득 기준이 있고 일반공급에는 없는 공고인지. 면적이나 다른 유형을 함께 적었으면 아니다. */
+function hasOpenSupply(tiers: ListedTier[]) {
+  const isBlankGeneral = ({ label, monthlyLimitKrwByHouseholdSize: limits }: ListedTier) =>
+    !limits && /^기준 없음\((?:일반|일반공급)\)$/.test(label);
+  const limited = tiers.filter((tier) => tier.monthlyLimitKrwByHouseholdSize);
+  return (
+    tiers.some(isBlankGeneral) &&
+    limited.length > 0 &&
+    limited.every(({ label }) => label.includes('특별공급') && !label.startsWith('일반공급'))
+  );
+}
 
 function incomeRequirement(
   { label, limit }: { label: string; limit: number },
@@ -44,9 +67,12 @@ function incomeRequirement(
 }
 
 export function assessIncome(
-  { income: listed }: HousingFacts,
+  facts: HousingFacts,
   saved: HouseholdProfile,
+  asOf: string,
 ): Result | null {
+  // 배점 구간은 점수를 매기는 기준이라 신청 요건이 아니다.
+  const listed = facts.income.filter(({ label }) => !label.includes('배점'));
   if (
     hasNoRequirement(
       listed,
@@ -65,26 +91,37 @@ export function assessIncome(
   const income = profile.housing_conditions?.assessedHouseholdIncomeKrw ?? null;
   const size = profile.household_size;
   const mine = income === null ? undefined : `월 ${formatManwon(income)}`;
-  const missing = missingForIncome(tiers, profile);
-  if (income === null || size === null) {
-    const reason = !missing
-      ? '소득 기준을 공고에서 확인해 주세요'
-      : income === null
-        ? '세대 소득을 저장하지 않았어요'
-        : isSizeWrong
-          ? '가구원 수를 다시 확인해 주세요'
-          : '가구원 수를 저장하지 않았어요';
-    const requirement = size === null ? undefined : highestIncome(tiers, size, profile);
-    return { ...unknown(reason, missing), requirement, mine };
-  }
-  const result = judgeIncome(tiers, income, size, profile);
-  return { ...result, mine, ...(result.status === UNKNOWN && missing && { missing }) };
+  const inGroup: InGroup = (target) =>
+    target === HousingTarget.NEWLYWED
+      ? isNewlywed(facts, profile, asOf)
+      : inTarget(target, facts, profile, asOf);
+  const grouped = withGroups(tiers, inGroup);
+  const result =
+    income === null || size === null ? null : judgeIncome(grouped, income, size, profile);
+  if (result?.status !== ELIGIBLE && hasOpenSupply(tiers))
+    return { ...eligible('일반공급은 소득 기준이 없어요'), mine };
+  if (result && result.status !== UNKNOWN) return { ...result, mine };
+  const missing = missingForIncome(tiers, profile, inGroup, (target) =>
+    missingForTarget(target, facts, profile, asOf, false),
+  );
+  if (result) return { ...result, mine, ...(missing && { missing }) };
+  const reason = !missing
+    ? '소득 기준을 공고에서 확인해 주세요'
+    : income === null
+      ? '세대 소득을 저장하지 않았어요'
+      : isSizeWrong
+        ? '가구원 수를 다시 확인해 주세요'
+        : '가구원 수를 저장하지 않았어요';
+  const requirement = size === null ? undefined : highestIncome(grouped, size, profile);
+  return { ...unknown(reason, missing), requirement, mine };
 }
 
 /** 답하면 소득 결과가 정해질 수 있는 조건. 어떻게 답해도 확인 필요면 undefined */
 function missingForIncome(
-  tiers: IncomeTier[],
+  tiers: ListedTier[],
   profile: HouseholdProfile,
+  inGroup: InGroup,
+  missingForGroup: (target: HousingTarget) => MissingCondition | undefined,
 ): MissingCondition | undefined {
   const { household_size: size, marriage_status: status, housing_conditions: conditions } = profile;
   const income = conditions?.assessedHouseholdIncomeKrw ?? null;
@@ -98,18 +135,30 @@ function missingForIncome(
           .filter((people) => people > 1 || !hasPartner(status))
       : [size];
   const incomes = income === null ? [0, Number.MAX_SAFE_INTEGER] : [income];
-  const settles = (dualIncome: boolean | null | undefined) =>
+  const settles = (view: IncomeTier[], dualIncome: boolean | null | undefined) =>
     sizes.some((people) =>
       incomes.some((amount) => {
         const answered = { ...profile, housing_conditions: { ...conditions, dualIncome } };
-        return judgeIncome(tiers, amount, people, answered).status !== UNKNOWN;
+        return judgeIncome(view, amount, people, answered).status !== UNKNOWN;
       }),
     );
-  if (![conditions?.dualIncome, ...(asksDual ? [true, false] : [])].some(settles)) return undefined;
+  const duals = [conditions?.dualIncome, ...(asksDual ? [true, false] : [])];
+  const isSettled = (view: IncomeTier[]) => duals.some((dualIncome) => settles(view, dualIncome));
+  const isSettledNow = isSettled(withGroups(tiers, inGroup));
+  if (isSettledNow && income !== null && size !== null)
+    return status === null ? 'marriage_status' : 'dualIncome';
+  // 구간에 적힌 계층에 해당하는지 답하면 정해질 수도 있다.
+  const group = isSettledNow
+    ? undefined
+    : [...new Set(tiers.flatMap(({ label }) => namedTargets(label)))].find(
+        (target) =>
+          inGroup(target) === null &&
+          missingForGroup(target) &&
+          isSettled(withGroups(tiers, (other) => other === target || inGroup(other))),
+      );
+  if (!isSettledNow && !group) return undefined;
   if (income === null) return 'assessedHouseholdIncomeKrw';
-  if (size === null) return 'household_size';
-  if (!asksDual) return undefined;
-  return status === null ? 'marriage_status' : 'dualIncome';
+  return size === null ? 'household_size' : group && missingForGroup(group);
 }
 
 /** 면적별로 기준이 갈리면 면적마다 비교하고, 아니면 한 번에 비교한다. */
@@ -199,16 +248,20 @@ function compareIncome(
   if (!known.length) return unknown(`${size}인 가구의 소득 기준을 공고에서 확인해 주세요`);
 
   // 자녀·맞벌이처럼 해당 여부를 모르는 구간은 혼자서 적합의 근거가 되지 않는다.
-  const certain = known.filter(({ label, percent }) => {
+  const certain = known.filter(({ label, percent, limit, isOpen }) => {
+    if (!isOpen || mayHideCondition({ label, limit }, known)) return false;
     if (isMySizeTier(label, size, dualIncome)) return true;
     if (hasCompleteSegment({ label, percent }, dualIncome)) return true;
-    if (isConditionalTier(label)) return false;
+    if (hasOtherCondition(label)) return false;
     if (isNonDualTier(label)) return dualIncome === false;
     return (dualIncome && isDualTier(label)) || !/맞벌이|배우자/.test(label);
   });
   const met =
     certain.find(({ limit }) => income <= limit) ??
-    (allKnown && known.every(({ limit }) => income <= limit) ? known[0] : undefined);
+    // 모든 구간에 맞아도 우리 가구에 열린 구간이 하나는 있어야 한다.
+    (allKnown && known.every(({ limit }) => income <= limit)
+      ? known.find(({ label, isOpen }) => isOpen && !(dualIncome === false && isDualTier(label)))
+      : undefined);
   const describe = (limit: number) => `${size}인 기준 월 ${formatKrw(limit)} 이하`;
   const requirement = highestIncome(tiers, size, profile);
   if (met) {

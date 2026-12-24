@@ -34,7 +34,7 @@ export function assessHousingNotice(
   const results: [AssessmentItem['key'], string, Result | null][] = [
     ['region', '지역', assessRegion(facts, profile)],
     ['homeless', '무주택', assessHomeless(facts, profile)],
-    ['income', '소득', assessIncome(facts, profile)],
+    ['income', '소득', assessIncome(facts, profile, asOf)],
     ['totalAssets', '총자산', assets.total],
     ['car', '자동차', assets.car],
     ['age', '나이', assessAge(facts, profile, asOf)],
