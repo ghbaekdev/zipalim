@@ -8,6 +8,7 @@ import HousingNoticeCatalogView from '@/views/housing-notices/ui/HousingNoticeCa
 
 import HousingBenefitResults from '@/widgets/benefit-results/ui/HousingBenefitResults';
 import LocationPreview from '@/widgets/housing-map-panels/ui/LocationPreview';
+import { assessmentSources } from '@/widgets/housing-notice-details/lib/assessmentSources';
 import HousingAssessmentPanel from '@/widgets/housing-notice-details/ui/HousingAssessmentPanel';
 
 import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
@@ -16,6 +17,7 @@ import { HOME_FINDER_SECTION, priceBasis } from '@/features/home-finder/model/ho
 import ConvertibleHomeFinder from '@/features/home-finder/ui/ConvertibleHomeFinder';
 import HomeFinderCard from '@/features/home-finder/ui/HomeFinderCard';
 import {
+  CONDITIONS_ON,
   housingConditionPath,
   housingSearchParams,
 } from '@/features/housing-filters/lib/housingSearchParams';
@@ -54,6 +56,7 @@ import { housingApplicationStatus } from '@/entities/housing-notices/lib/housing
 import { housingDocuments } from '@/entities/housing-notices/lib/housingDocuments';
 import { housingNoticeJsonLd } from '@/entities/housing-notices/lib/housingNoticeJsonLd';
 import { isHousingDetailTarget } from '@/entities/housing-notices/lib/isHousingDetailTarget';
+import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import type { HousingDetail, HousingFacts } from '@/entities/housing-notices/model/housingDetail';
 import { MyhomePdfStatus } from '@/entities/housing-notices/model/myhomeCatalog';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
@@ -110,6 +113,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
   const { notice, verified, relatedSlugs } = result;
   const [now, row] = await Promise.all([requestTime(), getHousingDetail(notice).catch(() => null)]);
   const detail = row?.result;
+  const applicationStatus = housingApplicationStatus(notice, detail?.facts, now);
   const saveControl = (
     <Suspense fallback={<Skeleton className="h-11 w-36 rounded-xl" />}>
       <NoticeSaveControl slug={notice.slug} relatedSlugs={relatedSlugs} />
@@ -162,7 +166,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
             ? '공고 상세를 불러오지 못했어요. 새로고침해 주세요.'
             : missingDetail(notice, now)
         }
-        applicationStatus={housingApplicationStatus(notice, detail?.facts, now)}
+        applicationStatus={applicationStatus}
         backLink={
           <Suspense fallback={<NoticeListLink href={listPath(notice)} />}>
             <NoticeListReturn notice={notice} searchParams={searchParams} />
@@ -192,10 +196,13 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         }
         comparison={
           (detail || isHousingDetailTarget(notice, null, now)) && (
-            <Suspense fallback={<AssessmentLoading />}>
+            // 상세가 없으면 조건이 없는 사람에게는 카드가 없으므로 자리를 잡아 두지 않는다.
+            <Suspense fallback={detail && <AssessmentLoading />}>
               <NoticeAssessment
                 notice={notice}
-                facts={detail?.facts}
+                detail={detail}
+                upcoming={applicationStatus === ApplicationStatus.UPCOMING}
+                relatedSlugs={relatedSlugs}
                 now={now}
                 searchParams={searchParams}
               />
@@ -312,18 +319,25 @@ function missingDetail(notice: MyhomeCatalogItem, now: number) {
     : '자세한 내용은 공식 공고문에서 확인해 주세요.';
 }
 
+/** 잠긴 카드와 높이를 맞춘다. */
 function AssessmentLoading() {
   return (
-    <DetailCard id="housing-match" title="내 조건과 비교">
+    <section
+      id="housing-match"
+      aria-labelledby="housing-match-heading"
+      className="bg-hub-filter-blue-surface min-h-[30.75rem] scroll-mt-4 rounded-[1.25rem] p-5 sm:min-h-[30.375rem] sm:rounded-3xl sm:p-8"
+    >
+      <h2 id="housing-match-heading" className="text-hub-blue-ink text-sm font-bold">
+        내 조건과 비교
+      </h2>
       <p role="status" className="sr-only">
         내 조건과 비교하는 중이에요.
       </p>
-      <div className="mt-3 grid gap-2.5">
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="bg-hub-soft h-4 w-full max-w-md" />
-        <Skeleton className="bg-hub-soft h-4 w-2/3 max-w-sm" />
-      </div>
-    </DetailCard>
+      <Skeleton className="bg-hub-filter-blue-hover mt-4 h-6 w-3/4 max-w-xs" />
+      <Skeleton className="bg-hub-filter-blue-hover mt-3 h-4 w-full max-w-sm" />
+      <Skeleton className="mt-6 h-48 rounded-2xl bg-white" />
+      <Skeleton className="bg-hub-filter-blue-hover mt-4 h-13 max-w-sm rounded-[0.875rem]" />
+    </section>
   );
 }
 
@@ -400,9 +414,20 @@ async function NoticeBenefits({ notice, facts, verified, now, searchParams }: No
   );
 }
 
-type NoticeAssessmentProps = Omit<NoticeBenefitsProps, 'verified'>;
+type NoticeAssessmentProps = Pick<NoticeBenefitsProps, 'notice' | 'now' | 'searchParams'> & {
+  detail?: HousingDetail;
+  upcoming: boolean;
+  relatedSlugs: string[];
+};
 
-async function NoticeAssessment({ notice, facts, now, searchParams }: NoticeAssessmentProps) {
+async function NoticeAssessment({
+  notice,
+  detail,
+  upcoming,
+  relatedSlugs,
+  now,
+  searchParams,
+}: NoticeAssessmentProps) {
   const [account, params] = await Promise.all([getCurrentAccount(), readListParams(searchParams)]);
   const profile = await getViewerHouseholdProfile(account?.id).catch(() => undefined);
   if (profile === undefined)
@@ -411,27 +436,54 @@ async function NoticeAssessment({ notice, facts, now, searchParams }: NoticeAsse
         저장한 내 조건을 불러오지 못했어요. 새로고침해 주세요.
       </p>
     );
+  const documents = housingDocuments(notice);
+  const matchPath = `${housingNoticePath(notice.slug)}${params.size ? `?${params}` : ''}#housing-match`;
   return (
     <HousingAssessmentPanel
       assessment={
         profile &&
-        assessHousingNotice(facts, profile, notice.announceDate ?? koreanToday(now), notice.regions)
+        assessHousingNotice(
+          detail?.facts,
+          profile,
+          notice.announceDate ?? koreanToday(now),
+          notice.regions,
+        )
       }
+      hasDetail={Boolean(detail)}
+      upcoming={upcoming}
+      supplier={notice.supplier}
       conditionPath={`${housingConditionPath(params)}&notice=${encodeURIComponent(notice.slug)}`}
-      loginHref={
-        account
-          ? null
-          : loginPath(
-              `${housingNoticePath(notice.slug)}${params.size ? `?${params}` : ''}#housing-match`,
-            )
+      loginHref={account ? null : loginPath(matchPath)}
+      othersHref={isSale(notice) ? '/housing/sales' : `/housing?conditions=${CONDITIONS_ON}`}
+      sources={assessmentSources(detail?.sections ?? [])}
+      documents={documents}
+      noticeHref={documents[0]?.url ?? notice.resolvedOfficialUrl ?? notice.officialUrl}
+      alertControl={
+        <Suspense fallback={<Skeleton className="h-13 max-w-sm rounded-[0.875rem] bg-white/35" />}>
+          <NoticeSaveControl
+            slug={notice.slug}
+            relatedSlugs={relatedSlugs}
+            loginNext={matchPath}
+            label={{ save: '신청일 알림 받기', saved: '신청일에 알려드려요' }}
+            className="text-hub-blue-ink hover:bg-hub-filter-blue-surface hover:text-hub-blue-ink min-h-13 w-full max-w-sm rounded-[0.875rem] bg-white text-base font-bold focus-visible:outline-white"
+          />
+        </Suspense>
       }
     />
   );
 }
 
-type NoticeSaveControlProps = { slug: string; relatedSlugs: string[]; compact?: boolean };
+type NoticeSaveControlProps = Pick<
+  React.ComponentProps<typeof SaveNoticeButton>,
+  'slug' | 'compact' | 'loginNext' | 'label' | 'className'
+> & { relatedSlugs: string[] };
 
-async function NoticeSaveControl({ slug, relatedSlugs, compact }: NoticeSaveControlProps) {
+async function NoticeSaveControl({
+  slug,
+  relatedSlugs,
+  compact,
+  ...button
+}: NoticeSaveControlProps) {
   const account = await getCurrentAccount();
   const saved = account ? await getSavedHousingNotices(account.id).catch(() => null) : [];
   if (!saved) return compact ? null : <p role="status">관심 공고를 불러오지 못했어요.</p>;
@@ -449,6 +501,7 @@ async function NoticeSaveControl({ slug, relatedSlugs, compact }: NoticeSaveCont
       saved={saved.some((notice) => keys.includes(notice.notice_slug))}
       signedIn={Boolean(account)}
       compact={compact}
+      {...button}
     />
   );
 }

@@ -80,6 +80,7 @@ test('확인 필요가 절반 초과', () => {
   assert.deepEqual(summary.action, { kind: 'source', item: unknown('age') });
 
   assert.equal(summarize(eightWith(4)).title, '신청할 수 있어 보여요');
+  assert.equal(summarize(eightWith(4)).tone, 'good');
   assert.equal(summarize(eightWith(5)).title, '확인할 조건이 5개 있어요');
 });
 
@@ -117,6 +118,12 @@ test('부적합 둘 이상', () => {
   assert.equal(summary.description, '무주택 · 나이');
   assert.equal(summary.headline, '내 조건과 맞지 않는 항목이 있어요');
   assert.deepEqual(summary.action, { kind: 'others' });
+});
+
+test('확인 필요가 더 많아도 부적합이 결론이다', () => {
+  const summary = summarize([unknown('income'), unknown('age'), unknown('car'), no('homeless')]);
+  assert.equal(summary.tone, 'blocked');
+  assert.equal(summary.title, '무주택 조건이 맞지 않아요');
 });
 
 test('비교할 항목 없음', () => {
