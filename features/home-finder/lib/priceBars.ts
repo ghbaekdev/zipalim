@@ -1,8 +1,6 @@
-import type { FinderHome, PriceAxis, PriceBasis } from '../model/homeFinder';
+import type { PriceAxis, PriceBasis, PricedHome } from '../model/homeFinder';
 import { PRICE_RULES } from '../model/homeFinder.ts';
 import { priceAt, sortedPrices } from './sortedPrices.ts';
-
-type Priced = Pick<FinderHome, 'depositKrw' | 'monthlyRentKrw'>;
 
 const MAX_BARS = 13;
 /** 비싼 집 몇 채 때문에 막대가 넓어지지 않게, 이 지점까지만 막대에 맞춘다. */
@@ -11,7 +9,7 @@ const FIT_RATIO = 0.85;
 const MIN_FILL_PERCENT = 20;
 
 /** 공고 전체 집으로 한 번 정하는 가로축. 금액을 아는 집이 하나 이상이어야 한다. */
-export function priceAxis(homes: Priced[], basis: PriceBasis): PriceAxis {
+export function priceAxis(homes: PricedHome[], basis: PriceBasis): PriceAxis {
   const prices = sortedPrices(homes, basis);
   const [min] = prices;
   const maxKrw = prices[prices.length - 1];
@@ -34,7 +32,7 @@ export function priceAxis(homes: Priced[], basis: PriceBasis): PriceAxis {
 /** 막대마다 집 수와, 예산 안이라 칠할 비율. 예산이 없으면 모두 칠한다. */
 export function priceBars(
   { startKrw, stepKrw, size, maxKrw, overflow }: PriceAxis,
-  homes: Priced[],
+  homes: PricedHome[],
   basis: PriceBasis,
   budgetKrw: number | null,
 ): { count: number; filledPercent: number }[] {

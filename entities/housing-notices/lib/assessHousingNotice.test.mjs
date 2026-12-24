@@ -724,6 +724,8 @@ test('income by floor area is judged for each area', () => {
   const larger = row(11_000_000);
   assert.equal(larger.status, '적합');
   assert.equal(larger.reason, '전용 60㎡ 초과의 소득 기준에 맞아요');
+  assert.deepEqual(larger.onlyArea, { sizeM2: 60, isUpTo: false });
+  assert.equal(both.onlyArea, undefined);
   assert.deepEqual(larger.comparison, { value: 11_000_000, limit: 11_732_540 });
 
   const none = row(12_000_000);

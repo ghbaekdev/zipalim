@@ -2,20 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { areaBands } from './areaBands.ts';
-import { filterHomes, sortHomes, sortOptions } from './filterHomes.ts';
+import { filterHomes, sortHomes, sortMineFirst, sortOptions } from './filterHomes.ts';
+import { preferredRegions } from './preferredRegions.ts';
 
 const home = (fields = {}) => ({
   key: fields.name ?? '집',
   name: '집',
+  address: '서울특별시 마포구 1',
   region: '강서구',
   exclusiveAreaM2: 50,
   depositKrw: 300_000_000,
   monthlyRentKrw: 0,
+  tiers: [],
   station: null,
   supplies: [{ type: '일반', count: 1 }],
   ...fields,
 });
-const none = { maxKrw: null, area: null, regions: [], supplies: [] };
+const none = { maxKrw: null, area: null, regions: [], supplies: [], moveIn: null };
 const names = (homes) => homes.map(({ name }) => name).join('');
 const filtered = (homes, filters, basis = 'deposit') =>
   names(filterHomes(homes, { ...none, ...filters }, basis));
@@ -87,7 +90,8 @@ test('월세 공고는 보증금으로도 정렬한다', () => {
 
 test('정렬 선택지는 공고 종류와 역 정보에 맞춘다', () => {
   const near = [home({ station: { name: '역', distanceM: 9 } })];
-  const labels = (homes, basis) => sortOptions(homes, basis).map(({ label }) => label);
+  const labels = (homes, basis) =>
+    sortOptions(homes, basis, { regions: [], area: null }).map(({ label }) => label);
   assert.deepEqual(labels(near, 'deposit'), ['전세금 낮은 순', '역 가까운 순', '넓은 순']);
   assert.deepEqual(labels(near, 'rent'), [
     '월세 낮은 순',
@@ -106,4 +110,78 @@ test('면적 구간의 경계는 가장 넓은 집에 맞추고 빈 구간은 �
   assert.deepEqual(labels(60, 90), ['60~85㎡', '85㎡ 이상']);
   assert.deepEqual(labels(12, 13), []);
   assert.deepEqual(labels(null), []);
+});
+
+test('소득 구간이 있는 집은 가장 낮은 금액으로 거르고 어느 구간 이름으로도 찾는다', () => {
+  // 보증금은 1순위가 싸고 월세는 2순위가 싸다
+  const tiers = [
+    { supplyType: '청년 1순위', depositKrw: 1_000_000, monthlyRentKrw: 300_000 },
+    { supplyType: '청년 2순위', depositKrw: 2_000_000, monthlyRentKrw: 200_000 },
+  ];
+  const homes = [
+    home({
+      name: '가',
+      depositKrw: 1_000_000,
+      monthlyRentKrw: 300_000,
+      tiers,
+      supplies: [{ type: '청년 1순위', count: 2 }],
+    }),
+  ];
+  assert.equal(filtered(homes, { supplies: ['청년 2순위'] }), '가');
+  assert.equal(filtered(homes, { supplies: ['청년 1순위'] }), '가');
+  assert.equal(filtered(homes, { maxKrw: 250_000 }, 'rent'), '가');
+  assert.equal(filtered(homes, { maxKrw: 150_000 }, 'rent'), '');
+  // 한 구간의 금액을 몰라도 0원으로 보지 않는다
+  const unknown = [{ ...tiers[0], monthlyRentKrw: null }, tiers[1]];
+  assert.equal(filtered([{ ...homes[0], tiers: unknown }], { maxKrw: 0 }, 'rent'), '');
+});
+
+test('입주 시기는 공급 유형 이름으로 거른다', () => {
+  const homes = [
+    home({ name: '가', supplies: [{ type: '신규공급 일반', count: 1 }] }),
+    home({ name: '나', supplies: [{ type: '재공급(예비) 일반', count: 1 }] }),
+    home({ name: '다' }),
+  ];
+  assert.equal(filtered(homes, { moveIn: 'new' }), '가');
+  assert.equal(filtered(homes, { moveIn: 'waitlist' }), '나');
+  assert.equal(filtered(homes, {}), '가나다');
+});
+
+test('희망 지역은 거르지 않고 금액과 상관없이 앞에 둔다', () => {
+  const homes = [
+    home({ name: '가', region: '마포구', depositKrw: 1 }),
+    home({ name: '나', address: '서울특별시 강서구 마곡동 1', depositKrw: 3 }),
+    home({ name: '다', region: '마포구', depositKrw: 2 }),
+    home({ name: '라', address: '서울특별시 강서구 마곡동 2', depositKrw: 2 }),
+  ];
+  const regions = preferredRegions(homes, ['서울특별시|강서구']);
+  assert.deepEqual(regions, ['강서구']);
+  assert.equal(names(sortMineFirst(homes, 'deposit', { regions, area: null })), '라나가다');
+  // 정렬을 직접 고르면 그 정렬만 따른다
+  assert.equal(names(sortHomes(homes, 'price', 'deposit')), '가다라나');
+});
+
+test('소득 기준에 맞는 면적은 희망 지역보다 먼저 둔다', () => {
+  const homes = [
+    home({ name: '가', exclusiveAreaM2: 60, depositKrw: 1 }),
+    home({ name: '나', exclusiveAreaM2: 60.01, region: '마포구', depositKrw: 3 }),
+    home({ name: '다', exclusiveAreaM2: 84, depositKrw: 4 }),
+    home({ name: '라', exclusiveAreaM2: null, depositKrw: 1 }),
+  ];
+  const mine = (isUpTo) =>
+    names(sortMineFirst(homes, 'deposit', { regions: ['강서구'], area: { sizeM2: 60, isUpTo } }));
+  assert.equal(mine(false), '다나가라');
+  assert.equal(mine(true), '가라다나');
+});
+
+test('먼저 둘 집이 나뉠 때만 내 조건 정렬을 처음 값으로 둔다', () => {
+  const homes = [home(), home({ region: '마포구' })];
+  const first = (preference) => sortOptions(homes, 'deposit', preference)[0];
+  assert.deepEqual(first({ regions: ['강서구'], area: null }), {
+    value: 'mine',
+    label: '내 조건 먼저',
+  });
+  assert.equal(first({ regions: ['강서구', '마포구'], area: null }).value, 'price');
+  assert.equal(first({ regions: [], area: null }).value, 'price');
+  assert.equal(first({ regions: [], area: { sizeM2: 60, isUpTo: true } }).value, 'price');
 });

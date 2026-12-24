@@ -27,6 +27,9 @@ export type AssessmentKey = (typeof AssessmentKey)[keyof typeof AssessmentKey];
 /** 확인하려면 더 입력해야 하는 조건 */
 export type MissingCondition = keyof HouseholdProfile | keyof HousingConditions;
 
+/** 전용면적 조건. isUpTo면 이하, 아니면 초과 */
+export type AreaLimit = { sizeM2: number; isUpTo: boolean };
+
 export type AssessmentItem = {
   key: AssessmentKey;
   label: string;
@@ -40,6 +43,8 @@ export type AssessmentItem = {
   comparison?: { value: number; limit: number };
   /** 확인 필요의 이유가 입력하지 않은 조건이면 그 조건. 없으면 공고 쪽 이유다. */
   missing?: MissingCondition;
+  /** 면적마다 기준이 다른 소득 항목에서, 이 면적의 기준만 맞을 때 */
+  onlyArea?: AreaLimit;
 };
 
 /** 저장한 가구 조건으로 미리 확인한 결과. 최종 자격은 공급기관이 판단한다. */

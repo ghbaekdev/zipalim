@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
-import type { Figure } from '@/entities/housing-notices/model/figure';
 
 import Badge from '@/shared/ui/Badge';
 
@@ -17,8 +16,8 @@ type Props = {
   announceDate: string | null;
   /** 취소·정정 중인 공고면 null */
   period: { text: string; badge: string | null } | null;
-  /** 보증금·월세·면적·모집. 상세가 없으면 비어 있다. */
-  figures: Figure[];
+  /** 보증금·월세·면적·모집. 상세가 없으면 비운다. */
+  figures?: ReactNode;
   /** 내 조건 한 줄 */
   matchLine?: ReactNode;
   children?: ReactNode;
@@ -57,18 +56,7 @@ export default function NoticeHero({
         {children}
       </div>
       {period && <NoticePeriodBox period={period} className="lg:hidden" />}
-      {figures.length > 0 && (
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-3.5 tabular-nums sm:grid-cols-4 lg:mt-auto">
-          {figures.map(({ label, value }) => (
-            <div key={label} className="min-w-0">
-              <dt className="text-hub-subtle text-[0.8125rem]">{label}</dt>
-              <dd className="mt-0.5 text-[1.0625rem] leading-snug font-bold tracking-tight">
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {figures}
       {matchLine}
     </header>
   );

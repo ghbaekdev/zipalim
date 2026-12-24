@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 
 import { depositRange } from '@/entities/housing-notices/lib/convertRent';
 
+import { focusHeading } from '@/shared/lib/focusHeading';
+
 import { compareRent } from '../lib/compareRent';
 import { depositSteps } from '../lib/depositSteps';
 import { findRentUnit } from '../lib/findRentUnit';
@@ -91,12 +93,8 @@ export function useRentConversion({ kind, terms: noticeTerms, places }: RentCalc
   };
 }
 
-/** 키보드와 화면 읽기 프로그램도 따라오도록 제목으로 포커스를 옮긴다. */
 function showCard() {
   const { id } = RENT_CONVERSION_SECTION;
   document.getElementById(id)?.scrollIntoView();
-  const heading = document.getElementById(`${id}-heading`);
-  if (!heading) return;
-  heading.tabIndex = -1;
-  heading.focus({ preventScroll: true });
+  focusHeading(id, { preventScroll: true });
 }

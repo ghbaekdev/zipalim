@@ -23,6 +23,7 @@ export function toFinderHomes(places: NoticePlace[], geocoded: GeocodedAddress[]
       const home = homes.get(key) ?? {
         key,
         name,
+        address,
         region: regionName(address),
         ...amounts,
         station,

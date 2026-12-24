@@ -5,11 +5,11 @@ import type {
 } from '@/entities/housing-notices/model/housingDetail';
 
 import { convertedRent } from '../../../entities/housing-notices/lib/convertRent.ts';
+import { unitAmounts } from '../../../entities/housing-notices/lib/figureText.ts';
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { totalUnits } from '../../../entities/housing-notices/lib/mergeTieredUnits.ts';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
 import { isHomeFinderTarget } from '../../../features/home-finder/lib/isHomeFinderTarget.ts';
-import { unitAmounts } from './noticeFigures.ts';
 
 /** 모집이 이 호수 이하면 집을 하나씩 보여준다. */
 const MAX_LISTED_HOMES = 5;

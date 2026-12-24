@@ -1,6 +1,7 @@
 import { hasPartner } from '../../household-profiles/lib/hasPartner.ts';
 import type { HouseholdProfile } from '../../household-profiles/model/types';
 import type { HousingFacts } from '../model/housingDetail';
+import type { AreaLimit } from '../model/housingNotice';
 import { joinsOtherGroup, withoutNotes } from './incomeTierGroup.ts';
 
 export type IncomeTier = HousingFacts['income'][number];
@@ -138,7 +139,10 @@ export function mayCoverOneIncome(label: string, size: number, profile: Househol
 /** 구간 이름에 하나만 적힌 면적 조건. '60㎡ 이하' */
 export function areaOf(label: string) {
   const areas = [...label.matchAll(/(\d+(?:\.\d+)?)\s*㎡\s*(이하|초과)/g)];
-  return areas.length === 1 ? { size: areas[0][1], name: `${areas[0][1]}㎡ ${areas[0][2]}` } : null;
+  if (areas.length !== 1) return null;
+  const [, size, bound] = areas[0];
+  const limit: AreaLimit = { sizeM2: Number(size), isUpTo: bound === '이하' };
+  return { size, name: `${size}㎡ ${bound}`, limit };
 }
 
 /** 면적 하나를 경계로 소득 기준이 갈리면 면적별 구간. 아니면 빈 목록 */

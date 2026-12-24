@@ -4,6 +4,7 @@ import { EmploymentStatus, MarriageStatus } from '../../household-profiles/model
 import type { HousingFacts } from '../model/housingDetail';
 import { HousingTarget } from '../model/housingDetail.ts';
 import type { MissingCondition } from '../model/housingNotice';
+import type { TargetRules } from './assessHousehold';
 import {
   birthYears,
   coupleInAgeRange,
@@ -27,8 +28,8 @@ import {
 import { AssetClass, labelClasses } from './assetClass.ts';
 import { formatKrw, formatManwon } from './formatHousingFacts.ts';
 
-/** 자산 구간을 고를 내 계층. 둘 이상이거나 애매하면 null */
-function assetClassOf(facts: HousingFacts, profile: HouseholdProfile, asOf: string) {
+/** 자산 구간이나 공급 유형을 고를 내 계층. 둘 이상이거나 애매하면 null */
+export function assetClassOf(facts: TargetRules, profile: HouseholdProfile, asOf: string) {
   const status = profile.marriage_status;
   const conditions = profile.housing_conditions;
   // 65세 이상이거나 올해 65세가 되는 사람이 있으면 고령자일 수도 있다. 태어난 해를 모르면 막지 않는다.

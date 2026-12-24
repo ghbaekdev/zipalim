@@ -2,45 +2,82 @@
 
 import { useRef, useState } from 'react';
 
+import { focusHeading } from '@/shared/lib/focusHeading';
 import { trackEvent } from '@/shared/lib/trackEvent';
 
 import { areaBands } from '../lib/areaBands';
-import { filterHomes, sortHomes, sortOptions } from '../lib/filterHomes';
+import { filterHomes, sortHomes, sortMineFirst, sortOptions } from '../lib/filterHomes';
 import { budgetText, parseBudget } from '../lib/parseBudget';
 import { priceAxis, priceBars } from '../lib/priceBars';
 import { quickPrices } from '../lib/quickPrices';
-import { raiseBudget, suggestChanges } from '../lib/suggestChanges';
-import type { FinderHome, HomeFilters, PriceBasis } from './homeFinder';
-import { ChangeKind, HomeSort } from './homeFinder';
+import { sortedPrices } from '../lib/sortedPrices';
+import { cheapestHint, raiseBudget, suggestChanges } from '../lib/suggestChanges';
+import { groupHomes, moveInOf, supplyNames } from '../lib/supplyGroups';
+import type { FinderPlan, HomeFilters, HomePreference, PriceBasis } from './homeFinder';
+import { ChangeKind, FinderMode, HOME_FINDER_SECTION, HomeSort, MoveIn } from './homeFinder';
 
-const FIRST_COUNT = 5;
-const MORE_COUNT = 10;
+const FIRST_COUNT = 3;
+
+const noFilters: HomeFilters = {
+  maxKrw: null,
+  area: null,
+  regions: [],
+  supplies: [],
+  moveIn: null,
+};
 
 const distinct = (values: string[]) =>
   [...new Set(values)].sort((a, b) => a.localeCompare(b, 'ko'));
 const toggled = (values: string[], value: string) =>
   values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
 
+export type HomeFinder = ReturnType<typeof useHomeFinder>;
+
+type Options = {
+  plan: FinderPlan;
+  basis: PriceBasis;
+  /** 처음 골라 둘 유형 묶음 */
+  mineId: string | null;
+  preference: HomePreference;
+};
+
 /** 입력한 예산과 조건은 이 화면에만 있고 서버로 보내거나 저장하지 않는다. */
-export function useHomeFinder(homes: FinderHome[], basis: PriceBasis) {
+export function useHomeFinder({ plan, basis, mineId, preference }: Options) {
+  const [groupId, setGroupId] = useState(mineId);
   const [text, setText] = useState('');
   const [areaId, setAreaId] = useState<string | null>(null);
   const [regions, setRegions] = useState<string[]>([]);
   const [supplies, setSupplies] = useState<string[]>([]);
-  const [sort, setSort] = useState<HomeSort>(HomeSort.PRICE);
-  const [shown, setShown] = useState(FIRST_COUNT);
+  const [moveIn, setMoveIn] = useState<MoveIn | null>(null);
+  const [chosenSort, setChosenSort] = useState<HomeSort | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const tracked = useRef(false);
 
+  const group = plan.groups.find(({ id }) => id === groupId) ?? null;
+  const homes = group ? groupHomes(group, plan.homes) : plan.homes;
   const { maxKrw, invalid } = parseBudget(text, basis);
   const areas = areaBands(homes);
   const area = areas.find(({ id }) => id === areaId) ?? null;
-  const filters: HomeFilters = { maxKrw, area, regions, supplies };
+  const filters: HomeFilters = { maxKrw, area, regions, supplies, moveIn };
   const found = filterHomes(homes, filters, basis);
-  const axis = priceAxis(homes, basis);
+  // 고른 유형의 금액을 하나도 모르면 예산으로 고를 수 없다.
+  const axis = sortedPrices(homes, basis).length ? priceAxis(homes, basis) : null;
+  const sorts = sortOptions(homes, basis, preference);
+  const sort = sorts.find(({ value }) => value === chosenSort)?.value ?? sorts[0].value;
+  const sorted =
+    sort === HomeSort.MINE
+      ? sortMineFirst(found, basis, preference)
+      : sortHomes(found, sort, basis);
+  const supplyTypes = distinct(homes.flatMap(supplyNames));
+  // 집마다 모든 유형의 금액이 있으면(소득 구간·순위) 유형을 골라도 목록이 같다.
+  const isSplitByType = homes.some((home) => supplyNames(home).length < supplyTypes.length);
+  const moveIns = new Set(supplyTypes.map(moveInOf));
+  const asksMoveIn =
+    plan.mode === FinderMode.NEWLYWED && moveIns.has(MoveIn.NEW) && moveIns.has(MoveIn.WAITLIST);
 
   /** 조건을 바꾸면 목록을 처음부터 보여준다. 무엇을 골랐는지는 보내지 않고 종류만 한 번 보낸다. */
   const changed = (kind: ChangeKind) => {
-    setShown(FIRST_COUNT);
+    setExpanded(false);
     if (tracked.current) return;
     tracked.current = true;
     trackEvent('home_finder_use', { filter: kind });
@@ -50,26 +87,46 @@ export function useHomeFinder(homes: FinderHome[], basis: PriceBasis) {
     setAreaId(next.area?.id ?? null);
     setRegions(next.regions);
     setSupplies(next.supplies);
-    setShown(FIRST_COUNT);
+    setMoveIn(next.moveIn);
+    setExpanded(false);
+  };
+  /** 유형마다 금액과 지역이 달라 다른 조건은 처음으로 돌린다. */
+  const showGroup = (id: string | null) => {
+    setGroupId(id);
+    setChosenSort(null);
+    replaceFilters(noFilters);
+    focusHeading(HOME_FINDER_SECTION.id);
   };
 
   return {
+    group,
     filters,
     text,
     invalid,
     areas,
     sort,
     found: found.length,
-    list: sortHomes(found, sort, basis).slice(0, shown),
-    remaining: Math.max(0, found.length - shown),
-    axis,
-    bars: priceBars(axis, filterHomes(homes, { ...filters, maxKrw: null }, basis), basis, maxKrw),
-    quick: quickPrices(homes, basis),
-    raise: raiseBudget(homes, filters, basis),
+    list: expanded ? sorted : sorted.slice(0, FIRST_COUNT),
+    expanded,
+    remaining: Math.max(0, found.length - FIRST_COUNT),
+    budget: axis && {
+      axis,
+      bars: priceBars(axis, filterHomes(homes, { ...filters, maxKrw: null }, basis), basis, maxKrw),
+      quick: quickPrices(homes, basis),
+      raise: raiseBudget(homes, filters, basis),
+    },
     changes: suggestChanges(homes, filters, basis),
+    hint: found.length ? null : cheapestHint(homes, filters, basis, group?.label ?? null),
     regionOptions: distinct(homes.map(({ region }) => region)),
-    supplyOptions: distinct(homes.flatMap((home) => home.supplies.map(({ type }) => type))),
-    sortOptions: sortOptions(homes, basis),
+    // 유형을 먼저 골랐거나 입주 시기로 바꿔 물으면 유형 이름은 묻지 않는다.
+    supplyOptions: group || asksMoveIn || !isSplitByType ? [] : supplyTypes,
+    asksMoveIn,
+    sortOptions: sorts,
+    selectGroup: (id: string) => {
+      showGroup(id);
+      changed(ChangeKind.SUPPLY);
+    },
+    leaveGroup: () => showGroup(null),
     changeText: (next: string) => {
       setText(next);
       changed(ChangeKind.BUDGET);
@@ -90,12 +147,16 @@ export function useHomeFinder(homes: FinderHome[], basis: PriceBasis) {
       setSupplies(toggled(supplies, supply));
       changed(ChangeKind.SUPPLY);
     },
+    changeMoveIn: (next: MoveIn | null) => {
+      setMoveIn(next);
+      changed(ChangeKind.MOVE_IN);
+    },
     changeSort: (next: HomeSort) => {
-      setSort(next);
-      setShown(FIRST_COUNT);
+      setChosenSort(next);
+      setExpanded(false);
     },
     replaceFilters,
-    reset: () => replaceFilters({ maxKrw: null, area: null, regions: [], supplies: [] }),
-    showMore: () => setShown(shown + MORE_COUNT),
+    reset: () => replaceFilters(noFilters),
+    toggleExpanded: () => setExpanded(!expanded),
   };
 }

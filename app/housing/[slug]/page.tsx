@@ -9,12 +9,18 @@ import HousingNoticeCatalogView from '@/views/housing-notices/ui/HousingNoticeCa
 import HousingBenefitResults from '@/widgets/benefit-results/ui/HousingBenefitResults';
 import LocationPreview from '@/widgets/housing-map-panels/ui/LocationPreview';
 import { assessmentSources } from '@/widgets/housing-notice-details/lib/assessmentSources';
+import { noticeFigures as toNoticeFigures } from '@/widgets/housing-notice-details/lib/noticeFigures';
+import FigureList from '@/widgets/housing-notice-details/ui/FigureList';
 import HousingAssessmentPanel from '@/widgets/housing-notice-details/ui/HousingAssessmentPanel';
+import MatchAndFinder from '@/widgets/housing-notice-details/ui/MatchAndFinder';
 import MatchHeadline from '@/widgets/housing-notice-details/ui/MatchHeadline';
 
 import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
+import { preferredRegions } from '@/features/home-finder/lib/preferredRegions';
+import { finderPlan, groupFigures, mySupplyGroup } from '@/features/home-finder/lib/supplyGroups';
 import { toFinderHomes } from '@/features/home-finder/lib/toFinderHomes';
 import { HOME_FINDER_SECTION, priceBasis } from '@/features/home-finder/model/homeFinder';
+import type { FinderPlan } from '@/features/home-finder/model/homeFinder';
 import ConvertibleHomeFinder from '@/features/home-finder/ui/ConvertibleHomeFinder';
 import HomeFinderCard from '@/features/home-finder/ui/HomeFinderCard';
 import { keepAskableConditions } from '@/features/household-profiles/lib/keepAskableConditions';
@@ -64,6 +70,7 @@ import { noticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { NoticeState, noticeState } from '@/entities/housing-notices/lib/noticeState';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import type { HousingDetail, HousingFacts } from '@/entities/housing-notices/model/housingDetail';
+import { AssessmentKey } from '@/entities/housing-notices/model/housingNotice';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import { MyhomeKind } from '@/entities/housing-notices/model/types';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
@@ -130,6 +137,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
   // 취소·정정 중인 공고의 기간은 옛 값일 수 있어 보여주지 않는다.
   const period =
     cancelled || state === NoticeState.CORRECTING ? null : noticePeriod(notice, detail, now);
+  const hasFinder = detail !== undefined && isHomeFinderTarget(detail);
   const share = {
     title: notice.title,
     period: formatHousingPeriod(notice, detail?.facts) && period?.text,
@@ -221,13 +229,29 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
             </Suspense>
           )
         }
-        comparison={
-          comparable && (
-            // 상세가 없으면 조건이 없는 사람에게는 카드가 없으므로 자리를 잡아 두지 않는다.
-            <Suspense fallback={detail && <AssessmentLoading />}>
-              <NoticeAssessment
+        figures={
+          detail && (
+            <Suspense fallback={<FigureList figures={noticeFigures(detail)} />}>
+              <NoticeFigures notice={notice} detail={detail} comparable={comparable} now={now} />
+            </Suspense>
+          )
+        }
+        matchAndFinder={
+          (comparable || hasFinder) && (
+            <Suspense
+              fallback={
+                <MatchAndFinder
+                  // 상세가 없으면 조건이 없는 사람에게는 카드가 없으므로 자리를 잡아 두지 않는다.
+                  match={comparable && detail && <AssessmentLoading />}
+                  finder={hasFinder && <HomeFinderLoading />}
+                  matchFirst={false}
+                />
+              }
+            >
+              <NoticeMatchAndFinder
                 notice={notice}
                 detail={detail}
+                comparable={comparable}
                 upcoming={upcoming}
                 relatedSlugs={relatedSlugs}
                 now={now}
@@ -241,14 +265,6 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
           hasHousingLocations(row) && (
             <Suspense>
               <NoticeLocations notice={notice} row={row} now={now} />
-            </Suspense>
-          )
-        }
-        homeFinder={
-          detail &&
-          isHomeFinderTarget(detail) && (
-            <Suspense fallback={<HomeFinderLoading />}>
-              <NoticeHomeFinder detail={detail} />
             </Suspense>
           )
         }
@@ -297,22 +313,6 @@ async function noticeMapState({ notice, row, now }: NoticeLocationsProps) {
     geocoded,
     now,
   });
-}
-
-/** 주소 사전을 읽지 못하면 가까운 역만 빼고 그린다. */
-async function NoticeHomeFinder({ detail }: { detail: HousingDetail }) {
-  const geocoded = await getGeocodedAddresses().catch(() => []);
-  const conversion = toRentConversion(detail);
-  const Finder =
-    conversion && conversion.kind !== RentConversionKind.BLOCKED
-      ? ConvertibleHomeFinder
-      : HomeFinderCard;
-  return (
-    <Finder
-      homes={toFinderHomes(mergeTieredUnits(detail.locations), geocoded)}
-      basis={priceBasis(detail.facts.tenure)}
-    />
-  );
 }
 
 function HomeFinderLoading() {
@@ -447,14 +447,13 @@ const getViewer = cache(async function getViewer() {
 
 type AssessmentInput = Pick<NoticeAssessmentProps, 'notice' | 'detail' | 'now'>;
 
+/** 자격을 따지는 날. 공고일을 모르면 오늘 */
+const assessedOn = ({ announceDate }: MyhomeCatalogItem, now: number) =>
+  announceDate ?? koreanToday(now);
+
 function assessForViewer({ notice, detail, now }: AssessmentInput, profile: HouseholdProfile) {
   return keepAskableConditions(
-    assessHousingNotice(
-      detail?.facts,
-      profile,
-      notice.announceDate ?? koreanToday(now),
-      notice.regions,
-    ),
+    assessHousingNotice(detail?.facts, profile, assessedOn(notice, now), notice.regions),
     profile,
   );
 }
@@ -465,6 +464,95 @@ async function NoticeMatchLine({ upcoming, ...input }: AssessmentInput & { upcom
   if (profile === undefined) return null;
   return (
     <MatchHeadline assessment={profile && assessForViewer(input, profile)} upcoming={upcoming} />
+  );
+}
+
+type NoticeFiguresProps = {
+  notice: MyhomeCatalogItem;
+  detail: HousingDetail;
+  /** 내 조건과 비교하는 공고인지 */
+  comparable: boolean;
+  now: number;
+};
+
+const placesOf = cache((detail: HousingDetail) => mergeTieredUnits(detail.locations ?? []));
+const noticeFigures = (detail: HousingDetail) => toNoticeFigures(detail.facts, placesOf(detail));
+
+/** 머리의 숫자와 집 찾기가 함께 쓴다. 주소 사전을 읽지 못하면 가까운 역만 뺀다. */
+const getFinderPlan = cache(async function getFinderPlan(detail: HousingDetail) {
+  const geocoded = await getGeocodedAddresses().catch(() => []);
+  return finderPlan(
+    toFinderHomes(placesOf(detail), geocoded),
+    detail.facts.targetGroups,
+    priceBasis(detail.facts.tenure),
+  );
+});
+
+const myGroup = (
+  plan: FinderPlan,
+  { notice, detail, now }: Pick<NoticeFiguresProps, 'notice' | 'detail' | 'now'>,
+  profile: HouseholdProfile | null,
+) => mySupplyGroup(plan, profile, assessedOn(notice, now), detail.facts);
+
+/** 내 유형을 정할 수 있으면 그 유형의 숫자. 자리가 밀리지 않게 칸 수가 다르면 공고 전체 숫자를 쓴다. */
+async function NoticeFigures({ comparable, ...input }: NoticeFiguresProps) {
+  const { detail } = input;
+  const figures = noticeFigures(detail);
+  if (!comparable || !isHomeFinderTarget(detail)) return <FigureList figures={figures} />;
+  const [{ profile }, plan] = await Promise.all([getViewer(), getFinderPlan(detail)]);
+  const group = myGroup(plan, input, profile ?? null);
+  const mine = group && groupFigures(group, plan.homes, priceBasis(detail.facts.tenure));
+  return <FigureList figures={mine?.length === figures.length ? mine : figures} />;
+}
+
+type NoticeMatchAndFinderProps = NoticeAssessmentProps & Pick<NoticeFiguresProps, 'comparable'>;
+
+/** 조건이 있거나 읽지 못했으면 내 조건 카드가, 조건이 없으면 집 찾기가 앞에 온다. */
+async function NoticeMatchAndFinder({ comparable, ...input }: NoticeMatchAndFinderProps) {
+  const { notice, detail, now } = input;
+  const profile = comparable ? (await getViewer()).profile : null;
+  return (
+    <MatchAndFinder
+      match={comparable && <NoticeAssessment {...input} />}
+      finder={
+        detail &&
+        isHomeFinderTarget(detail) && (
+          <NoticeHomeFinder notice={notice} detail={detail} now={now} profile={profile ?? null} />
+        )
+      }
+      matchFirst={profile !== null}
+    />
+  );
+}
+
+type NoticeHomeFinderProps = Pick<NoticeFiguresProps, 'notice' | 'detail' | 'now'> & {
+  profile: HouseholdProfile | null;
+};
+
+async function NoticeHomeFinder({ profile, ...input }: NoticeHomeFinderProps) {
+  const { detail } = input;
+  const plan = await getFinderPlan(detail);
+  const conversion = toRentConversion(detail);
+  const Finder =
+    conversion && conversion.kind !== RentConversionKind.BLOCKED
+      ? ConvertibleHomeFinder
+      : HomeFinderCard;
+  const income =
+    profile &&
+    assessForViewer(input, profile).items.find(({ key }) => key === AssessmentKey.INCOME);
+  const mineId = myGroup(plan, input, profile)?.id ?? null;
+  return (
+    <Finder
+      // 조건을 고치고 돌아오면 처음 고른 유형부터 다시 보여준다.
+      key={mineId}
+      plan={plan}
+      basis={priceBasis(detail.facts.tenure)}
+      mineId={mineId}
+      preference={{
+        regions: profile ? preferredRegions(plan.homes, profile.desired_regions) : [],
+        area: income?.onlyArea ?? null,
+      }}
+    />
   );
 }
 

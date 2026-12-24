@@ -5,7 +5,6 @@ import { areaPrices } from '@/widgets/housing-notice-details/lib/areaPrices';
 import { eligibilityPoints } from '@/widgets/housing-notice-details/lib/eligibilityPoints';
 import { housingDetailToc } from '@/widgets/housing-notice-details/lib/housingDetailToc';
 import { middleAdIndex } from '@/widgets/housing-notice-details/lib/middleAdIndex';
-import { noticeFigures } from '@/widgets/housing-notice-details/lib/noticeFigures';
 import {
   questionGroups,
   withFactGroups,
@@ -19,6 +18,7 @@ import QuestionGroups from '@/widgets/housing-notice-details/ui/QuestionGroups';
 import SectionBlocks from '@/widgets/housing-notice-details/ui/SectionBlocks';
 import NoticeActionBar from '@/widgets/housing-notice-headers/ui/NoticeActionBar';
 
+import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
 import { toRentConversion } from '@/features/rent-conversions/lib/toRentConversion';
 import RentConversionCard from '@/features/rent-conversions/ui/RentConversionCard';
 
@@ -59,12 +59,12 @@ type Props = {
   calendarLink?: ReactNode;
   /** 좁은 화면의 머리에 두는 내 조건 한 줄 */
   matchLine?: ReactNode;
-  /** 내 조건 카드. 마감·취소된 공고면 비운다. */
-  comparison?: ReactNode;
+  /** 머리의 핵심 숫자. 상세가 없으면 비운다. */
+  figures?: ReactNode;
+  /** 내 조건 카드와 집 찾기. 순서는 조건이 있는지에 따라 다르다. */
+  matchAndFinder?: ReactNode;
   /** "어떤 집이고, 얼마인가요?"에 넣을 주택 위치 미리보기 */
   locationPreview?: ReactNode;
-  /** 단지가 많은 공고의 집 찾기 카드 */
-  homeFinder?: ReactNode;
   benefitControl: ReactNode;
 };
 
@@ -81,9 +81,9 @@ export default function HousingNoticeCatalogView({
   mapLink,
   calendarLink,
   matchLine,
-  comparison,
+  figures,
+  matchAndFinder,
   locationPreview,
-  homeFinder,
   benefitControl,
 }: Props) {
   const { summary: region, locations } = formatHousingLocations(
@@ -134,7 +134,7 @@ export default function HousingNoticeCatalogView({
                 .join(' · ')}
               announceDate={notice.announceDate}
               period={period}
-              figures={content?.figures ?? []}
+              figures={figures}
               matchLine={matchLine}
             >
               {locations.length > 1 && (
@@ -177,10 +177,10 @@ export default function HousingNoticeCatalogView({
               calendarLink={calendarLink}
             />
           </div>
-          {content && (
+          {detail && content && (
             <PageTabs
               label="공고 목차"
-              items={housingDetailToc(content.groups, { homeFinder: Boolean(homeFinder) })}
+              items={housingDetailToc(content.groups, { homeFinder: isHomeFinderTarget(detail) })}
             />
           )}
           <div className="hub-notice-body">
@@ -190,18 +190,7 @@ export default function HousingNoticeCatalogView({
                 <NoticeStateCard state={state} officialUrl={officialUrl} listPath={listPath} />
               )}
             </div>
-            {homeFinder && (
-              <div data-area="finder" className="min-w-0">
-                {homeFinder}
-              </div>
-            )}
-            {/* 카드가 화면보다 길면 카드 안에서 넘겨 본다. */}
-            <div
-              data-area="match"
-              className="min-w-0 empty:hidden lg:sticky lg:top-22 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto lg:rounded-3xl"
-            >
-              {comparison}
-            </div>
+            {matchAndFinder}
             <div data-area="rest" className="grid min-w-0 content-start gap-3 sm:gap-4">
               {detail && content && (
                 <>
@@ -291,16 +280,14 @@ export default function HousingNoticeCatalogView({
   );
 }
 
-/** 상세에서 뽑아 머리, 탭, 본문이 함께 쓰는 값 */
+/** 상세에서 뽑아 탭과 본문이 함께 쓰는 값 */
 function detailContent(detail: HousingDetail, { hasPreview }: { hasPreview: boolean }) {
   // 규격 2 이전에 정리한 상세에는 locations가 없다.
-  const places = mergeTieredUnits(detail.locations ?? []);
   const points = eligibilityPoints(detail.facts);
-  const prices = areaPrices(detail, places);
+  const prices = areaPrices(detail, mergeTieredUnits(detail.locations ?? []));
   const conversion = toRentConversion(detail);
   const { groups, contact } = questionGroups(detail.sections);
   return {
-    figures: noticeFigures(detail.facts, places),
     points,
     prices,
     conversion,

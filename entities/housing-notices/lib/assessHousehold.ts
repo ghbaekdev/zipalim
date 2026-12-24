@@ -7,6 +7,9 @@ import type { MissingCondition } from '../model/housingNotice';
 import type { Result } from './assessmentResult';
 import { eligible, ineligible, unknown } from './assessmentResult.ts';
 
+/** 대상 계층을 정할 때 보는 공고의 요건 */
+export type TargetRules = Pick<HousingFacts, 'marriage' | 'ageRange'>;
+
 type Range = { min: number | null; max: number | null };
 
 // 공고가 기준을 밝히지 않았을 때 쓰는 흔한 기준. 적합의 근거로만 쓰고 부적합의 근거로는 쓰지 않는다.
@@ -169,7 +172,7 @@ function judgeMarriage(
 
 /** 공고의 나이 요건으로 판정한다. 공고에 없으면 흔한 기준 밖이어도 null */
 function inTargetAge(
-  { ageRange }: HousingFacts,
+  { ageRange }: TargetRules,
   usual: Range,
   profile: HouseholdProfile,
   asOf: string,
@@ -182,7 +185,7 @@ function inTargetAge(
 /** 대상 계층에 해당하면 true, 아니면 false, 조건이 비었거나 경계면 null */
 export function inTarget(
   target: HousingTarget,
-  facts: HousingFacts,
+  facts: TargetRules,
   profile: HouseholdProfile,
   asOf: string,
 ): boolean | null {

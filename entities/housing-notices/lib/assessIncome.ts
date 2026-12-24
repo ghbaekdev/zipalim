@@ -186,19 +186,22 @@ function judgeIncome(
     .filter(({ result }) => result.status === ELIGIBLE);
   // 맞는 면적이 없으면 나누지 않은 결과와 같다.
   if (!met.length) return compareIncome(tiers, income, size, profile);
-  const reason =
+  const result: Result =
     met.length === areas.length
-      ? '모든 면적의 소득 기준에 맞아요'
-      : `전용 ${met[0].name}의 소득 기준에 맞아요`;
+      ? eligible('모든 면적의 소득 기준에 맞아요')
+      : {
+          ...eligible(`전용 ${met[0].name}의 소득 기준에 맞아요`),
+          onlyArea: areaOf(met[0].name)?.limit,
+        };
   const settled = met.flatMap(({ result }) =>
     result.comparison ? [{ ...result, limit: result.comparison.limit }] : [],
   );
   if (settled.length < met.length)
-    return { ...eligible(reason), requirement: highestIncome(tiers, size, profile) };
+    return { ...result, requirement: highestIncome(tiers, size, profile) };
   const { requirement, comparison } = settled.reduce((lowest, result) =>
     result.limit < lowest.limit ? result : lowest,
   );
-  return { ...eligible(reason), requirement, comparison };
+  return { ...result, requirement, comparison };
 }
 
 /** 가구원 수에 맞는 구간별 한도. 외벌이면 맞벌이 구간을, 맞벌이면 맞벌이가 아닌 구간을 뺀다. */

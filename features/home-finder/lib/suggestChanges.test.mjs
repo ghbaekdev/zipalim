@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { raiseBudget, suggestChanges } from './suggestChanges.ts';
+import { cheapestHint, raiseBudget, suggestChanges } from './suggestChanges.ts';
 
 const EOK = 100_000_000;
 const home = (eok, region, area = 50, type = '일반') => ({
@@ -10,10 +10,18 @@ const home = (eok, region, area = 50, type = '일반') => ({
   exclusiveAreaM2: area,
   depositKrw: eok * EOK,
   monthlyRentKrw: eok * 100_000,
+  tiers: [],
   supplies: [{ type, count: 1 }],
 });
 const area = { id: '40', label: '40~60㎡', min: 40, max: 60 };
-const filters = (fields) => ({ maxKrw: null, area: null, regions: [], supplies: [], ...fields });
+const filters = (fields) => ({
+  maxKrw: null,
+  area: null,
+  regions: [],
+  supplies: [],
+  moveIn: null,
+  ...fields,
+});
 const brief = (changes) => changes.map(({ kind, label, count }) => [kind, label, count]);
 
 test('결과가 없으면 조건 하나를 풀어 나오는 집 수를 알려준다', () => {
@@ -63,4 +71,35 @@ test('예산을 5천만원 올려 늘어나는 집 수를 센다', () => {
   assert.equal(raise({}), null);
   assert.equal(raise({ maxKrw: 2.9 * EOK }), null);
   assert.equal(raise({ maxKrw: 4 * EOK }), null);
+});
+
+test('입주 시기도 풀어 본다', () => {
+  const homes = [home(3, '강서구', 50, '재공급(예비) 일반')];
+  assert.deepEqual(brief(suggestChanges(homes, filters({ moveIn: 'new' }), 'deposit')), [
+    ['move_in', '입주 시기를 전체로 넓히기', 1],
+  ]);
+});
+
+test('예산이 고른 구분의 최저 금액보다 낮으면 그 금액을 알린다', () => {
+  // sh-315160의 가장 싼 집
+  const homes = [
+    { ...home(2, '성북구', 33, '재공급(예비) 일반'), depositKrw: 255_060_000 },
+    { ...home(4, '강동구', 49, '신규공급 일반'), depositKrw: 418_080_000 },
+  ];
+  const hint = (fields, group = null) => cheapestHint(homes, filters(fields), 'deposit', group);
+  assert.equal(
+    hint({ maxKrw: 3 * EOK, moveIn: 'new' }),
+    '이 공고의 신규 입주 집은 4억 1,808만원부터예요. 예산을 올려 보세요.',
+  );
+  assert.equal(
+    hint({ maxKrw: 2 * EOK }),
+    '이 공고의 집은 2억 5,506만원부터예요. 예산을 올려 보세요.',
+  );
+  assert.equal(
+    hint({ maxKrw: 2 * EOK }, '신혼부부'),
+    '이 공고의 신혼부부 집은 2억 5,506만원부터예요. 예산을 올려 보세요.',
+  );
+  // 예산이 아니라 지역 때문에 없으면 예산을 올리라고 하지 않는다
+  assert.equal(hint({ maxKrw: 3 * EOK, regions: ['강동구'] }), null);
+  assert.equal(hint({ moveIn: 'new' }), null);
 });
