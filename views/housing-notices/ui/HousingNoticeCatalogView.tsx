@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { areaPrices } from '@/widgets/housing-notice-details/lib/areaPrices';
@@ -117,6 +118,8 @@ export default function HousingNoticeCatalogView({
           <div className="hub-notice-head">
             <NoticeHero
               title={notice.title}
+              // 정정 내용을 확인하는 중이면 상태 칩이 이미 알린다.
+              corrected={notice.title.includes('정정') && state !== NoticeState.CORRECTING}
               status={
                 state === NoticeState.CANCELLED || state === NoticeState.CORRECTING
                   ? myhomePdfLabels[notice.pdfStatus]
@@ -135,9 +138,13 @@ export default function HousingNoticeCatalogView({
               matchLine={matchLine}
             >
               {locations.length > 1 && (
-                <details className="mt-2 text-sm">
-                  <summary className="text-hub-muted flex min-h-11 w-fit cursor-pointer items-center">
+                <details className="group mt-2 text-sm">
+                  <summary className="text-hub-muted flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
                     전체 공급 지역 보기
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="size-4 shrink-0 group-open:rotate-180"
+                    />
                   </summary>
                   <p className="text-hub-muted mt-1 leading-relaxed">{locations.join(', ')}</p>
                 </details>

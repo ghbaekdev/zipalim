@@ -8,7 +8,7 @@ const OFFSET = 128;
 type Props = { label: string; items: { id: string; label: string }[] };
 
 /**
- * 본문의 섹션으로 옮겨 가는 가로 막대. 넓은 화면에서는 위에 고정된다.
+ * 본문의 섹션으로 옮겨 가는 가로 막대. 넓은 화면에서만 보이고 위에 고정된다.
  * 막대가 가리는 높이는 main의 data-page-tabs를 보고 globals.css가 더한다.
  */
 export default function PageTabs({ label, items }: Props) {
@@ -20,7 +20,7 @@ export default function PageTabs({ label, items }: Props) {
     <nav
       aria-label={label}
       // 고정됐을 때 둥근 모서리 뒤로 본문이 비치지 않게 바탕색을 깐다.
-      className="lg:bg-hub-canvas min-w-0 lg:sticky lg:top-0 lg:z-20 lg:-my-2 lg:py-2"
+      className="bg-hub-canvas sticky top-0 z-20 -my-2 hidden min-w-0 py-2 lg:block"
     >
       <ul className="flex [scrollbar-width:none] gap-1 overflow-x-auto rounded-[1.125rem] bg-white p-1.5">
         {items.map(({ id, label: name }) => (

@@ -7,10 +7,10 @@ import Badge from '@/shared/ui/Badge';
 
 import NoticePeriodBox from './NoticePeriodBox';
 
-const CORRECTED_WORD = '정정';
-
 type Props = {
   title: string;
+  /** 제목 위에 "정정 공고"를 붙일지 */
+  corrected: boolean;
   status: string;
   /** 기관 · 유형 · 지역 */
   metadata: string;
@@ -27,6 +27,7 @@ type Props = {
 /** 공고 상세의 머리 */
 export default function NoticeHero({
   title,
+  corrected,
   status,
   metadata,
   announceDate,
@@ -51,7 +52,7 @@ export default function NoticeHero({
             )}
           </p>
         </div>
-        {title.includes(CORRECTED_WORD) && <Badge className="mt-3 inline-block">정정 공고</Badge>}
+        {corrected && <Badge className="mt-3 inline-block">정정 공고</Badge>}
         <h1 className="hub-page-heading mt-2.5">{title}</h1>
         {children}
       </div>

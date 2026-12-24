@@ -20,10 +20,10 @@ export const AdPlacement = {
     slot: '8320808601',
     size: 'h-[100px] w-[320px] lg:h-[90px] lg:w-[728px]',
   },
-  /** 상세 본문 중간. 오른쪽 여백 광고가 없는 화면 폭에서 보인다. */
+  /** 공고 상세 본문 중간. 73rem부터 내 조건 카드 옆의 왼쪽 칸이 728px을 넘는다(스크롤바 포함). */
   DETAIL_MIDDLE: {
     slot: '2199408338',
-    size: 'h-[250px] w-[300px] min-[68.75rem]:h-[90px] min-[68.75rem]:w-[728px]',
+    size: 'h-[250px] w-[300px] min-[73rem]:h-[90px] min-[73rem]:w-[728px]',
   },
   /** 홈 지원 혜택 아래. PC에서는 오른쪽 칸 아래 여백을 채운다. */
   HOME: { slot: '2711736196', size: 'h-[250px] w-[300px]' },
