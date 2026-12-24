@@ -1,6 +1,9 @@
 import type { HousingBlock, HousingBlockType } from '../model/housingDetail';
 
-type StepItem = Extract<HousingBlock, { type: typeof HousingBlockType.STEPS }>['items'][number];
+export type StepItem = Extract<
+  HousingBlock,
+  { type: typeof HousingBlockType.STEPS }
+>['items'][number];
 
 /** `부터`는 뒤에 끝나는 날이나 시각이 `까지`로 적혀 있어야 닫힌 기간이다. */
 const OPEN_FROM = /부터(?![^까]*\d[^까]{0,12}까지)/;
@@ -58,4 +61,12 @@ export function splitSteps(items: StepItem[], today: string) {
     return last !== null && last < today;
   };
   return { past: items.filter(isPast), rest: items.filter((item) => !isPast(item)) };
+}
+
+/** 신청이 끝난 뒤에 남은 일정. 확실히 읽히고 아직 지나지 않은 것만 남긴다. */
+export function upcomingSteps(items: StepItem[], today: string) {
+  return items.filter(({ when }) => {
+    const last = readLastDate(when);
+    return last !== null && last >= today;
+  });
 }

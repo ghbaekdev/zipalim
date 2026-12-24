@@ -21,6 +21,13 @@ export const NoticeState = {
 } as const;
 export type NoticeState = (typeof NoticeState)[keyof typeof NoticeState];
 
+type EndedState = typeof NoticeState.CLOSED | typeof NoticeState.LIKELY_CLOSED;
+
+/** 신청이 끝났거나 끝났을 가능성이 큰 공고 */
+export function isEnded(state: NoticeState): state is EndedState {
+  return state === NoticeState.CLOSED || state === NoticeState.LIKELY_CLOSED;
+}
+
 const ROLLING_WORD = '선착순';
 const ROLLING_SECTIONS: HousingSectionId[] = [
   HousingSectionId.SCHEDULE,

@@ -6,11 +6,13 @@ import Button from '@/shared/ui/Button';
 import DetailCard from '@/shared/ui/DetailCard';
 
 const CHECK_OFFICIAL = '금액, 신청 자격, 필요한 서류는 공식 공고문에서 확인해 주세요.';
-const ENDED = { title: '공고 상세', body: '자세한 내용은 공식 공고문에서 확인해 주세요.' };
 
-/** 상세가 있어야 하는 ACTIVE를 뺀 상태별 안내 */
+/** 상세가 있어야 하는 ACTIVE와, 머리에서 이미 알리는 마감을 뺀 상태별 안내 */
 const messages: Record<
-  Exclude<NoticeState, typeof NoticeState.ACTIVE>,
+  Exclude<
+    NoticeState,
+    typeof NoticeState.ACTIVE | typeof NoticeState.CLOSED | typeof NoticeState.LIKELY_CLOSED
+  >,
   { title: string; body: string }
 > = {
   [NoticeState.PREPARING]: { title: '공고문을 정리하고 있어요', body: CHECK_OFFICIAL },
@@ -27,8 +29,6 @@ const messages: Record<
     title: '공고 상세를 불러오지 못했어요',
     body: '새로고침해 주세요.',
   },
-  [NoticeState.CLOSED]: ENDED,
-  [NoticeState.LIKELY_CLOSED]: ENDED,
 };
 
 const buttonClass =
@@ -46,7 +46,6 @@ type Props = {
 export default function NoticeStateCard({ state, officialUrl, listPath }: Props) {
   const { title, body } = messages[state];
   const cancelled = state === NoticeState.CANCELLED;
-  const ended = state === NoticeState.CLOSED || state === NoticeState.LIKELY_CLOSED;
   return (
     <DetailCard id="detail-pending" title={title}>
       <p className="text-hub-muted mt-2 leading-relaxed">{body}</p>
@@ -55,7 +54,7 @@ export default function NoticeStateCard({ state, officialUrl, listPath }: Props)
           <Link href={listPath}>다른 공고 보기</Link>
         </Button>
       )}
-      {!cancelled && !ended && officialUrl && (
+      {!cancelled && officialUrl && (
         <Button asChild className={buttonClass}>
           <a href={officialUrl} target="_blank" rel="noreferrer">
             공식 공고 보기

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { noticePeriod } from './noticePeriod.ts';
+import { endedPeriod, noticePeriod } from './noticePeriod.ts';
+import { NoticeState } from './noticeState.ts';
 
 const notice = (fields) => ({
   slug: 'gh-1',
@@ -75,6 +76,33 @@ test('a closed rolling notice no longer says it takes applications without a dea
   const sale = notice({ title: '선착순 분양', startsOn: '2026-08-12', endsOn: '2026-12-20' });
   assert.deepEqual(noticePeriod(sale, detail(), at('2026-12-24T12:00')), {
     text: '2026.08.12(수) ~ 12.20(일)',
+    badge: null,
+  });
+});
+
+test('a closed notice says so with its past period and no badge', () => {
+  assert.deepEqual(endedPeriod(notice(), detail(), NoticeState.CLOSED), {
+    title: '신청이 끝난 공고예요',
+    text: '신청 기간 2026.12.10(목) ~ 12.16(수)',
+    badge: null,
+  });
+  // 상세가 없거나 선착순이던 공고도 같다.
+  assert.equal(endedPeriod(notice(), null, NoticeState.CLOSED).text.includes('12.16(수)'), true);
+  // 시작일을 모르면 끝난 날만 적는다.
+  const undated = notice({ startsOn: null });
+  assert.equal(endedPeriod(undated, null, NoticeState.CLOSED).text, '신청 기간 2026.12.16(수)까지');
+  const rolling = notice({ title: '선착순 분양', startsOn: null });
+  assert.doesNotMatch(
+    JSON.stringify(endedPeriod(rolling, detail(), NoticeState.CLOSED)),
+    /선착순|마감일 없음/,
+  );
+});
+
+test('an old notice without dates does not claim that it is closed', () => {
+  const old = notice({ announceDate: '2026-08-21', startsOn: null, endsOn: null });
+  assert.deepEqual(endedPeriod(old, null, NoticeState.LIKELY_CLOSED), {
+    title: '신청이 끝났을 가능성이 커요',
+    text: '2026.8.21에 나온 공고예요. 정확한 접수일은 공식 공고에서 확인하세요.',
     badge: null,
   });
 });

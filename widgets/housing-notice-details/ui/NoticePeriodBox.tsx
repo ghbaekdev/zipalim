@@ -1,13 +1,18 @@
+import type { NoticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
+
 import { cn } from '@/shared/lib/cn';
 
+import ClosedNoticeCard from './ClosedNoticeCard';
+
 type Props = {
-  /** badge는 'D-4', '선착순' 같은 말. 없으면 null */
-  period: { text: string; badge: string | null };
+  period: NoticePeriod;
   className?: string;
 };
 
 /** 신청 기간과 남은 날. 좁은 화면은 머리에, 넓은 화면은 신청 버튼 위에 둔다. */
 export default function NoticePeriodBox({ period, className }: Props) {
+  if (period.title)
+    return <ClosedNoticeCard title={period.title} text={period.text} className={className} />;
   return (
     <dl
       className={cn(

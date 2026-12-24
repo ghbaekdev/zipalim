@@ -1,14 +1,21 @@
 import type { ReactNode } from 'react';
 
+import type { NoticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
+
+import { cn } from '@/shared/lib/cn';
 import Button from '@/shared/ui/Button';
 
+import type { NoticeLink } from '../lib/noticeLinks';
+import NoticeLinkButton from './NoticeLinkButton';
 import NoticePeriodBox from './NoticePeriodBox';
 
 type Props = {
   /** 취소·정정 중인 공고면 null */
-  period: { text: string; badge: string | null } | null;
-  /** 신청을 권하지 않는 공고면 muted */
-  official?: { url: string; label: string; muted?: boolean };
+  period: NoticePeriod | null;
+  /** 신청이나 이 공고에서 할 일 하나 */
+  main?: ReactNode;
+  /** main이 공식 공고가 아닐 때 그 아래에 두는 공식 공고 */
+  side?: NoticeLink | null;
   /** 공고문 PDF. 기관이 HWP로만 올려 우리가 바꾼 사본이면 converted */
   original?: { url: string; converted?: boolean };
   /** 저장과 공유. 좁은 화면에서는 하단 막대(NoticeActionBar)가 대신한다. */
@@ -20,7 +27,8 @@ type Props = {
 /** 머리 옆(좁은 화면은 아래)의 신청 버튼 묶음 */
 export default function NoticeActions({
   period,
-  official,
+  main,
+  side,
   original,
   controls,
   mapLink,
@@ -32,23 +40,22 @@ export default function NoticeActions({
       className="hub-card grid content-start gap-2 p-5 sm:px-8 lg:px-5"
     >
       {period && <NoticePeriodBox period={period} className="max-lg:hidden" />}
-      <div className="flex gap-2 empty:hidden">
-        {official && (
-          <Button
-            asChild
-            variant={official.muted ? 'secondary' : 'primary'}
-            className="flex min-h-13 flex-1 items-center justify-center rounded-[0.875rem] px-4 text-center font-bold"
-          >
-            <a href={official.url} target="_blank" rel="noreferrer">
-              {official.label}
-            </a>
-          </Button>
+      <div
+        className={cn('flex gap-2 empty:hidden', side && 'flex-wrap [&>:first-child]:basis-full')}
+      >
+        {main}
+        {side && (
+          <NoticeLinkButton link={side} variant="secondary" className="text-sm font-semibold" />
         )}
         {original && (
           <Button
             asChild
             variant="secondary"
-            className="flex min-h-13 items-center justify-center rounded-[0.875rem] px-4 text-sm font-semibold max-sm:hidden sm:max-lg:px-8"
+            className={cn(
+              'flex min-h-13 items-center justify-center rounded-[0.875rem] px-4 text-sm font-semibold sm:max-lg:px-8',
+              // 끝난 공고가 아니면 좁은 화면에서는 하단 막대가 원문을 연다.
+              !period?.title && 'max-sm:hidden',
+            )}
           >
             <a href={original.url} target="_blank" rel="noreferrer">
               {original.converted ? 'PDF 변환본' : '원문 보기'}

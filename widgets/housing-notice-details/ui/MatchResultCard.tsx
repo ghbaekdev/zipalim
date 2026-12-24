@@ -36,6 +36,8 @@ type Props = {
   /** 항목의 원문 위치를 모를 때 여는 공고문. 공고문도 없으면 null */
   noticeHref: string | null;
   alertControl?: ReactNode;
+  /** 판정과 따로 알릴 말 */
+  warning?: ReactNode;
 };
 
 const actionClass =
@@ -76,6 +78,7 @@ export default function MatchResultCard({
   documents,
   noticeHref,
   alertControl,
+  warning,
 }: Props) {
   const { tone, title, description, action, items, region } = matchSummary(assessment, {
     upcoming,
@@ -126,6 +129,7 @@ export default function MatchResultCard({
         )}
       </div>
       <div className="px-5 pt-2 pb-3 sm:px-8 sm:pb-5 lg:px-5 lg:pb-3">
+        {warning}
         {items.length > 0 && (
           <ul className="divide-hub-canvas divide-y">
             {items.map((item) => (

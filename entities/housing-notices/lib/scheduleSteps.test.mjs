@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { readLastDate, splitSteps } from './scheduleSteps.ts';
+import { readLastDate, splitSteps, upcomingSteps } from './scheduleSteps.ts';
 
 const reads = (cases) => {
   for (const [when, date] of cases) assert.equal(readLastDate(when), date, when);
@@ -117,4 +117,17 @@ test('folds away only the steps that certainly ended before today', () => {
     past: [items[1], items[3]],
     rest: [items[0], items[2], items[4]],
   });
+});
+
+test('after closing keeps only the steps that certainly end today or later', () => {
+  const step = (label, when) => ({ label, when });
+  const items = [
+    step('접수', '2026.12.14.(월) ~ 12.16.(수)'),
+    step('서류', '2026.12.24.(목)'),
+    step('발표', '2027.04.14.(수) 17:00 이후'),
+    step('계약', '개별 안내'),
+    step('입주', '2027년 6월 예정'),
+  ];
+  assert.deepEqual(upcomingSteps(items, '2026-12-24'), [items[1], items[2]]);
+  assert.deepEqual(upcomingSteps(items, '2027-05-01'), []);
 });

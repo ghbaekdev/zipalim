@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { housingDocumentVersion } from '../../../entities/housing-notices/lib/housingDocuments.ts';
+import { similarNotices } from './similarNotices.ts';
+
+const now = Date.parse('2026-12-24T12:00:00+09:00');
+const notice = (slug, fields = {}) => ({
+  slug,
+  kind: '임대',
+  title: slug,
+  supplier: 'SH',
+  supplyType: '행복주택',
+  noticeStatus: '',
+  regions: ['서울특별시 중랑구'],
+  announceDate: '2026-12-20',
+  startsOn: '2026-12-23',
+  endsOn: '2026-12-30',
+  officialUrl: null,
+  pdfStatus: 'parsed',
+  pdfUrl: `https://example.com/${slug}.pdf`,
+  pdfHash: slug.padEnd(64, '0'),
+  ...fields,
+});
+const facts = (fields = {}) => ({
+  tenure: '월세',
+  regions: [{ sido: '서울특별시', sigungu: '중랑구' }],
+  targetGroups: ['신혼부부'],
+  application: { opensAt: null, closesAt: null, methods: [] },
+  homelessRequired: false,
+  subscriptionAccount: { required: false, minPayments: null },
+  income: [],
+  assets: [],
+  ageRange: null,
+  marriage: null,
+  residency: null,
+  costs: {
+    depositMinKrw: 20_250_000,
+    depositMaxKrw: 30_000_000,
+    monthlyRentMinKrw: 264_000,
+    monthlyRentMaxKrw: 264_000,
+    salePriceMinKrw: null,
+    salePriceMaxKrw: null,
+  },
+  ...fields,
+});
+const row = (item, fields) => ({
+  notice_slug: item.slug,
+  document_version: housingDocumentVersion(item),
+  organized_at: '2026-12-21',
+  facts: facts(fields),
+});
+const current = {
+  slug: 'current',
+  kind: '임대',
+  regions: ['서울특별시|중랑구'],
+  targets: ['신혼부부'],
+};
+const find = (catalog, details = [], input = {}) =>
+  similarNotices({ current, catalog, details, profile: null, forCouple: true, now, ...input });
+const slugs = (...args) => find(...args).map(({ href }) => href.replace('/housing/', ''));
+
+const busan = { regions: ['부산광역시 중구'] };
+const busanFacts = { regions: [{ sido: '부산광역시', sigungu: '중구' }] };
+
+test('sorts by target, then district, province, kind and the earlier deadline', () => {
+  const target = notice('target-elsewhere', busan);
+  const province = notice('target-province', { regions: ['서울특별시 강남구'] });
+  const district = notice('target-district');
+  const regionOnly = notice('district-only');
+  const details = [
+    row(target, busanFacts),
+    row(province, { regions: [{ sido: '서울특별시', sigungu: '강남구' }] }),
+    row(district),
+  ];
+  assert.deepEqual(slugs([regionOnly, target, province, district], details), [
+    'target-district',
+    'target-province',
+    'target-elsewhere',
+  ]);
+  assert.deepEqual(
+    slugs([
+      notice('sale', { kind: '분양' }),
+      notice('late'),
+      notice('soon', { endsOn: '2026-12-26' }),
+    ]),
+    ['soon', 'late', 'sale'],
+  );
+});
+
+test('returns at most three and an empty list when nothing fits', () => {
+  assert.equal(find(['a', 'b', 'c', 'd'].map((slug) => notice(slug))).length, 3);
+  assert.deepEqual(find([]), []);
+});
+
+test('unknown regions and targets are not a match', () => {
+  const other = notice('other', busan);
+  assert.deepEqual(slugs([other, notice('no-region', { regions: [] })]), []);
+  assert.deepEqual(slugs([other], [row(other, { ...busanFacts, targetGroups: ['청년'] })]), []);
+  const etc = { ...current, regions: [], targets: ['기타'] };
+  assert.deepEqual(
+    slugs([other], [row(other, { ...busanFacts, targetGroups: ['기타'] })], { current: etc }),
+    [],
+  );
+  const nationwide = { ...current, regions: ['전국'], targets: [] };
+  assert.deepEqual(slugs([notice('all', { regions: ['전국'] })], [], { current: nationwide }), []);
+});
+
+test('leaves out itself and notices that are closed, unsettled, duplicate or cancelled', () => {
+  assert.deepEqual(
+    slugs([
+      notice('current'),
+      notice('closed', { endsOn: '2026-12-23' }),
+      notice('undated', { startsOn: null, endsOn: null }),
+      notice('duplicate', { duplicateOf: 'upcoming' }),
+      notice('cancelled', { pdfStatus: 'cancelled' }),
+      notice('correcting', { pdfStatus: 'correction_pending' }),
+      notice('upcoming', { startsOn: '2027-01-04', endsOn: '2027-01-06' }),
+    ]),
+    ['upcoming'],
+  );
+});
+
+test('reads the application dates from the document when the catalog has none', () => {
+  const undated = notice('sh', { startsOn: null, endsOn: null });
+  const application = { opensAt: '2027-01-04T10:00', closesAt: '2027-01-06T17:00', methods: [] };
+  const [item] = find([undated], [row(undated, { application })]);
+  assert.equal(item.badge, 'D-11');
+  // 정정으로 원문이 바뀌면 옛 상세를 쓰지 않는다.
+  const stale = { ...row(undated, { application }), document_version: 'old' };
+  assert.deepEqual(find([undated], [stale]), []);
+});
+
+test('drops what the saved conditions rule out but keeps what they cannot decide', () => {
+  const owned = notice('homeless-only');
+  const unknown = notice('unknown');
+  const profile = {
+    desired_regions: [],
+    marriage_status: 'married',
+    housing_conditions: { householdHomeOwnership: 'owned' },
+  };
+  assert.deepEqual(slugs([owned, unknown], [row(owned, { homelessRequired: true })], { profile }), [
+    'unknown',
+  ]);
+});
+
+test('leaves out singles-only notices for a couple only', () => {
+  const single = notice('single');
+  const details = [
+    row(single, { marriage: { maxYears: null, includesEngaged: null, unmarriedRequired: true } }),
+  ];
+  assert.deepEqual(slugs([single], details), []);
+  assert.deepEqual(slugs([single], details, { forCouple: false }), ['single']);
+});
+
+test('describes a notice with only the amounts it knows', () => {
+  const known = notice('known', { regions: ['서울특별시 중랑구', '서울특별시 강남구'] });
+  const [item] = find([known], [row(known)]);
+  assert.deepEqual(item, {
+    href: '/housing/known',
+    title: 'known',
+    meta: 'SH · 서울특별시 중랑구',
+    price: '보증금 2,025만원부터 · 월 26만 4,000원',
+    badge: 'D-6',
+  });
+  const price = (fields) => find([known], [row(known, fields)])[0].price;
+  const costs = facts().costs;
+  assert.equal(
+    price({ tenure: '전세', costs: { ...costs, monthlyRentMinKrw: 0, monthlyRentMaxKrw: 0 } }),
+    '전세 2,025만원부터',
+  );
+  assert.equal(price({ costs: { ...costs, depositMinKrw: null } }), '월 26만 4,000원');
+  assert.equal(
+    price({ tenure: '분양', costs: { ...costs, salePriceMinKrw: 550_000_000 } }),
+    '분양가 5억 5,000만원부터',
+  );
+  assert.equal(find([known])[0].price, null);
+});

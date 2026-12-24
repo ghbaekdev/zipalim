@@ -5,16 +5,20 @@ import { areaPrices } from '@/widgets/housing-notice-details/lib/areaPrices';
 import { eligibilityPoints } from '@/widgets/housing-notice-details/lib/eligibilityPoints';
 import { housingDetailToc } from '@/widgets/housing-notice-details/lib/housingDetailToc';
 import { middleAdIndex } from '@/widgets/housing-notice-details/lib/middleAdIndex';
+import { noticeLinks } from '@/widgets/housing-notice-details/lib/noticeLinks';
 import {
   questionGroups,
   withFactGroups,
 } from '@/widgets/housing-notice-details/lib/questionGroups';
 import HousingSourceLink from '@/widgets/housing-notice-details/ui/HousingSourceLink';
 import NoticeActions from '@/widgets/housing-notice-details/ui/NoticeActions';
+import NoticeBodyFold from '@/widgets/housing-notice-details/ui/NoticeBodyFold';
 import NoticeHero from '@/widgets/housing-notice-details/ui/NoticeHero';
+import NoticeLinkButton from '@/widgets/housing-notice-details/ui/NoticeLinkButton';
 import NoticeStateCard from '@/widgets/housing-notice-details/ui/NoticeStateCard';
 import NoticeSummaryCard from '@/widgets/housing-notice-details/ui/NoticeSummaryCard';
 import QuestionGroups from '@/widgets/housing-notice-details/ui/QuestionGroups';
+import RemainingStepsCard from '@/widgets/housing-notice-details/ui/RemainingStepsCard';
 import SectionBlocks from '@/widgets/housing-notice-details/ui/SectionBlocks';
 import NoticeActionBar from '@/widgets/housing-notice-headers/ui/NoticeActionBar';
 
@@ -25,7 +29,9 @@ import RentConversionCard from '@/features/rent-conversions/ui/RentConversionCar
 import { formatHousingLocations } from '@/entities/housing-notices/lib/formatHousingLocations';
 import { housingDocuments } from '@/entities/housing-notices/lib/housingDocuments';
 import { mergeTieredUnits } from '@/entities/housing-notices/lib/mergeTieredUnits';
-import { NoticeState } from '@/entities/housing-notices/lib/noticeState';
+import type { NoticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
+import { isEnded, NoticeState } from '@/entities/housing-notices/lib/noticeState';
+import type { StepItem } from '@/entities/housing-notices/lib/scheduleSteps';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import { ApplicationMethod } from '@/entities/housing-notices/model/housingDetail';
 import type { HousingDetail } from '@/entities/housing-notices/model/housingDetail';
@@ -45,7 +51,7 @@ type Props = {
   state: NoticeState;
   applicationStatus: ApplicationStatus;
   /** 신청 기간과 배지. 취소·정정 중인 공고면 null */
-  period: { text: string; badge: string | null } | null;
+  period: NoticePeriod | null;
   /** 이 공고가 속한 목록 */
   listPath: '/housing' | '/housing/sales';
   backLink: ReactNode;
@@ -65,6 +71,19 @@ type Props = {
   matchAndFinder?: ReactNode;
   /** "어떤 집이고, 얼마인가요?"에 넣을 주택 위치 미리보기 */
   locationPreview?: ReactNode;
+  /** 끝난 공고에서 권하는 새 회차와 비슷한 공고 */
+  alternatives?: ReactNode;
+  /** 끝난 공고에 신청한 사람이 볼 남은 일정 */
+  remainingSteps?: StepItem[];
+  /** 미혼만 신청하는 공고에서 보는 사람에 따라 달라지는 자리. 다른 공고면 비운다. */
+  singlesOnly?: {
+    /** 기혼이면 내 조건 카드를 대신하는 카드 */
+    card: ReactNode;
+    /** 조건이 없으면 요약 앞에 두는 한 줄 */
+    note: ReactNode;
+    /** 기혼이면 큰 버튼을 다른 공고로 바꾼다. */
+    replaceAction: (action: ReactNode, className?: string) => ReactNode;
+  };
   benefitControl: ReactNode;
 };
 
@@ -84,6 +103,9 @@ export default function HousingNoticeCatalogView({
   figures,
   matchAndFinder,
   locationPreview,
+  alternatives,
+  remainingSteps = [],
+  singlesOnly,
   benefitControl,
 }: Props) {
   const { summary: region, locations } = formatHousingLocations(
@@ -94,27 +116,85 @@ export default function HousingNoticeCatalogView({
   const online =
     applicationStatus !== ApplicationStatus.CLOSED &&
     detail?.facts.application.methods.includes(ApplicationMethod.ONLINE);
-  const official = officialUrl
-    ? {
-        url: officialUrl,
-        label: online ? '온라인 신청' : '공식 공고 보기',
-        muted: state === NoticeState.CANCELLED,
-      }
-    : undefined;
   const documents = housingDocuments(notice);
-  const [pdf] = documents;
-  const content = detail && detailContent(detail, { hasPreview: Boolean(locationPreview) });
+  const original = documents[0] && { url: documents[0].url, converted: notice.pdfConverted };
+  const ended = isEnded(state);
+  const content =
+    detail &&
+    detailContent(detail, { hasPreview: Boolean(locationPreview), hasConversion: !ended });
+  const { main, side, bar } = noticeLinks({
+    state,
+    officialUrl,
+    pdf: original ?? null,
+    online: Boolean(online),
+    listPath,
+  });
+  const replaceAction = singlesOnly?.replaceAction ?? ((action: ReactNode) => action);
+  // 막대의 아이콘 버튼에 주는 회색 바탕이 링크에도 걸려 파란 바탕을 다시 정한다.
+  const barClass = 'bg-primary!';
   const sources = new Map(
     (notice.aliases ?? []).flatMap(({ slug, officialUrl: url }) =>
       url && url !== officialUrl ? [[url, slug] as const] : [],
     ),
   );
 
+  const foldTitle = ended ? '지난 공고 내용 보기' : singlesOnly && '공고 내용 보기';
+  const groups = detail && content && (
+    <>
+      <QuestionGroups
+        groups={content.groups}
+        documents={documents}
+        points={content.points}
+        prices={content.prices}
+        locationPreview={locationPreview}
+        rentConversion={
+          content.conversion && (
+            <RentConversionCard
+              conversion={content.conversion}
+              source={
+                detail.facts.conversion?.source && (
+                  <HousingSourceLink
+                    source={detail.facts.conversion.source}
+                    documents={documents}
+                  />
+                )
+              }
+            />
+          )
+        }
+        middleAd={
+          // 접힌 자리에서는 광고가 보이지 않는다.
+          !foldTitle && (
+            <AdSlot placement={AdPlacement.DETAIL_MIDDLE} className="min-[97rem]:hidden" />
+          )
+        }
+        middleAdIndex={middleAdIndex(content.groups)}
+      />
+      {detail.unresolved.length > 0 && (
+        <DetailCard id="detail-unresolved" title="공고문에서 확인하지 못한 내용">
+          <ul className="mt-3 list-disc space-y-1.5 pl-5 leading-relaxed">
+            {detail.unresolved.map((item, index) => (
+              <li key={index}>{item}</li>
+            ))}
+          </ul>
+        </DetailCard>
+      )}
+    </>
+  );
+  const body =
+    groups && foldTitle ? (
+      <NoticeBodyFold title={foldTitle} foldsForCouples={!ended}>
+        {groups}
+      </NoticeBodyFold>
+    ) : (
+      groups
+    );
+
   return (
-    <main data-action-bar data-page-tabs={content && ''} className="hub-page">
+    <main data-action-bar data-page-tabs={content && !ended ? '' : undefined} className="hub-page">
       <div className="hub-notice hub-page-content sm:pt-6">
         <div className="mb-1 px-1">{backLink}</div>
-        <article className="relative grid min-w-0 gap-3 sm:gap-4">
+        <article className="group/notice relative grid min-w-0 gap-3 sm:gap-4">
           <div className="hub-notice-head">
             <NoticeHero
               title={notice.title}
@@ -123,7 +203,9 @@ export default function HousingNoticeCatalogView({
               status={
                 state === NoticeState.CANCELLED || state === NoticeState.CORRECTING
                   ? myhomePdfLabels[notice.pdfStatus]
-                  : applicationStatus
+                  : state === NoticeState.LIKELY_CLOSED
+                    ? '지난 공고'
+                    : applicationStatus
               }
               metadata={[
                 notice.supplier,
@@ -170,70 +252,44 @@ export default function HousingNoticeCatalogView({
             </NoticeHero>
             <NoticeActions
               period={period}
-              official={official}
-              original={pdf && { url: pdf.url, converted: notice.pdfConverted }}
+              main={replaceAction(
+                main && (
+                  <NoticeLinkButton
+                    link={main}
+                    variant={state === NoticeState.CANCELLED ? 'secondary' : 'primary'}
+                  />
+                ),
+              )}
+              side={side}
+              original={original}
               controls={controls}
               mapLink={mapLink}
               calendarLink={calendarLink}
             />
           </div>
-          {detail && content && (
-            <PageTabs
-              label="공고 목차"
-              items={housingDetailToc(content.groups, { homeFinder: isHomeFinderTarget(detail) })}
-            />
+          {detail && content && !ended && (
+            // 기혼인 사람에게 공고 내용을 접어 보여주면 탭도 뺀다.
+            <div className="contents group-has-[[data-couple-blocked]]/notice:hidden">
+              <PageTabs
+                label="공고 목차"
+                items={housingDetailToc(content.groups, { homeFinder: isHomeFinderTarget(detail) })}
+              />
+            </div>
           )}
           <div className="hub-notice-body">
-            <div data-area="summary" className="min-w-0">
+            {alternatives}
+            {remainingSteps.length > 0 && <RemainingStepsCard steps={remainingSteps} />}
+            {singlesOnly?.card}
+            <div data-area="summary" className="grid min-w-0 gap-3 empty:hidden sm:gap-4">
+              {singlesOnly?.note}
               {detail && <NoticeSummaryCard summary={detail.summary} />}
-              {!detail && state !== NoticeState.ACTIVE && (
+              {!detail && state !== NoticeState.ACTIVE && !isEnded(state) && (
                 <NoticeStateCard state={state} officialUrl={officialUrl} listPath={listPath} />
               )}
             </div>
             {matchAndFinder}
             <div data-area="rest" className="grid min-w-0 content-start gap-3 sm:gap-4">
-              {detail && content && (
-                <>
-                  <QuestionGroups
-                    groups={content.groups}
-                    documents={documents}
-                    points={content.points}
-                    prices={content.prices}
-                    locationPreview={locationPreview}
-                    rentConversion={
-                      content.conversion && (
-                        <RentConversionCard
-                          conversion={content.conversion}
-                          source={
-                            detail.facts.conversion?.source && (
-                              <HousingSourceLink
-                                source={detail.facts.conversion.source}
-                                documents={documents}
-                              />
-                            )
-                          }
-                        />
-                      )
-                    }
-                    middleAd={
-                      <AdSlot
-                        placement={AdPlacement.DETAIL_MIDDLE}
-                        className="min-[97rem]:hidden"
-                      />
-                    }
-                    middleAdIndex={middleAdIndex(content.groups)}
-                  />
-                  {detail.unresolved.length > 0 && (
-                    <DetailCard id="detail-unresolved" title="공고문에서 확인하지 못한 내용">
-                      <ul className="mt-3 list-disc space-y-1.5 pl-5 leading-relaxed">
-                        {detail.unresolved.map((item, index) => (
-                          <li key={index}>{item}</li>
-                        ))}
-                      </ul>
-                    </DetailCard>
-                  )}
-                </>
-              )}
+              {body}
               {benefitControl}
               {content?.contact && (
                 <DetailCard
@@ -269,11 +325,10 @@ export default function HousingNoticeCatalogView({
       </div>
       <NoticeActionBar
         controls={barControls}
-        original={
-          pdf
-            ? { url: pdf.url, label: notice.pdfConverted ? 'PDF 변환본 보기' : '원문 보기' }
-            : official
-        }
+        action={replaceAction(
+          bar && <NoticeLinkButton link={bar} className={barClass} />,
+          barClass,
+        )}
       />
       <OpenHashTarget />
     </main>
@@ -281,11 +336,14 @@ export default function HousingNoticeCatalogView({
 }
 
 /** 상세에서 뽑아 탭과 본문이 함께 쓰는 값 */
-function detailContent(detail: HousingDetail, { hasPreview }: { hasPreview: boolean }) {
+function detailContent(
+  detail: HousingDetail,
+  { hasPreview, hasConversion }: { hasPreview: boolean; hasConversion: boolean },
+) {
   // 규격 2 이전에 정리한 상세에는 locations가 없다.
   const points = eligibilityPoints(detail.facts);
   const prices = areaPrices(detail, mergeTieredUnits(detail.locations ?? []));
-  const conversion = toRentConversion(detail);
+  const conversion = hasConversion ? toRentConversion(detail) : null;
   const { groups, contact } = questionGroups(detail.sections);
   return {
     points,

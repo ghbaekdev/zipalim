@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import type { NoticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 
 import Badge from '@/shared/ui/Badge';
@@ -15,7 +16,7 @@ type Props = {
   metadata: string;
   announceDate: string | null;
   /** 취소·정정 중인 공고면 null */
-  period: { text: string; badge: string | null } | null;
+  period: NoticePeriod | null;
   /** 보증금·월세·면적·모집. 상세가 없으면 비운다. */
   figures?: ReactNode;
   /** 내 조건 한 줄 */

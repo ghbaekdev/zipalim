@@ -10,10 +10,15 @@ import HousingBenefitResults from '@/widgets/benefit-results/ui/HousingBenefitRe
 import LocationPreview from '@/widgets/housing-map-panels/ui/LocationPreview';
 import { assessmentSources } from '@/widgets/housing-notice-details/lib/assessmentSources';
 import { noticeFigures as toNoticeFigures } from '@/widgets/housing-notice-details/lib/noticeFigures';
+import CloseNoticeBody from '@/widgets/housing-notice-details/ui/CloseNoticeBody';
 import FigureList from '@/widgets/housing-notice-details/ui/FigureList';
 import HousingAssessmentPanel from '@/widgets/housing-notice-details/ui/HousingAssessmentPanel';
+import HousingSourceLink from '@/widgets/housing-notice-details/ui/HousingSourceLink';
 import MatchAndFinder from '@/widgets/housing-notice-details/ui/MatchAndFinder';
 import MatchHeadline from '@/widgets/housing-notice-details/ui/MatchHeadline';
+import NoticeLinkButton from '@/widgets/housing-notice-details/ui/NoticeLinkButton';
+import SinglesOnlyCard from '@/widgets/housing-notice-details/ui/SinglesOnlyCard';
+import SinglesOnlyNote from '@/widgets/housing-notice-details/ui/SinglesOnlyNote';
 
 import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
 import { preferredRegions } from '@/features/home-finder/lib/preferredRegions';
@@ -42,6 +47,9 @@ import { toRentConversion } from '@/features/rent-conversions/lib/toRentConversi
 import { RentConversionKind } from '@/features/rent-conversions/model/rentConversion';
 import { saleSearchParams } from '@/features/sale-filters/lib/saleSearchParams';
 import SaveNoticeButton from '@/features/saved-housing-notices/ui/SaveNoticeButton';
+import { openAlternatives } from '@/features/similar-notices/lib/openAlternatives';
+import NextEditionCard from '@/features/similar-notices/ui/NextEditionCard';
+import SimilarNoticeList from '@/features/similar-notices/ui/SimilarNoticeList';
 
 import { isWithdrawalPending } from '@/entities/account-withdrawals/api/isWithdrawalPending';
 import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
@@ -60,15 +68,18 @@ import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDeta
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getMyhomeNotice } from '@/entities/housing-notices/api/getMyhomeNotice';
 import { assessHousingNotice } from '@/entities/housing-notices/lib/assessHousingNotice';
+import { CoupleAccess, coupleAccess } from '@/entities/housing-notices/lib/coupleAccess';
 import { formatHousingPeriod } from '@/entities/housing-notices/lib/formatHousingFacts';
 import { housingApplicationStatus } from '@/entities/housing-notices/lib/housingApplicationPeriod';
 import { housingDocuments } from '@/entities/housing-notices/lib/housingDocuments';
 import { housingNoticeJsonLd } from '@/entities/housing-notices/lib/housingNoticeJsonLd';
 import { isHousingDetailTarget } from '@/entities/housing-notices/lib/isHousingDetailTarget';
 import { mergeTieredUnits } from '@/entities/housing-notices/lib/mergeTieredUnits';
-import { noticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
-import { NoticeState, noticeState } from '@/entities/housing-notices/lib/noticeState';
+import { endedPeriod, noticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
+import { isEnded, NoticeState, noticeState } from '@/entities/housing-notices/lib/noticeState';
+import { upcomingSteps } from '@/entities/housing-notices/lib/scheduleSteps';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
+import { HousingBlockType, HousingSectionId } from '@/entities/housing-notices/model/housingDetail';
 import type { HousingDetail, HousingFacts } from '@/entities/housing-notices/model/housingDetail';
 import { AssessmentKey } from '@/entities/housing-notices/model/housingNotice';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
@@ -136,11 +147,19 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
     (state === NoticeState.CORRECTING && isHousingDetailTarget(notice, null, now));
   // 취소·정정 중인 공고의 기간은 옛 값일 수 있어 보여주지 않는다.
   const period =
-    cancelled || state === NoticeState.CORRECTING ? null : noticePeriod(notice, detail, now);
-  const hasFinder = detail !== undefined && isHomeFinderTarget(detail);
+    cancelled || state === NoticeState.CORRECTING
+      ? null
+      : isEnded(state)
+        ? endedPeriod(notice, detail, state)
+        : noticePeriod(notice, detail, now);
+  const hasFinder = detail !== undefined && !isEnded(state) && isHomeFinderTarget(detail);
+  const singlesOnly = comparable && detail?.facts.marriage?.unmarriedRequired === true;
   const share = {
     title: notice.title,
-    period: formatHousingPeriod(notice, detail?.facts) && period?.text,
+    period:
+      period &&
+      formatHousingPeriod(notice, detail?.facts) &&
+      noticePeriod(notice, detail, now).text,
     path: canonicalHousingNoticePath(notice),
     appKey: process.env.KAKAO_JAVASCRIPT_KEY,
   };
@@ -268,9 +287,141 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
             </Suspense>
           )
         }
+        alternatives={
+          isEnded(state) && (
+            <Suspense fallback={<AlternativesLoading />}>
+              <NoticeAlternatives notice={notice} facts={detail?.facts} withNextEdition now={now} />
+            </Suspense>
+          )
+        }
+        remainingSteps={state === NoticeState.CLOSED ? remainingSteps(detail, now) : []}
+        singlesOnly={
+          singlesOnly
+            ? {
+                card: (
+                  <Suspense>
+                    <NoticeSinglesOnly notice={notice} facts={detail.facts} now={now} />
+                  </Suspense>
+                ),
+                // 조건이 없는 사람이 가장 많아 먼저 보내고, 필요 없는 사람에게서 뺀다.
+                note: (
+                  <Suspense fallback={<SinglesOnlyNote />}>
+                    <NoticeSinglesNote facts={detail.facts} />
+                  </Suspense>
+                ),
+                replaceAction: (action, className) => (
+                  <Suspense fallback={<Skeleton className="h-13 flex-1 rounded-[0.875rem]" />}>
+                    <NoticeCoupleAction notice={notice} facts={detail.facts} className={className}>
+                      {action}
+                    </NoticeCoupleAction>
+                  </Suspense>
+                ),
+              }
+            : undefined
+        }
         benefitControl={benefitControl}
       />
     </>
+  );
+}
+
+/** 신청이 끝난 뒤의 발표·계약처럼 확실히 읽히는 일정 */
+function remainingSteps(detail: HousingDetail | undefined, now: number) {
+  const schedule = detail?.sections.find(({ id }) => id === HousingSectionId.SCHEDULE);
+  const steps = schedule?.blocks.flatMap((block) =>
+    block.type === HousingBlockType.STEPS ? block.items : [],
+  );
+  return upcomingSteps(steps ?? [], koreanToday(now));
+}
+
+function AlternativesLoading() {
+  return (
+    <div className="hub-card hub-card-body">
+      <LoadingSkeleton variant="preview" rows={3} label="비슷한 공고를 찾는 중이에요." />
+    </div>
+  );
+}
+
+type NoticeAlternativesProps = {
+  notice: MyhomeCatalogItem;
+  facts: HousingFacts | undefined;
+  /** 회차만 다른 새 공고를 먼저 보여줄지 */
+  withNextEdition?: boolean;
+  now: number;
+};
+
+/** 신청할 수 없는 공고에서 대신 볼 공고. 목록을 읽지 못하면 목록 링크만 남는다. */
+async function NoticeAlternatives({
+  withNextEdition = false,
+  notice,
+  ...input
+}: NoticeAlternativesProps) {
+  const [{ profile }, sources] = await Promise.all([
+    getViewer(),
+    Promise.all([getMyhomeCatalog(), getHousingDetails()]).catch(() => null),
+  ]);
+  const catalog = sources?.[0]?.notices;
+  const { next, similar } =
+    sources && catalog
+      ? openAlternatives({
+          ...input,
+          notice,
+          withNextEdition,
+          catalog,
+          details: sources[1],
+          profile: profile ?? null,
+        })
+      : { next: null, similar: [] };
+  return (
+    <>
+      {next && <NextEditionCard {...next} />}
+      <SimilarNoticeList notices={similar} listHref={listPath(notice)} />
+    </>
+  );
+}
+
+/** 보는 사람이 미혼만 신청하는 공고를 어떻게 봐야 하는지. 조건을 읽지 못하면 조건이 없는 것과 같다. */
+async function viewerAccess(facts: HousingFacts | undefined) {
+  const { profile } = await getViewer();
+  return coupleAccess(facts, profile ?? null);
+}
+
+/** 기혼인 사람에게만 내 조건 카드 대신 보이는 카드. 이미 그려진 공고 내용도 함께 접는다. */
+async function NoticeSinglesOnly({ notice, facts, now }: NoticeAlternativesProps) {
+  if ((await viewerAccess(facts)) !== CoupleAccess.BLOCKED) return null;
+  return (
+    <div
+      data-area="match"
+      data-couple-blocked
+      className="grid min-w-0 content-start gap-3 sm:gap-4 lg:self-start"
+    >
+      <SinglesOnlyCard listHref={otherNotices(notice).href} />
+      <NoticeAlternatives notice={notice} facts={facts} now={now} />
+      <CloseNoticeBody />
+    </div>
+  );
+}
+
+async function NoticeSinglesNote({ facts }: { facts: HousingFacts }) {
+  return (await viewerAccess(facts)) === CoupleAccess.NOTE ? <SinglesOnlyNote /> : null;
+}
+
+type NoticeCoupleActionProps = {
+  notice: MyhomeCatalogItem;
+  facts: HousingFacts;
+  className?: string;
+  /** 신청할 수 있는 사람이 볼 버튼 */
+  children: React.ReactNode;
+};
+
+async function NoticeCoupleAction({ notice, facts, className, children }: NoticeCoupleActionProps) {
+  if ((await viewerAccess(facts)) !== CoupleAccess.BLOCKED) return children;
+  const { href } = otherNotices(notice);
+  return (
+    <NoticeLinkButton
+      link={{ href, label: '다른 공고 보기', external: false }}
+      className={className}
+    />
   );
 }
 
@@ -372,6 +523,12 @@ async function readListParams(
 const isSale = (notice: MyhomeCatalogItem) => notice.kind === MyhomeKind.SALE;
 const listPath = (notice: MyhomeCatalogItem) => (isSale(notice) ? '/housing/sales' : '/housing');
 
+/** 이 공고가 맞지 않는 사람에게 권하는 목록. 임대는 저장한 조건으로 거른다. */
+const otherNotices = (notice: MyhomeCatalogItem) =>
+  isSale(notice)
+    ? { href: listPath(notice), label: '다른 분양 공고 보기' }
+    : { href: `/housing?conditions=${CONDITIONS_ON}`, label: '조건에 맞는 다른 공고 보기' };
+
 async function NoticeListReturn({
   notice,
   searchParams,
@@ -462,6 +619,8 @@ function assessForViewer({ notice, detail, now }: AssessmentInput, profile: Hous
 async function NoticeMatchLine({ upcoming, ...input }: AssessmentInput & { upcoming: boolean }) {
   const { profile } = await getViewer();
   if (profile === undefined) return null;
+  // 바로 아래의 카드가 신청할 수 없다고 알린다.
+  if (coupleAccess(input.detail?.facts, profile) === CoupleAccess.BLOCKED) return null;
   return (
     <MatchHeadline assessment={profile && assessForViewer(input, profile)} upcoming={upcoming} />
   );
@@ -511,6 +670,8 @@ type NoticeMatchAndFinderProps = NoticeAssessmentProps & Pick<NoticeFiguresProps
 async function NoticeMatchAndFinder({ comparable, ...input }: NoticeMatchAndFinderProps) {
   const { notice, detail, now } = input;
   const profile = comparable ? (await getViewer()).profile : null;
+  // 미혼만 신청하는 공고의 기혼인 사람에게는 NoticeSinglesOnly가 이 자리를 대신한다.
+  if (coupleAccess(detail?.facts, profile ?? null) === CoupleAccess.BLOCKED) return null;
   return (
     <MatchAndFinder
       match={comparable && <NoticeAssessment {...input} />}
@@ -577,6 +738,8 @@ async function NoticeAssessment({
       </p>
     );
   const documents = housingDocuments(notice);
+  const sources = assessmentSources(detail?.sections ?? []);
+  const marriageSource = sources[AssessmentKey.MARRIAGE];
   const matchPath = `${housingNoticePath(notice.slug)}${params.size ? `?${params}` : ''}#housing-match`;
   return (
     <HousingAssessmentPanel
@@ -586,12 +749,16 @@ async function NoticeAssessment({
       supplier={notice.supplier}
       conditionPath={`${housingConditionPath(params)}&notice=${encodeURIComponent(notice.slug)}`}
       loginHref={account ? null : loginPath(matchPath)}
-      others={
-        isSale(notice)
-          ? { href: listPath(notice), label: '다른 분양 공고 보기' }
-          : { href: `/housing?conditions=${CONDITIONS_ON}`, label: '조건에 맞는 다른 공고 보기' }
+      others={otherNotices(notice)}
+      sources={sources}
+      warning={
+        coupleAccess(detail?.facts, profile) === CoupleAccess.ENGAGED && (
+          <div className="mt-2 text-[0.9375rem] leading-relaxed">
+            <p className="font-semibold">입주 전에 혼인하면 자격이 달라질 수 있어요.</p>
+            {marriageSource && <HousingSourceLink source={marriageSource} documents={documents} />}
+          </div>
+        )
       }
-      sources={assessmentSources(detail?.sections ?? [])}
       documents={documents}
       noticeHref={documents[0]?.url ?? notice.resolvedOfficialUrl ?? notice.officialUrl}
       alertControl={
