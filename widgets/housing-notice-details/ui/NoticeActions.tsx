@@ -5,8 +5,6 @@ import type { NoticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { cn } from '@/shared/lib/cn';
 import Button from '@/shared/ui/Button';
 
-import type { NoticeLink } from '../lib/noticeLinks';
-import NoticeLinkButton from './NoticeLinkButton';
 import NoticePeriodBox from './NoticePeriodBox';
 
 type Props = {
@@ -14,8 +12,8 @@ type Props = {
   period: NoticePeriod | null;
   /** 신청이나 이 공고에서 할 일 하나 */
   main?: ReactNode;
-  /** main이 공식 공고가 아닐 때 그 아래에 두는 공식 공고 */
-  side?: NoticeLink | null;
+  /** main이 공식 공고가 아닐 때 그 아래에 두는 공식 공고. main은 한 줄을 다 쓴다. */
+  side?: ReactNode;
   /** 공고문 PDF. 기관이 HWP로만 올려 우리가 바꾼 사본이면 converted */
   original?: { url: string; converted?: boolean };
   /** 저장과 공유. 좁은 화면에서는 하단 막대(NoticeActionBar)가 대신한다. */
@@ -40,13 +38,9 @@ export default function NoticeActions({
       className="hub-card grid content-start gap-2 p-5 sm:px-8 lg:px-5"
     >
       {period && <NoticePeriodBox period={period} className="max-lg:hidden" />}
-      <div
-        className={cn('flex gap-2 empty:hidden', side && 'flex-wrap [&>:first-child]:basis-full')}
-      >
+      <div className="flex flex-wrap gap-2 empty:hidden">
         {main}
-        {side && (
-          <NoticeLinkButton link={side} variant="secondary" className="text-sm font-semibold" />
-        )}
+        {side}
         {original && (
           <Button
             asChild

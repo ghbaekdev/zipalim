@@ -81,8 +81,11 @@ type Props = {
     card: ReactNode;
     /** 조건이 없으면 요약 앞에 두는 한 줄 */
     note: ReactNode;
-    /** 기혼이면 큰 버튼을 다른 공고로 바꾼다. */
-    replaceAction: (action: ReactNode, className?: string) => ReactNode;
+    /** 기혼이면 큰 버튼을 다른 공고로 바꾸고, side가 있으면 그 아래에 둔다. */
+    replaceAction: (
+      action: ReactNode,
+      blocked: { className: string; side?: ReactNode },
+    ) => ReactNode;
   };
   benefitControl: ReactNode;
 };
@@ -122,7 +125,7 @@ export default function HousingNoticeCatalogView({
   const content =
     detail &&
     detailContent(detail, { hasPreview: Boolean(locationPreview), hasConversion: !ended });
-  const { main, side, bar } = noticeLinks({
+  const { official, main, side, bar } = noticeLinks({
     state,
     officialUrl,
     pdf: original ?? null,
@@ -130,6 +133,9 @@ export default function HousingNoticeCatalogView({
     listPath,
   });
   const replaceAction = singlesOnly?.replaceAction ?? ((action: ReactNode) => action);
+  const officialButton = official && (
+    <NoticeLinkButton link={official} variant="secondary" className="text-sm font-semibold" />
+  );
   // 막대의 아이콘 버튼에 주는 회색 바탕이 링크에도 걸려 파란 바탕을 다시 정한다.
   const barClass = 'bg-primary!';
   const sources = new Map(
@@ -257,10 +263,12 @@ export default function HousingNoticeCatalogView({
                   <NoticeLinkButton
                     link={main}
                     variant={state === NoticeState.CANCELLED ? 'secondary' : 'primary'}
+                    className={side ? 'basis-full' : undefined}
                   />
                 ),
+                { className: 'basis-full', side: officialButton },
               )}
-              side={side}
+              side={side && officialButton}
               original={original}
               controls={controls}
               mapLink={mapLink}
@@ -325,10 +333,9 @@ export default function HousingNoticeCatalogView({
       </div>
       <NoticeActionBar
         controls={barControls}
-        action={replaceAction(
-          bar && <NoticeLinkButton link={bar} className={barClass} />,
-          barClass,
-        )}
+        action={replaceAction(bar && <NoticeLinkButton link={bar} className={barClass} />, {
+          className: barClass,
+        })}
       />
       <OpenHashTarget />
     </main>

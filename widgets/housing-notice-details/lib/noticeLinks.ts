@@ -19,6 +19,8 @@ type Input = {
 };
 
 type NoticeLinks = {
+  /** 공식 공고. 보는 사람에 따라 큰 버튼을 바꿀 때 함께 둔다. */
+  official: NoticeLink | null;
   /** 머리 옆의 큰 버튼 */
   main: NoticeLink | null;
   /** 큰 버튼이 공식 공고가 아닐 때 함께 두는 공식 공고 */
@@ -29,15 +31,17 @@ type NoticeLinks = {
 
 /** 공고 상태에 맞는 버튼. 끝난 공고에서는 신청을 권하지 않는다. */
 export function noticeLinks({ state, officialUrl, pdf, online, listPath }: Input): NoticeLinks {
-  const official = officialUrl && { href: officialUrl, label: '공식 공고 보기', external: true };
+  const official = officialUrl
+    ? { href: officialUrl, label: '공식 공고 보기', external: true }
+    : null;
   const open = { href: listPath, label: '지금 신청할 수 있는 공고', external: false };
   switch (state) {
     case NoticeState.CLOSED:
-      return { main: open, side: official || null, bar: open };
+      return { official, main: open, side: official, bar: open };
     case NoticeState.LIKELY_CLOSED:
-      return { main: official || open, side: null, bar: official || open };
+      return { official, main: official ?? open, side: null, bar: official ?? open };
     case NoticeState.CANCELLED:
-      return { main: official || null, side: null, bar: { ...open, label: '다른 공고 보기' } };
+      return { official, main: official, side: null, bar: { ...open, label: '다른 공고 보기' } };
     default: {
       const main = official ? { ...official, ...(online && { label: '온라인 신청' }) } : null;
       const original = pdf && {
@@ -45,7 +49,7 @@ export function noticeLinks({ state, officialUrl, pdf, online, listPath }: Input
         label: pdf.converted ? 'PDF 변환본 보기' : '원문 보기',
         external: true,
       };
-      return { main, side: null, bar: original ?? main };
+      return { official, main, side: null, bar: original ?? main };
     }
   }
 }

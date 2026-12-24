@@ -16,34 +16,30 @@ type Props = {
 export default function SimilarNoticeList({ notices, listHref }: Props) {
   if (!notices.length) return <AllNoticesLink href={listHref} className="bg-white" />;
   return (
-    <DetailCard id="similar-notices" title="지금 신청할 수 있는 비슷한 공고">
+    <DetailCard id="similar-notices" title="신청할 수 있는 비슷한 공고">
       <ul className="my-3.5 grid gap-2">
-        {notices.map(({ href, title, meta, price, badge }) => (
+        {notices.map(({ href, title, meta, price, status, badge }) => (
           <li key={href}>
             <Link
               href={href}
               prefetch={false}
-              className="bg-hub-canvas hover:bg-hub-filter-hover flex items-center justify-between gap-3 rounded-[0.875rem] px-4 py-3.5 tabular-nums motion-safe:transition-colors"
+              className="bg-hub-canvas hover:bg-hub-filter-hover grid gap-0.5 rounded-[0.875rem] px-4 py-3.5 tabular-nums motion-safe:transition-colors"
             >
-              <span className="grid min-w-0 gap-0.5">
-                <strong className="leading-snug">{title}</strong>
-                <span className="text-hub-muted text-sm">{meta}</span>
-                {price && (
-                  <span className="text-hub-muted text-sm">
-                    {/* 금액 가운데서 줄이 바뀌지 않게 한다. */}
-                    {price.split(' · ').map((amount, index) => (
-                      <Fragment key={amount}>
-                        {index > 0 && ' · '}
-                        <span className="inline-block">{amount}</span>
-                      </Fragment>
-                    ))}
-                  </span>
-                )}
+              <span className="text-hub-blue-ink text-sm font-bold">
+                {[status, badge].filter(Boolean).join(' · ')}
               </span>
-              {badge && (
-                <strong className="text-hub-blue-ink text-[0.9375rem] whitespace-nowrap">
-                  {badge}
-                </strong>
+              <strong className="leading-snug">{title}</strong>
+              <span className="text-hub-muted text-sm">{meta}</span>
+              {price && (
+                <span className="text-hub-muted text-sm">
+                  {/* 금액 가운데서 줄이 바뀌지 않게 한다. */}
+                  {price.split(' · ').map((amount, index) => (
+                    <Fragment key={amount}>
+                      {index > 0 && ' · '}
+                      <span className="inline-block">{amount}</span>
+                    </Fragment>
+                  ))}
+                </span>
               )}
             </Link>
           </li>

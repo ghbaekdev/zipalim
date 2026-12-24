@@ -28,6 +28,11 @@ test('an open notice leads to the official page, and the bottom bar to the docum
   ]);
 });
 
+test('the official page is there for viewers whose main button leads elsewhere', () => {
+  assert.equal(links(NoticeState.ACTIVE, { online: true }).official.label, '공식 공고 보기');
+  assert.equal(links(NoticeState.ACTIVE, { officialUrl: null }).official, null);
+});
+
 test('a closed notice leads to the open ones and keeps the official page beside', () => {
   const closed = links(NoticeState.CLOSED, { listPath: '/housing/sales' });
   assert.deepEqual(labels(closed), [

@@ -13,14 +13,14 @@ export function toSimilarNotice(
   facts: HousingFacts | undefined,
   now: number,
 ): SimilarNotice {
-  const { summary: region } = formatHousingLocations(
-    toHousingNoticeSummary(notice, facts, now).regions,
-  );
+  const { regions, applicationStatus } = toHousingNoticeSummary(notice, facts, now);
+  const { summary: region } = formatHousingLocations(regions);
   return {
     href: `/housing/${notice.slug}`,
     title: notice.title,
     meta: [notice.supplier, region].filter(Boolean).join(' · '),
     price: facts ? priceText(facts) : null,
+    status: applicationStatus,
     badge: countdownBadge(notice, facts, now),
   };
 }

@@ -309,9 +309,9 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
                     <NoticeSinglesNote facts={detail.facts} />
                   </Suspense>
                 ),
-                replaceAction: (action, className) => (
+                replaceAction: (action, blocked) => (
                   <Suspense fallback={<Skeleton className="h-13 flex-1 rounded-[0.875rem]" />}>
-                    <NoticeCoupleAction notice={notice} facts={detail.facts} className={className}>
+                    <NoticeCoupleAction notice={notice} facts={detail.facts} {...blocked}>
                       {action}
                     </NoticeCoupleAction>
                   </Suspense>
@@ -409,19 +409,30 @@ async function NoticeSinglesNote({ facts }: { facts: HousingFacts }) {
 type NoticeCoupleActionProps = {
   notice: MyhomeCatalogItem;
   facts: HousingFacts;
-  className?: string;
+  className: string;
+  /** 바뀐 버튼 아래에 두는 공식 공고 */
+  side?: React.ReactNode;
   /** 신청할 수 있는 사람이 볼 버튼 */
   children: React.ReactNode;
 };
 
-async function NoticeCoupleAction({ notice, facts, className, children }: NoticeCoupleActionProps) {
+async function NoticeCoupleAction({
+  notice,
+  facts,
+  className,
+  side,
+  children,
+}: NoticeCoupleActionProps) {
   if ((await viewerAccess(facts)) !== CoupleAccess.BLOCKED) return children;
   const { href } = otherNotices(notice);
   return (
-    <NoticeLinkButton
-      link={{ href, label: '다른 공고 보기', external: false }}
-      className={className}
-    />
+    <>
+      <NoticeLinkButton
+        link={{ href, label: '다른 공고 보기', external: false }}
+        className={className}
+      />
+      {side}
+    </>
   );
 }
 

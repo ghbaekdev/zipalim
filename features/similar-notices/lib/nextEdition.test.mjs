@@ -45,6 +45,16 @@ test('reads the ways titles write a year and an edition', () => {
     assert.equal(next({ ...eighth, title: before }, [notice('next', after)]), 'next', after);
 });
 
+test('keeps a lease length apart from a year', () => {
+  const lease = (years, edition) => `${years}년 공공임대주택 ${edition}차 모집공고`;
+  const tenYears = { ...eighth, title: lease(10, 2) };
+  assert.equal(next(tenYears, [notice('50', lease(50, 3))]), null);
+  assert.equal(next(tenYears, [notice('10', lease(10, 3))]), '10');
+  const short = { ...eighth, title: '26년4차 청년 매입임대 모집공고' };
+  assert.equal(next(short, [notice('27', '27년 1차 청년 매입임대 모집공고')]), '27');
+  assert.equal(editionLabel(short), '4차');
+});
+
 test('connects nothing when it is not certain', () => {
   assert.equal(next(eighth, [ninth, notice('10', ninthTitle.replace('9', '10'))]), null);
   assert.equal(next(eighth, [{ ...ninth, supplier: 'GH' }]), null);
@@ -70,8 +80,8 @@ test('does not connect titles without an edition', () => {
 });
 
 test('names the edition for the button', () => {
-  assert.equal(editionLabel(ninthTitle), '9차');
-  assert.equal(editionLabel('행복주택 모집공고(삼신6차)'), null);
+  assert.equal(editionLabel(ninth), '9차');
+  assert.equal(editionLabel({ ...ninth, title: '행복주택 모집공고(삼신6차)' }), null);
 });
 
 test('fills the dates from the document the notice was organized from', () => {

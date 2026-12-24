@@ -1,3 +1,5 @@
+import type { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
+
 export type SimilarNotice = {
   href: string;
   title: string;
@@ -5,6 +7,7 @@ export type SimilarNotice = {
   meta: string;
   /** 금액을 하나도 모르면 null */
   price: string | null;
+  status: ApplicationStatus;
   /** 접수 전이면 시작일, 접수 중이면 마감일까지 남은 날 */
   badge: string | null;
 };

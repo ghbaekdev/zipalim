@@ -153,6 +153,18 @@ test('leaves out singles-only notices for a couple only', () => {
   assert.deepEqual(slugs([single], details, { forCouple: false }), ['single']);
 });
 
+test('tells a notice that opens later from one that is open now', () => {
+  const upcoming = notice('later', { startsOn: '2027-01-04', endsOn: '2027-01-06' });
+  const items = find([notice('open'), upcoming]);
+  assert.deepEqual(
+    items.map(({ status, badge }) => [status, badge]),
+    [
+      ['접수 중', 'D-6'],
+      ['접수 예정', 'D-11'],
+    ],
+  );
+});
+
 test('describes a notice with only the amounts it knows', () => {
   const known = notice('known', { regions: ['서울특별시 중랑구', '서울특별시 강남구'] });
   const [item] = find([known], [row(known)]);
@@ -161,6 +173,7 @@ test('describes a notice with only the amounts it knows', () => {
     title: 'known',
     meta: 'SH · 서울특별시 중랑구',
     price: '보증금 2,025만원부터 · 월 26만 4,000원',
+    status: '접수 중',
     badge: 'D-6',
   });
   const price = (fields) => find([known], [row(known, fields)])[0].price;

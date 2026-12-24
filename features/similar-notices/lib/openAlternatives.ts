@@ -4,6 +4,7 @@ import type { HousingFacts } from '@/entities/housing-notices/model/housingDetai
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 
 import { hasPartner } from '../../../entities/household-profiles/lib/hasPartner.ts';
+import { CoupleAccess, coupleAccess } from '../../../entities/housing-notices/lib/coupleAccess.ts';
 import { currentHousingDetail } from '../../../entities/housing-notices/lib/currentHousingDetail.ts';
 import { formatHousingPeriod } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/toHousingNoticeSummary.ts';
@@ -34,11 +35,17 @@ export function openAlternatives({
   withNextEdition,
   now,
 }: Input): { next: NextEdition | null; similar: SimilarNotice[] } {
-  const edition = withNextEdition && nextEdition(notice, withDocumentDates(catalog, details), now);
+  const found = withNextEdition
+    ? nextEdition(notice, withDocumentDates(catalog, details), now)
+    : null;
+  const row = details.find(({ notice_slug: slug }) => slug === found?.slug);
+  const foundFacts = found ? currentHousingDetail(found, row)?.facts : undefined;
+  // 미혼만 신청하는 새 회차는 기혼인 사람에게 권하지 않는다.
+  const edition = coupleAccess(foundFacts, profile) === CoupleAccess.BLOCKED ? null : found;
   const { kind, regions, targetGroups: targets } = toHousingNoticeSummary(notice, facts, now);
   const status = profile?.marriage_status;
   return {
-    next: edition ? toNextEdition(edition, details, now) : null,
+    next: edition ? toNextEdition(edition, foundFacts, now) : null,
     similar: similarNotices({
       current: { slug: notice.slug, kind, regions, targets },
       catalog: edition ? catalog.filter(({ slug }) => slug !== edition.slug) : catalog,
@@ -53,14 +60,12 @@ export function openAlternatives({
 
 function toNextEdition(
   notice: MyhomeCatalogItem,
-  details: HousingDetailRow[],
+  facts: HousingFacts | undefined,
   now: number,
 ): NextEdition {
-  const row = details.find(({ notice_slug: slug }) => slug === notice.slug);
-  const facts = currentHousingDetail(notice, row)?.facts;
   return {
     notice: toSimilarNotice(notice, facts, now),
     period: formatHousingPeriod(notice, facts) ?? null,
-    label: `${editionLabel(notice.title) ?? '새'} 공고 보기`,
+    label: `${editionLabel(notice) ?? '새'} 공고 보기`,
   };
 }
