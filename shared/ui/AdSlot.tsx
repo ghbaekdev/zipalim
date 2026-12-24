@@ -7,7 +7,7 @@ type Props = {
   className?: string;
 };
 
-/** 구글 광고를 잠시 꺼 둔다. 아무것도 그리지 않는다. 다시 켤 때 아래 주석과 app/layout.tsx의 스크립트 주석을 함께 푼다. */
+/** 구글 광고를 잠시 꺼 둔다. 아무것도 그리지 않는다. 스크립트는 app/layout.tsx에서 이미 불러오므로, 다시 켤 때 아래 주석만 푼다. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export default function AdSlot(_props: Props) {
   return null;
