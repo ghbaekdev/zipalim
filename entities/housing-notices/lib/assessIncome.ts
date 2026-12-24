@@ -17,7 +17,7 @@ import {
 } from './assessmentResult.ts';
 import { formatKrw, formatManwon } from './formatHousingFacts.ts';
 import type { InGroup } from './incomeTierGroup';
-import { isOpenTo, namedTargets } from './incomeTierGroup.ts';
+import { isOpenTo, namedTargets, sharedHousingName, withPlainDots } from './incomeTierGroup.ts';
 import type { IncomeTier as ListedTier } from './incomeTierLabel';
 import {
   areaOf,
@@ -37,8 +37,11 @@ import {
 /** `isOpen`은 이 구간이 확실히 우리 가구에도 열려 있는지. 아니면 비교에는 남기고 적합의 근거로만 쓰지 않는다. */
 type IncomeTier = ListedTier & { isOpen: boolean };
 
-const withGroups = (tiers: ListedTier[], inGroup: InGroup): IncomeTier[] =>
-  tiers.map((tier) => ({ ...tier, isOpen: isOpenTo(tier.label, inGroup) }));
+function withGroups(tiers: ListedTier[], inGroup: InGroup): IncomeTier[] {
+  const limited = tiers.filter((tier) => tier.monthlyLimitKrwByHouseholdSize);
+  const noticeName = sharedHousingName(limited.map(({ label }) => label));
+  return tiers.map((tier) => ({ ...tier, isOpen: isOpenTo(tier.label, inGroup, noticeName) }));
+}
 
 /** 특별공급에만 소득 기준이 있고 일반공급에는 없는 공고인지. 면적이나 다른 유형을 함께 적었으면 아니다. */
 function hasOpenSupply(tiers: ListedTier[]) {
@@ -72,7 +75,9 @@ export function assessIncome(
   asOf: string,
 ): Result | null {
   // 배점 구간은 점수를 매기는 기준이라 신청 요건이 아니다.
-  const listed = facts.income.filter(({ label }) => !label.includes('배점'));
+  const listed = facts.income
+    .filter(({ label }) => !label.includes('배점'))
+    .map((tier) => ({ ...tier, label: withPlainDots(tier.label) }));
   if (
     hasNoRequirement(
       listed,
@@ -148,9 +153,13 @@ function missingForIncome(
   if (isSettledNow && income !== null && size !== null)
     return status === null ? 'marriage_status' : 'dualIncome';
   // 구간에 적힌 계층에 해당하는지 답하면 정해질 수도 있다.
+  const named = new Set(tiers.flatMap(({ label }) => namedTargets(label)));
+  // 하는 일은 부부에게 묻지 않는 조건이고, 혼자여도 다른 답으로 정해지면 묻지 않는다.
+  const asksStudent = named.delete(HousingTarget.STUDENT) && !hasPartner(status);
+  const targets = [...named, ...(asksStudent ? [HousingTarget.STUDENT] : [])];
   const group = isSettledNow
     ? undefined
-    : [...new Set(tiers.flatMap(({ label }) => namedTargets(label)))].find(
+    : targets.find(
         (target) =>
           inGroup(target) === null &&
           missingForGroup(target) &&
