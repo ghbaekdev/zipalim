@@ -456,7 +456,7 @@ test('a sentence for readers cannot carry a schema name', () => {
     const result = convertible();
     change(result);
     assert.deepEqual(checkHousingDetail(result, notice).errors, [
-      `${where}: 'locations', 'count', 'null'은 규격에서 쓰는 이름이에요. 신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요.`,
+      `${where}: 'locations', 'count', 'null'은 규격에서 쓰는 이름이에요. 신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요. 값을 어디에 넣었는지는 쓰지 말고 공고에서 확인하지 못한 것만 적어 주세요.`,
     ]);
     assert.deepEqual(checkHousingDetail(result, notice, { alreadyPublished: true }).errors, []);
   }
@@ -483,6 +483,7 @@ test('a minus option price cannot be the lowest sale price', () => {
   const { errors } = checkHousingDetail(result, notice);
   assert.equal(errors.length, 1);
   assert.match(errors[0], /^facts\.costs\.salePriceMinKrw: .*467620000/);
+  assert.match(errors[0], /summary나 brief에 같은 금액을 최저가로 적었으면 그 문장도/);
   assert.deepEqual(checkHousingDetail(result, notice, { alreadyPublished: true }).errors, []);
 });
 

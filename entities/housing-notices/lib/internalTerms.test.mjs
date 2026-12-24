@@ -22,6 +22,7 @@ test('finds schema names and null, true, false in real sentences', () => {
     ['facts의 income·assets에는 기본 기준만 넣었어요.', ['facts', 'income', 'assets']],
     ['공고문에 없어 locations[0].units에 적었어요.', ['locations[0].units']],
     ['자세한 내용은 brief.', ['brief']],
+    ['모집 호수는 NULL, 금액은 Null이에요.', ['NULL', 'Null']],
   ])
     assert.deepEqual(internalTerms(text), terms, text);
 });

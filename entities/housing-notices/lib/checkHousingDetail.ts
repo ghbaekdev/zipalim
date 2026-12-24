@@ -99,7 +99,7 @@ export function checkHousingDetail(
     if (terms.length)
       fail(
         where,
-        `${terms.map((term) => `'${term}'`).join(', ')}은 규격에서 쓰는 이름이에요. 신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요.`,
+        `${terms.map((term) => `'${term}'`).join(', ')}은 규격에서 쓰는 이름이에요. 신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요. 값을 어디에 넣었는지는 쓰지 말고 공고에서 확인하지 못한 것만 적어 주세요.`,
       );
   }
 
@@ -487,7 +487,7 @@ export function checkHousingDetail(
     if (typeof salePriceMinKrw === 'number' && salePriceMinKrw < lowest)
       fail(
         'facts.costs.salePriceMinKrw',
-        `${salePriceMinKrw}이 locations에서 가장 낮은 salePriceKrw(${lowest})보다 낮아요. 마이너스옵션 금액이면 기본형 최저가로 바꾸고, 기본형 금액이 맞으면 locations의 salePriceKrw를 그 주택형의 기본형 최저가로 고쳐 주세요.`,
+        `${salePriceMinKrw}이 locations에서 가장 낮은 salePriceKrw(${lowest})보다 낮아요. 마이너스옵션 금액이면 기본형 최저가로 바꾸고, 기본형 금액이 맞으면 locations의 salePriceKrw를 그 주택형의 기본형 최저가로 고쳐 주세요. summary나 brief에 같은 금액을 최저가로 적었으면 그 문장도 고쳐 주세요.`,
       );
   }
 

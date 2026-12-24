@@ -1,6 +1,6 @@
 /** 한국어 문장에 혼자 나와도 `HousingDetail`의 이름으로 볼 수 있는 것과, 정하지 못한 값 */
 const terms = new Set(
-  `null true false
+  `null NULL Null true false
   slug documentHash startedAt finishedAt summary sections facts locations unresolved brief
   units costs eligibility incomeAssets pitfalls schedule howToApply documents moveIn
   residencePeriod notes blocks headers rows
