@@ -5,30 +5,18 @@ import { HOME_FINDER_SECTION } from '@/features/home-finder/model/homeFinder';
 import { RENT_CONVERSION_SECTION } from '@/features/rent-conversions/model/rentConversion';
 
 import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
-import { HousingBlockType, HousingSectionId } from '@/entities/housing-notices/model/housingDetail';
-import type {
-  HousingBlock,
-  HousingDetail,
-  HousingSource,
-} from '@/entities/housing-notices/model/housingDetail';
+import { HousingSectionId } from '@/entities/housing-notices/model/housingDetail';
+import type { HousingDetail } from '@/entities/housing-notices/model/housingDetail';
 
 import { AdPlacement } from '@/shared/lib/adPlacements';
 import AdSlot from '@/shared/ui/AdSlot';
 import DetailCard from '@/shared/ui/DetailCard';
-import ExpandableTable from '@/shared/ui/ExpandableTable';
-import Table, {
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/shared/ui/Table';
 
 import type { DetailExtra } from '../lib/detailExtras';
 import { placeExtras } from '../lib/detailExtras';
 import { middleAdIndex } from '../lib/middleAdIndex';
 import HousingSourceLink from './HousingSourceLink';
+import SectionBlocks from './SectionBlocks';
 
 type Props = {
   detail: HousingDetail;
@@ -104,15 +92,8 @@ export default function HousingDetailSections({
             number={index + 1}
             aside={<HousingSourceLink source={source} documents={documents} />}
           >
-            <div className="mt-2 space-y-4">
-              {blocks.map((block, blockIndex) => (
-                <div key={blockIndex}>
-                  <DetailBlock block={block} label={title} />
-                  {block.source && !sameSource(block.source, source) && (
-                    <HousingSourceLink source={block.source} documents={documents} />
-                  )}
-                </div>
-              ))}
+            <div className="mt-2">
+              <SectionBlocks section={{ title, source }} blocks={blocks} documents={documents} />
             </div>
             {id === HousingSectionId.OVERVIEW && overviewExtra && (
               <div className="mt-4">{overviewExtra}</div>
@@ -135,91 +116,4 @@ export default function HousingDetailSections({
       )}
     </>
   );
-}
-
-type DetailBlockProps = { block: HousingBlock; label: string };
-
-function DetailBlock({ block, label }: DetailBlockProps) {
-  switch (block.type) {
-    case HousingBlockType.TEXT:
-      return <p className="leading-relaxed whitespace-pre-line">{block.text}</p>;
-    case HousingBlockType.LIST:
-      return (
-        <ul className="list-disc space-y-1.5 pl-5 leading-relaxed">
-          {block.items.map((item, index) => (
-            <li key={index}>{item}</li>
-          ))}
-        </ul>
-      );
-    case HousingBlockType.STEPS:
-      return (
-        <ol className="grid gap-5 lg:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
-          {block.items.map(({ label: step, when, how }, index) => (
-            <li
-              key={index}
-              className="grid grid-cols-[1.75rem_minmax(0,1fr)] content-start gap-x-3 lg:block"
-            >
-              <span
-                aria-hidden="true"
-                className="bg-hub-filter-blue-surface text-hub-blue-ink grid size-7 place-items-center rounded-full text-sm font-bold tabular-nums lg:mb-2"
-              >
-                {index + 1}
-              </span>
-              <div>
-                <p className="font-semibold">{step}</p>
-                <p className="tabular-nums">{when}</p>
-                {how && <p className="text-hub-muted text-sm leading-relaxed">{how}</p>}
-              </div>
-            </li>
-          ))}
-        </ol>
-      );
-    case HousingBlockType.TABLE:
-      return (
-        <ExpandableTable rowCount={block.rows.length}>
-          <div
-            className="overflow-x-auto"
-            role="region"
-            aria-label={`${block.caption ?? label} 표`}
-            tabIndex={0}
-          >
-            <Table className="w-full border-collapse text-left text-sm wrap-break-word">
-              {block.caption && (
-                <TableCaption className="pb-2 text-left font-semibold">
-                  {block.caption}
-                </TableCaption>
-              )}
-              <TableHeader className="bg-hub-canvas">
-                <TableRow>
-                  {block.headers.map((header, index) => (
-                    <TableHead
-                      key={index}
-                      scope="col"
-                      className="text-hub-muted px-3 py-2.5 whitespace-nowrap"
-                    >
-                      {header}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody className="divide-hub-canvas divide-y">
-                {block.rows.map((row, rowIndex) => (
-                  <TableRow key={rowIndex}>
-                    {row.map((cell, index) => (
-                      <TableCell key={index} className="min-w-20 px-3 py-3 align-top tabular-nums">
-                        {cell}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </ExpandableTable>
-      );
-  }
-}
-
-function sameSource(a: HousingSource, b: HousingSource) {
-  return a.documentHash === b.documentHash && a.page === b.page && a.sheet === b.sheet;
 }

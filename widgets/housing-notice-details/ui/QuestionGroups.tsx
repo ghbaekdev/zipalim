@@ -1,0 +1,147 @@
+import { Fragment } from 'react';
+import type { ReactNode } from 'react';
+
+import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
+import { HousingBlockType } from '@/entities/housing-notices/model/housingDetail';
+
+import Badge from '@/shared/ui/Badge';
+import DetailCard from '@/shared/ui/DetailCard';
+
+import type { PriceTable } from '../lib/areaPrices';
+import type { EligibilityPoint } from '../lib/eligibilityPoints';
+import { QuestionId } from '../lib/questionGroups';
+import type { Pitfall, QuestionGroup, SectionPart } from '../lib/questionGroups';
+import AreaPriceList from './AreaPriceList';
+import FoldedSection from './FoldedSection';
+import HousingSourceLink from './HousingSourceLink';
+import SectionBlocks from './SectionBlocks';
+
+type Props = {
+  /** withFactGroups를 거친 묶음. 탭과 광고 자리도 같은 배열로 정한다. */
+  groups: QuestionGroup[];
+  documents: HousingDocument[];
+  /** "누가 신청할 수 있나요?"의 요건 줄 */
+  points: EligibilityPoint[];
+  /** "어떤 집이고, 얼마인가요?"의 금액, 주택 위치, 보증금·월세 전환 계산기 */
+  prices: PriceTable;
+  locationPreview?: ReactNode;
+  rentConversion?: ReactNode;
+  middleAd?: ReactNode;
+  /** middleAd를 뒤에 붙일 묶음의 순서. 두지 않으면 -1 */
+  middleAdIndex: number;
+};
+
+/** 공고 내용을 신청하려는 사람이 묻는 순서로 보여주는 카드들 */
+export default function QuestionGroups({
+  groups,
+  documents,
+  points,
+  prices,
+  locationPreview,
+  rentConversion,
+  middleAd,
+  middleAdIndex,
+}: Props) {
+  return groups.map(({ id, title, shown, folded, pitfalls }, index) => {
+    const shownIds = shown.map(({ section }) => section.id);
+    return (
+      <Fragment key={id}>
+        <DetailCard id={id} title={title}>
+          <div className="mt-3 space-y-5 empty:hidden">
+            {id === QuestionId.WHO && points.length > 0 && <PointList points={points} />}
+            {id === QuestionId.HOME && (
+              <>
+                {prices && <AreaPriceList prices={prices} />}
+                {locationPreview}
+                {rentConversion}
+              </>
+            )}
+            {shown.map(({ section, blocks }) => (
+              <section
+                key={section.id}
+                id={`detail-${section.id}`}
+                aria-labelledby={`detail-${section.id}-heading`}
+                className="scroll-mt-4"
+              >
+                <div className="-mt-2 mb-1 flex flex-wrap items-center gap-x-3">
+                  <h3
+                    id={`detail-${section.id}-heading`}
+                    className="text-hub-muted text-sm font-semibold"
+                  >
+                    {section.title}
+                  </h3>
+                  <HousingSourceLink source={section.source} documents={documents} />
+                </div>
+                {pitfalls.length > 0 && <PitfallList pitfalls={pitfalls} documents={documents} />}
+                <SectionBlocks section={section} blocks={blocks} documents={documents} />
+              </section>
+            ))}
+          </div>
+          {folded.length > 0 && (
+            <div className="mt-4">
+              {folded.map((part) => {
+                const { section, blocks } = part;
+                const isRest = shownIds.includes(section.id);
+                return (
+                  <FoldedSection
+                    key={section.id}
+                    id={isRest ? undefined : `detail-${section.id}`}
+                    title={isRest ? restTitle(part, pitfalls) : section.title}
+                    source={<HousingSourceLink source={section.source} documents={documents} />}
+                  >
+                    <SectionBlocks section={section} blocks={blocks} documents={documents} />
+                  </FoldedSection>
+                );
+              })}
+            </div>
+          )}
+        </DetailCard>
+        {index === middleAdIndex && middleAd}
+      </Fragment>
+    );
+  });
+}
+
+/** 앞부분은 이미 보이는 섹션의 나머지를 펼치는 줄 */
+function restTitle({ section, blocks }: SectionPart, pitfalls: Pitfall[]) {
+  const count = blocks.reduce(
+    (sum, block) => sum + (block.type === HousingBlockType.LIST ? block.items.length : 0),
+    0,
+  );
+  return pitfalls.length && count ? `나머지 ${count}가지 모두 보기` : `${section.title} 더 보기`;
+}
+
+function PointList({ points }: { points: EligibilityPoint[] }) {
+  return (
+    <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-3">
+      {points.map(({ label, value }) => (
+        <Fragment key={label}>
+          <dt className="text-hub-muted">{label}</dt>
+          <dd className="font-semibold tabular-nums">{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+type PitfallListProps = { pitfalls: Pitfall[]; documents: HousingDocument[] };
+
+function PitfallList({ pitfalls, documents }: PitfallListProps) {
+  return (
+    <ul className="space-y-3 leading-relaxed">
+      {pitfalls.map(({ tag, text, source }, index) => (
+        <li key={index} className="flex items-start gap-3">
+          {tag && (
+            <Badge className="bg-hub-urgent-surface text-hub-urgent-ink mt-0.5 shrink-0">
+              {tag}
+            </Badge>
+          )}
+          <div className="min-w-0">
+            <p>{text}</p>
+            {source && <HousingSourceLink source={source} documents={documents} />}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

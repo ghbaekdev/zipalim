@@ -38,10 +38,12 @@ export type ListedHome = {
   maxPrice: string | null;
 };
 
+export const PriceTableKind = { AREAS: 'areas', PLACES: 'places', HOMES: 'homes' } as const;
+
 export type PriceTable =
-  | { kind: 'areas'; rows: AreaPrice[] }
-  | { kind: 'places'; places: { name: string; rows: AreaPrice[] }[] }
-  | { kind: 'homes'; homes: ListedHome[] }
+  | { kind: typeof PriceTableKind.AREAS; rows: AreaPrice[] }
+  | { kind: typeof PriceTableKind.PLACES; places: { name: string; rows: AreaPrice[] }[] }
+  | { kind: typeof PriceTableKind.HOMES; homes: ListedHome[] }
   | null;
 
 /** 상세의 면적별 금액. 집 찾기가 나오는 공고와 단지·금액이 없는 공고는 null */
@@ -58,7 +60,7 @@ export function areaPrices(detail: HousingDetail, places: NoticePlace[]): PriceT
   if (!hasPrice || isHomeFinderTarget(detail)) return null;
 
   const homes = listHomes(places, detail.facts);
-  if (homes) return { kind: 'homes', homes };
+  if (homes) return { kind: PriceTableKind.HOMES, homes };
 
   // 같은 집이 두 번 적혀 합계가 모집 호수를 넘으면 면적별 호수도 믿지 않는다.
   const listed = units.reduce((sum, unit) => sum + (unit.count ?? 0), 0);
@@ -83,7 +85,9 @@ export function areaPrices(detail: HousingDetail, places: NoticePlace[]): PriceT
       bar: comparable ? bar : null,
     })),
   }));
-  return grouped ? { kind: 'places', places: tables } : { kind: 'areas', rows: tables[0].rows };
+  return grouped
+    ? { kind: PriceTableKind.PLACES, places: tables }
+    : { kind: PriceTableKind.AREAS, rows: tables[0].rows };
 }
 
 /** 소수점 아래를 버린 면적이 같은 줄끼리, 좁은 것부터. 면적을 모르는 줄은 주택형 이름으로 뒤에 둔다. */
