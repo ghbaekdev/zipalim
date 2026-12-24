@@ -313,13 +313,12 @@ function assetClassOf(facts: HousingFacts, profile: HouseholdProfile, asOf: stri
   const isStudent = childless && employment === EmploymentStatus.STUDENT;
   if (maybeSenior)
     return !isStudent && coupleInAgeRange(profile, SENIOR, asOf) ? AssetClass.SENIOR : null;
-  if (isStudent) return AssetClass.STUDENT;
+  const youthAge = coupleInAgeRange(profile, YOUTH, asOf);
+  // 학생은 청년으로도 신청할 수 있어 청년 나이가 확실히 아닐 때만 대학생으로 확정한다.
+  if (isStudent) return youthAge === false ? AssetClass.STUDENT : null;
   // 공고의 나이 요건에 맞아도 흔한 청년 나이를 벗어나면 청년이라고 확정하지 않는다.
-  const isYouth =
-    coupleInAgeRange(profile, YOUTH, asOf) && inTarget(HousingTarget.YOUTH, facts, profile, asOf);
-  return childless && employment && employment !== EmploymentStatus.STUDENT && isYouth
-    ? AssetClass.YOUTH
-    : null;
+  const isYouth = youthAge && inTarget(HousingTarget.YOUTH, facts, profile, asOf);
+  return childless && employment && isYouth ? AssetClass.YOUTH : null;
 }
 
 /** 총자산과 자동차는 같은 구간에서 함께 맞아야 하므로 판정은 한 번에 하고 줄만 나눈다. */

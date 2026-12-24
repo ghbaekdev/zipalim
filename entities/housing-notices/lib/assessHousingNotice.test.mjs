@@ -531,7 +531,7 @@ test('the asset tiers of other groups are left out once the group is certain', (
 
   // 대학생 구간에는 자동차 기준이 적혀 있지 않다. 다른 구간에 있으면 기준이 없다고 보지 않는다
   const student = single({
-    applicantBirthYear: 2004,
+    applicantBirthYear: 1980,
     employmentStatus: 'student',
     totalAssetsKrw: 100_000_000,
   });
@@ -541,6 +541,37 @@ test('the asset tiers of other groups are left out once the group is certain', (
     limit: 108_000_000,
   });
   assert.deepEqual([car.status, car.missing], ['확인 필요', undefined]);
+});
+
+test('a student who may also apply as a young adult keeps every asset tier', () => {
+  // sh-315316
+  const assets = [
+    asset('대학생', 108_000_000, null),
+    asset('청년', 251_000_000, 45_420_000),
+    asset('신혼부부·고령자', 345_000_000, 45_420_000),
+  ];
+  const total = (applicantBirthYear) =>
+    item(
+      'totalAssets',
+      { assets },
+      couple(
+        { marriage_status: 'other', household_size: 1 },
+        {
+          applicantBirthYear,
+          employmentStatus: 'student',
+          children: [],
+          totalAssetsKrw: 200_000_000,
+        },
+      ),
+    );
+  assert.equal(total(2001).status, '확인 필요');
+  assert.equal(total(2001).comparison, undefined);
+  // 생일에 따라 19세나 39세를 넘거나, 태어난 해를 모르면 청년일 수도 있다
+  for (const year of [2007, 1986, null]) assert.equal(total(year).status, '확인 필요');
+  for (const year of [2008, 1985]) {
+    assert.equal(total(year).status, '부적합');
+    assert.deepEqual(total(year).comparison, { value: 200_000_000, limit: 108_000_000 });
+  }
 });
 
 test('the age range of a notice does not make a young person a senior', () => {
