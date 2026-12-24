@@ -15,6 +15,15 @@ const task = await readFile(new URL('../data/muse-task.md', import.meta.url), 'u
 const HEADING = '### 화면용 요약 `brief`';
 const section = task.slice(task.indexOf(HEADING));
 
+/** 문구의 원본. 인용문(`> `)과 네 겹 코드 블록이 지시문에 넣을 글이다. */
+const spec = await readFile(
+  new URL(
+    '../../../docs/superpowers/specs/2026-12-24-notice-detail-redesign-design.md',
+    import.meta.url,
+  ),
+  'utf8',
+);
+
 const documentHash = 'a'.repeat(64);
 const source = { documentHash, page: 1 };
 const notice = {
@@ -209,6 +218,42 @@ test('the values Muse may use are the values the check accepts', () => {
     Object.values(PaymentWhen),
   );
   for (const value of Object.values(HomeSelection)) assert.ok(section.includes(`\`${value}\``));
+});
+
+test('the wording is the same as in the spec', () => {
+  const added = spec.slice(
+    spec.indexOf('## Muse 예약과 프롬프트'),
+    spec.indexOf('## 내 조건과 비교'),
+  );
+  const quotes = [...added.matchAll(/^> (.+)$/gm)].map(([, quote]) => quote);
+  assert.equal(quotes.length, 8);
+  for (const quote of quotes) assert.ok(task.includes(quote), quote);
+
+  // 나중에 더한 문구를 빼면 brief 절은 스펙의 블록과 같다.
+  const [, block] = added.match(/````markdown\n([\s\S]*?)````/) ?? [];
+  const original = quotes.reduceRight(
+    (text, quote) =>
+      text.replaceAll(`${quote}\n\n`, '').replaceAll(` ${quote}`, '').replace(`${quote}\n`, ''),
+    section,
+  );
+  assert.equal(original, block);
+});
+
+test('later additions are attached to the lines they belong to', () => {
+  const lineOf = (start) => task.split('\n').find((line) => line.startsWith(start)) ?? '';
+  const noUnits = ' `units`가 `[]`인 공고는 `[]`이다.';
+  for (const [start, end] of [
+    ['- `supplyType`은 `locations`의 `units`에 적은 이름과', noUnits],
+    ['- 공고 표에 "보증금 50%·60·70%"처럼', noUnits],
+    ['- 공급 유형 이름이 "소득 50% 초과', '둘 다 `null`로 두고 `label`에 구간을 적는다.'],
+    ['- 금액은 `facts`와 같이 원 단위', '가장 낮은 기본형 금액을 적는다.'],
+  ])
+    assert.ok(lineOf(start).endsWith(end), start);
+  assertInOrder(section, [
+    '\n모든 키를 적는다.',
+    '\n`brief`에서 이름이 `Krw`로 끝나는 금액은',
+    '**누구나 읽는 요약**',
+  ]);
 });
 
 test('the rules found in stage 2 are where they belong', () => {

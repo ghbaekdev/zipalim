@@ -96,10 +96,13 @@ export function checkHousingDetail(
   function checkReaderText(where: string, text: unknown) {
     if (alreadyPublished || !isText(text)) return;
     const terms = internalTerms(text);
+    const advice = where.startsWith('unresolved')
+      ? '값을 어디에 넣었는지는 쓰지 말고 공고에서 확인하지 못한 것만 적어 주세요.'
+      : '값을 어디에 넣었는지는 쓰지 마세요.';
     if (terms.length)
       fail(
         where,
-        `${terms.map((term) => `'${term}'`).join(', ')}은 규격에서 쓰는 이름이에요. 신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요. 값을 어디에 넣었는지는 쓰지 말고 공고에서 확인하지 못한 것만 적어 주세요.`,
+        `${terms.map((term) => `'${term}'`).join(', ')}은 규격에서 쓰는 이름이에요. 신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요. ${advice}`,
       );
   }
 

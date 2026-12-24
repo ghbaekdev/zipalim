@@ -455,8 +455,11 @@ test('a sentence for readers cannot carry a schema name', () => {
   ]) {
     const result = convertible();
     change(result);
+    const advice = where.startsWith('unresolved')
+      ? '값을 어디에 넣었는지는 쓰지 말고 공고에서 확인하지 못한 것만 적어 주세요.'
+      : '값을 어디에 넣었는지는 쓰지 마세요.';
     assert.deepEqual(checkHousingDetail(result, notice).errors, [
-      `${where}: 'locations', 'count', 'null'은 규격에서 쓰는 이름이에요. 신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요. 값을 어디에 넣었는지는 쓰지 말고 공고에서 확인하지 못한 것만 적어 주세요.`,
+      `${where}: 'locations', 'count', 'null'은 규격에서 쓰는 이름이에요. 신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요. ${advice}`,
     ]);
     assert.deepEqual(checkHousingDetail(result, notice, { alreadyPublished: true }).errors, []);
   }

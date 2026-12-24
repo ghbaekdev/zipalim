@@ -203,7 +203,7 @@ export function checkHousingBrief(
       if (hasLimits(over) && hasLimits(upTo))
         fail(
           at,
-          'incomeOverKrwByHouseholdSize와 incomeUpToKrwByHouseholdSize를 함께 적을 수 없어요. 신청 자격의 소득 상한은 빼고 금액을 가르는 쪽만 적어 주세요. 예: "소득 50% 초과 70% 이하"에서 70%가 자격 상한이면 incomeOverKrwByHouseholdSize에 50% 금액을 적고 incomeUpToKrwByHouseholdSize는 null이에요.',
+          'incomeOverKrwByHouseholdSize와 incomeUpToKrwByHouseholdSize를 함께 적을 수 없어요. 신청 자격의 소득 상한은 빼고 금액을 가르는 쪽만 적어 주세요. 예: "소득 50% 초과 70% 이하"에서 70%가 자격 상한이면 incomeOverKrwByHouseholdSize에 50% 금액을 적고 incomeUpToKrwByHouseholdSize는 null이에요. 가운데 구간이라 양쪽이 모두 금액을 가르면 둘 다 null로 두고 label에 구간을 적어 주세요.',
         );
     });
   }

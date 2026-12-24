@@ -299,6 +299,7 @@ test('a tier with both income sides is told which one to keep', () => {
   const { errors } = changed(sale, tier(both));
   assert.equal(errors.length, 1);
   assert.match(errors[0], /신청 자격의 소득 상한은 빼고 금액을 가르는 쪽만/);
+  assert.match(errors[0], /양쪽이 모두 금액을 가르면 둘 다 null로 두고 label에/);
 });
 
 test('an empty income table is told to be null', () => {
