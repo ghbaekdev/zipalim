@@ -11,6 +11,7 @@ import {
   housingDocuments,
   housingDocumentVersion,
 } from '@/entities/housing-notices/lib/housingDocuments';
+import { isFromOldInstructions } from '@/entities/housing-notices/lib/isFromOldInstructions';
 import {
   countRejections,
   findDetail,
@@ -97,6 +98,14 @@ export async function POST(request: Request) {
     if (outcome === SubmissionOutcome.PUBLISHED) return museResponse({ status: 'published' });
     if (outcome === SubmissionOutcome.CLOSED || !notice || !version)
       return museResponse({ error: '대기 목록에 없는 공고예요.' }, 409);
+    if (isFromOldInstructions(outcome, result))
+      return museResponse(
+        {
+          error:
+            '지시문이 바뀌었어요. 이 결과는 고쳐서 다시 보내지 말고, 다음 대기 목록에서 새 지시문과 함께 공고를 다시 받아 주세요.',
+        },
+        409,
+      );
 
     const { errors, warnings } = checkHousingDetail(result, {
       slug: notice.slug,

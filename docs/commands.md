@@ -188,10 +188,30 @@ curl -H "Authorization: Bearer <토큰>" https://<사이트 주소>/api/housing/
 - 접수 중·예정 공고만 다시 대기 목록에 들어가고, 상세가 아예 없는 공고 뒤에 선다. 마감된 공고는 다시 정리하지 않는다.
 - 옛 상세는 새 결과가 검사를 통과할 때까지 화면과 지도에 그대로 남는다.
 - 새 결과가 세 번 거절되면 더 받지 않고, 옛 상세의 `summary`를 계속 보여준다.
-- 보내지 않아도 다음 14:00에 적용된다. 배포한 날 바로 돌리려면 Muse 채팅에 아래 문장을 보낸다. 하루 상한 없이 대기 중인 공고를 모두 처리하고, 알림은 보내지 않는다.
+- 결과에 `brief` 키가 아예 없으면 409를 돌려주고 거절로 세지 않는다. 정리하는 도중에 배포되어 옛 지시문으로 쓴 결과라는 뜻이다. 그 공고는 다음 대기 목록에 다시 나온다.
+- 배포는 14:00 전이나 그날 마지막 제출이 들어온 뒤에 한다. 한 번 실행이 몇 시간씩 걸리기도 한다(17:22에 끝난 날도 있다).
+- 보내지 않아도 다음 14:00에 적용된다. 배포한 날 바로 돌리려면 Muse 채팅에 아래 문장을 보낸다. 하루 상한 없이 대기 중인 공고를 모두 처리하고, 알림은 보내지 않는다. 이때 게시한 공고도 그날 상한에 들어가므로 14:00 실행이 끝난 뒤에 보낸다. 먼저 보내면 14:00 실행은 남은 수만큼만 받는다.
 
 ```text
 https://zipalim.app/api/housing/muse/queue?all=1 을 GET으로 읽고, 응답의 instructions에 적힌 지시를 notices의 모든 공고에 지금 한 번만 수행해 줘. 지시문이 바뀌었으니 예전에 읽은 내용을 쓰지 말고 이번 응답의 instructions를 처음부터 끝까지 다시 읽어 줘. Authorization 헤더의 Bearer 토큰은 저장해 둔 보안 입력을 쓰고, zipalim.app에만 보내고 채팅이나 결과에는 적지 마. 매일 14:00 예약은 바꾸거나 지우지 말고 그대로 둬. 끝나면 공고별로 게시 여부, 거절된 이유, 건너뛴 이유를 짧게 알려 줘.
+```
+
+세 번 거절된 공고는 원문이 바뀌거나 90일이 지나야 대기 목록에 돌아온다. 원인이 우리 지시문이나 검사였으면 먼저 고쳐 배포한 뒤, 잘못된 배포 뒤에 쌓인 거절 기록을 Supabase SQL Editor에서 지운다. 사이트가 쓰는 서비스 키로는 이 표의 행을 지울 수 없다.
+
+```sql
+-- 먼저 지울 행을 확인한다.
+select id, notice_slug, submitted_at, errors
+from public.housing_detail_submissions
+where accepted = false
+  and notice_slug in ('<slug 1>', '<slug 2>')
+  and submitted_at >= '<잘못된 배포 시각, 예: 2026-12-25 12:00+09>'
+order by submitted_at;
+
+-- 위 결과가 맞으면 같은 조건으로 지운다.
+delete from public.housing_detail_submissions
+where accepted = false
+  and notice_slug in ('<slug 1>', '<slug 2>')
+  and submitted_at >= '<잘못된 배포 시각, 예: 2026-12-25 12:00+09>';
 ```
 
 - 예약이 끝났는지는 Supabase의 `housing_detail_submissions`에서 본다. 게시·거절, 오류, 제출 시각이 남는다.
