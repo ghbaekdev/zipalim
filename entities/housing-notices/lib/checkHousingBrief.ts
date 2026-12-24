@@ -59,6 +59,8 @@ const COUNT_MAX = {
   payments: 1_000,
   times: 1_000,
 };
+const NO_UNITS =
+  '이 공고는 locations의 units가 비어 있어요. 가리킬 이름이 없으니 []로 적어 주세요.';
 const WON_OR_NULL = '원 단위 정수 또는 null이에요.';
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
@@ -82,6 +84,13 @@ export function checkHousingBrief(
     list(record(location).units).map(record),
   );
   const supplyTypes = units.map(({ supplyType }) => supplyType);
+  // locations가 빠졌거나 틀리면 그 오류만 알린다. 맞게 적은 목록까지 지우게 하지 않는다.
+  const hasNoUnits =
+    Array.isArray(result.locations) &&
+    result.locations.every((location) => {
+      const { units } = record(location);
+      return Array.isArray(units) && !units.length;
+    });
 
   function checkText(where: string, value: unknown) {
     if (!isText(value)) return fail(where, '비어 있지 않은 문자열이 필요해요.');
@@ -188,6 +197,7 @@ export function checkHousingBrief(
   }
 
   function checkPriceTiers(where: string, value: unknown) {
+    if (hasNoUnits && list(value).length) return fail(where, NO_UNITS);
     checkEntries(where, value, (at, tier) => {
       checkName(
         `${at}.supplyType`,
@@ -282,6 +292,7 @@ export function checkHousingBrief(
   }
 
   function checkDepositOptions(where: string, value: unknown) {
+    if (hasNoUnits && list(value).length) return fail(where, NO_UNITS);
     checkEntries(where, value, (at, option) => {
       const { supplyType, houseType } = option;
       checkName(`${at}.supplyType`, supplyType, supplyTypes, 'locations[].units[]의 supplyType');

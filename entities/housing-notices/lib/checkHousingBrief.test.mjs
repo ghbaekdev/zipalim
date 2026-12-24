@@ -293,6 +293,30 @@ for (const [index, [change, where]] of broken.entries())
     assert.deepEqual(places(errors), [`brief.${where}`], errors.join('\n'));
   });
 
+test('a list that names units must be empty when the notice has no units', () => {
+  const { priceTiers, depositOptions } = sale().brief;
+  for (const locations of [[], [{ units: [] }]])
+    for (const [key, value] of Object.entries({ priceTiers, depositOptions })) {
+      const { errors } = changed(sale, (brief, result) => {
+        result.locations = locations;
+        Object.assign(brief, { priceTiers: [], depositOptions: [], homeSelection: null });
+        brief[key] = value;
+      });
+      assert.deepEqual(places(errors), [`brief.${key}`]);
+      assert.match(errors[0], /\[\]로 적어 주세요/);
+    }
+});
+
+test('entries are kept when locations itself is broken', () => {
+  for (const locations of [undefined, [{}]]) {
+    const { errors } = changed(sale, (_, result) => (result.locations = locations));
+    assert.deepEqual(places(errors), [
+      'brief.priceTiers[0].supplyType',
+      'brief.depositOptions[0].supplyType',
+    ]);
+  }
+});
+
 test('a tier with both income sides is told which one to keep', () => {
   // sh-314821의 "소득 50% 초과 70% 이하"
   const both = { incomeUpToKrwByHouseholdSize: { 2: 4693016 } };

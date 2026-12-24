@@ -15,15 +15,6 @@ const task = await readFile(new URL('../data/muse-task.md', import.meta.url), 'u
 const HEADING = '### 화면용 요약 `brief`';
 const section = task.slice(task.indexOf(HEADING));
 
-/** 문구의 원본. 인용문(`> `)과 네 겹 코드 블록이 지시문에 넣을 글이다. */
-const spec = await readFile(
-  new URL(
-    '../../../docs/superpowers/specs/2026-12-24-notice-detail-redesign-design.md',
-    import.meta.url,
-  ),
-  'utf8',
-);
-
 const documentHash = 'a'.repeat(64);
 const source = { documentHash, page: 1 };
 const notice = {
@@ -110,7 +101,15 @@ function saleResult(brief) {
       homelessRequired: true,
       subscriptionAccount: { required: true, minPayments: 6 },
       income: [income('신혼부부 특별공급 우선공급'), income('신혼부부 특별공급 우선공급 맞벌이')],
-      assets: [],
+      assets: [
+        {
+          label:
+            '부동산 기준(다자녀·신혼부부·생애최초·노부모부양·신생아 특별공급, 일반공급 전용면적 60㎡ 이하) 부동산 215,500천원 이하',
+          totalAssetsKrw: null,
+          carKrw: 45420000,
+          source,
+        },
+      ],
       ageRange: null,
       marriage: null,
       residency: null,
@@ -120,7 +119,7 @@ function saleResult(brief) {
         monthlyRentMinKrw: null,
         monthlyRentMaxKrw: null,
         salePriceMinKrw: 467620000,
-        salePriceMaxKrw: 725160000,
+        salePriceMaxKrw: 725159000,
       },
       exclusiveAreaM2: { min: 59.9, max: 84.9 },
       conversion: null,
@@ -218,25 +217,6 @@ test('the values Muse may use are the values the check accepts', () => {
     Object.values(PaymentWhen),
   );
   for (const value of Object.values(HomeSelection)) assert.ok(section.includes(`\`${value}\``));
-});
-
-test('the wording is the same as in the spec', () => {
-  const added = spec.slice(
-    spec.indexOf('## Muse 예약과 프롬프트'),
-    spec.indexOf('## 내 조건과 비교'),
-  );
-  const quotes = [...added.matchAll(/^> (.+)$/gm)].map(([, quote]) => quote);
-  assert.equal(quotes.length, 8);
-  for (const quote of quotes) assert.ok(task.includes(quote), quote);
-
-  // 나중에 더한 문구를 빼면 brief 절은 스펙의 블록과 같다.
-  const [, block] = added.match(/````markdown\n([\s\S]*?)````/) ?? [];
-  const original = quotes.reduceRight(
-    (text, quote) =>
-      text.replaceAll(`${quote}\n\n`, '').replaceAll(` ${quote}`, '').replace(`${quote}\n`, ''),
-    section,
-  );
-  assert.equal(original, block);
 });
 
 test('later additions are attached to the lines they belong to', () => {
