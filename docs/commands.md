@@ -183,6 +183,17 @@ curl -H "Authorization: Bearer <토큰>" https://<사이트 주소>/api/housing/
 
 규격이나 문구는 `entities/housing-notices/data/muse-task.md`를 고쳐 배포하면 다음 실행부터 적용된다. 예약은 그대로 둔다.
 
+화면용 요약 `brief`가 없는 상세는 다시 정리한다.
+
+- 접수 중·예정 공고만 다시 대기 목록에 들어가고, 상세가 아예 없는 공고 뒤에 선다. 마감된 공고는 다시 정리하지 않는다.
+- 옛 상세는 새 결과가 검사를 통과할 때까지 화면과 지도에 그대로 남는다.
+- 새 결과가 세 번 거절되면 더 받지 않고, 옛 상세의 `summary`를 계속 보여준다.
+- 보내지 않아도 다음 14:00에 적용된다. 배포한 날 바로 돌리려면 Muse 채팅에 아래 문장을 보낸다. 하루 상한 없이 대기 중인 공고를 모두 처리하고, 알림은 보내지 않는다.
+
+```text
+https://zipalim.app/api/housing/muse/queue?all=1 을 GET으로 읽고, 응답의 instructions에 적힌 지시를 notices의 모든 공고에 지금 한 번만 수행해 줘. 지시문이 바뀌었으니 예전에 읽은 내용을 쓰지 말고 이번 응답의 instructions를 처음부터 끝까지 다시 읽어 줘. Authorization 헤더의 Bearer 토큰은 저장해 둔 보안 입력을 쓰고, zipalim.app에만 보내고 채팅이나 결과에는 적지 마. 매일 14:00 예약은 바꾸거나 지우지 말고 그대로 둬. 끝나면 공고별로 게시 여부, 거절된 이유, 건너뛴 이유를 짧게 알려 줘.
+```
+
 - 예약이 끝났는지는 Supabase의 `housing_detail_submissions`에서 본다. 게시·거절, 오류, 제출 시각이 남는다.
 - 새 상세의 검색용 숫자와 본문 표의 금액을 원문과 대조한 결과와 세 번 거절된 공고는 다음 날 **Sync Myhome notices** 실행 요약에 나온다. 바로 보려면 `node --env-file=.env.local scripts/myhome/quality-report.mjs`를 실행한다(결과를 운영 DB에 기록한다).
 - 토큰이 새면 `HOUSING_MUSE_TOKEN`을 바꿔 배포하고 Muse 커넥터의 토큰도 바꾼다. 잘못 올라간 상세는 `housing_notice_details`에서 해당 행을 지운다. 공고가 아직 접수 중이면 다음 대기 목록에 다시 들어간다.

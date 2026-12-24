@@ -453,6 +453,10 @@ https://zipalim.app/api/housing/muse/queue?all=1 을 GET으로 읽고, 응답의
 
 > `costs`의 분양가는 기본형 금액이다. 마이너스옵션을 고른 금액은 `salePriceMinKrw`, `locations`의 `salePriceKrw`, `summary`, `brief`에 최저가로 쓰지 않는다. 마이너스옵션 금액은 `costs` 섹션의 표에만 옮긴다. `salePriceMinKrw`가 `units`에 적은 가장 낮은 `salePriceKrw`보다 낮으면 결과를 받지 않는다.
 
+3. `priceTiers` 목록에서 월 소득 표를 설명하는 "금액을 가르는 월 소득이 공고문 표에 있으면 …" 항목 바로 뒤에 새 항목으로 넣는다.
+
+> - 공급 유형 이름이 "소득 50% 초과 70% 이하"처럼 양쪽을 다 말하면, 신청 자격의 상한(70%)은 빼고 금액이 갈리는 쪽만 적는다. 이 예는 `incomeOverKrwByHouseholdSize`에 50% 금액을 적고 다른 쪽은 `null`이다.
+
 ## 내 조건과 비교
 
 | 상태                | 보이는 것                      | 주 버튼                                           |
