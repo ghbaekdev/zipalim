@@ -1,23 +1,27 @@
 import type { FinderHome, HomeFilters, HomePreference } from '../model/homeFinder';
 import { homePrice, HomeSort, lowestAmount, PriceBasis } from '../model/homeFinder.ts';
-import { moveInOf, supplyNames } from './supplyGroups.ts';
+import { moveInOf, onlyTiers, supplyNames } from './supplyGroups.ts';
 
-/** 조건끼리는 모두 맞아야 하고, 지역과 공급 유형 안에서는 하나만 맞으면 된다. */
+/** 조건끼리는 모두 맞아야 하고, 지역과 공급 유형 안에서는 하나만 맞으면 된다. 유형을 고르면 그 구간의 금액만 남긴다. */
 export function filterHomes(
   homes: FinderHome[],
   { maxKrw, area, regions, supplies, moveIn }: HomeFilters,
   basis: PriceBasis,
 ): FinderHome[] {
-  return homes.filter((home) => {
+  return homes.flatMap((listed) => {
+    const names = supplyNames(listed).filter(
+      (name) =>
+        (!supplies.length || supplies.includes(name)) && (!moveIn || moveInOf(name) === moveIn),
+    );
+    if (!names.length) return [];
+    const home = onlyTiers(listed, names);
     const price = homePrice(home, basis);
     const size = home.exclusiveAreaM2;
-    return (
+    const isFound =
       (maxKrw === null || (price !== null && price <= maxKrw)) &&
       (!area || (size !== null && size >= area.min && size < area.max)) &&
-      (!regions.length || regions.includes(home.region)) &&
-      (!supplies.length || supplyNames(home).some((name) => supplies.includes(name))) &&
-      (!moveIn || supplyNames(home).some((name) => moveInOf(name) === moveIn))
-    );
+      (!regions.length || regions.includes(home.region));
+    return isFound ? [home] : [];
   });
 }
 

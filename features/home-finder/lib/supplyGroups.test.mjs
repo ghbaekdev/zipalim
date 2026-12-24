@@ -138,6 +138,27 @@ test('일부 집만 소득으로 나뉘면 어느 집의 금액인지 알린다'
   );
 });
 
+test('일부 집만 소득이 없을 때의 줄이 있어도 뺀 줄이 있으면 알린다', () => {
+  const youth = (rows) =>
+    groupNamed(finderPlan(homesOf([...rows, ...newlywedRows]), happyTargets, 'rent'), '청년');
+  const split = youth([
+    ['가', '청년 소득있음', 22, null, 2_000_000, 200_000],
+    ['가', '청년 소득없음', 22, null, 1_000_000, 100_000],
+    ['나', '청년 소득있음', 22, null, 3_000_000, 300_000],
+  ]);
+  assert.equal(split.placeCount, 2);
+  assert.equal(
+    split.note,
+    "'청년 소득없음' 집은 소득이 없을 때 금액이에요. 소득이 있으면 조금 더 비싸요.",
+  );
+  // 소득이 없을 때의 금액을 모르면 아는 금액을 지우지 않는다
+  const unknown = youth([
+    ['가', '청년 소득있음', 22, null, 2_000_000, 200_000],
+    ['가', '청년 소득없음', 22, null, 1_000_000, null],
+  ]);
+  assert.deepEqual([unknown.types.length, unknown.minPriceKrw, unknown.note], [2, 200_000, null]);
+});
+
 test('신혼부부만 신청하는 공고는 유형을 묻지 않고 주거약자용 집을 뺀다', () => {
   const plan = finderPlan(homesOf(mirinaeRows), ['신혼부부', '예비신혼부부'], 'deposit');
   assert.equal(plan.mode, 'newlywed');
@@ -200,7 +221,7 @@ test('소득 구간이나 순위로 합쳐진 집만 있으면 유형을 묻지 
   }
 });
 
-test('금액 구간으로 합친 집은 어느 구간의 유형을 골라도 남는다', () => {
+test('금액 구간으로 합친 집은 고른 구간의 금액만 말한다', () => {
   const plan = finderPlan(
     homesOf([
       ['강남역삼동', '청년 1순위', 27.74, 1, 1_000_000, 200_000],
@@ -210,10 +231,17 @@ test('금액 구간으로 합친 집은 어느 구간의 유형을 골라도 남
     happyTargets,
     'rent',
   );
-  for (const label of ['청년 1순위', '청년 2순위']) {
+  for (const [label, deposit, rent, rentText] of [
+    ['청년 1순위', 1_000_000, 200_000, '20만원'],
+    ['청년 2순위', 2_000_000, 250_000, '25만원'],
+  ]) {
     const group = groupNamed(plan, label);
-    assert.deepEqual(names(groupHomes(group, plan.homes)), ['강남역삼동'], label);
-    assert.deepEqual([group.placeCount, group.units], [1, 1]);
+    assert.deepEqual([group.placeCount, group.units, group.minPriceKrw], [1, 1, rent]);
+    const [home, ...others] = groupHomes(group, plan.homes);
+    assert.equal(others.length, 0);
+    assert.deepEqual([home.depositKrw, home.monthlyRentKrw, home.tiers], [deposit, rent, []]);
+    assert.deepEqual(home.supplies, [{ type: label, count: 1 }]);
+    assert.equal(groupFigures(group, plan.homes, 'rent').at(-1).value, rentText);
   }
 });
 
@@ -262,6 +290,64 @@ test('내 조건에 맞는 유형을 하나로 정할 수 있을 때만 고른�
   assert.equal(mine(happy, single(2003, 'student')), null);
 });
 
+test('다른 자격이 더 필요한 유형은 미리 고르지 않는다', () => {
+  const senior = profile('other', null, {
+    applicantBirthYear: 1955,
+    employmentStatus: 'other',
+    children: [],
+  });
+  const planWith = (...types) =>
+    finderPlan(
+      homesOf([...types.map((type) => [type, type, 26, 1, 1_000_000, 100_000]), ...newlywedRows]),
+      happyTargets,
+      'rent',
+    );
+  assert.equal(mine(planWith('고령자'), senior), '고령자');
+  for (const type of ['고령자(주거급여수급자)', '고령자 장애인', '자립준비 고령자']) {
+    const plan = planWith(type);
+    assert.equal(plan.mode, 'supply');
+    assert.equal(mine(plan, senior), null, type);
+  }
+  // 한부모가족은 함께 신청할 수 있는 사람을 넓힌다
+  const wider = finderPlan(
+    homesOf([
+      ['옥길', '신혼부부·한부모가족', 36, 1, 1_000_000, 100_000],
+      ['중동', '청년', 16, 1, 1_000_000, 100_000],
+    ]),
+    happyTargets,
+    'rent',
+  );
+  assert.equal(mine(wider, profile('prospective')), '신혼부부·한부모가족');
+});
+
+test('뺀 주거약자용 집을 다시 넣은 목록도 준비한다', () => {
+  const homes = homesOf(mirinaeRows);
+  const { withExcluded } = finderPlan(homes, ['신혼부부', '예비신혼부부'], 'deposit');
+  assert.deepEqual(withExcluded, { homes, groups: [] });
+  assert.equal(happy.withExcluded, null);
+
+  // 계층 이름에 붙은 주거약자는 그 계층의 묶음에 넣는다
+  const plan = finderPlan(
+    homesOf([
+      ...happyRows,
+      ['천왕', '고령자 주거약자', 29.9, 3, 1_000_000, 100_000],
+      ['항동', '주거약자용', 29.9, 2, 1_000_000, 90_000],
+    ]),
+    happyTargets,
+    'rent',
+  );
+  assert.equal(plan.mode, 'supply');
+  assert.deepEqual(plan.excluded, { units: 5 });
+  assert.equal(groupNamed(plan, '고령자').units, 5);
+  const senior = groupNamed(plan.withExcluded, '고령자');
+  assert.deepEqual(
+    [senior.types, senior.placeCount, senior.units, senior.minPriceKrw],
+    [['고령자', '고령자 주거약자'], 2, 8, 100_000],
+  );
+  assert.equal(groupNamed(plan.withExcluded, '주거약자용').units, 2);
+  assert.equal(plan.withExcluded.homes.length, plan.homes.length + 2);
+});
+
 test('신혼부부가 신청할 유형이 둘이면 고르지 않는다', () => {
   const plan = finderPlan(homesOf(bucheonRows), happyTargets, 'rent');
   assert.equal(plan.mode, 'supply');
@@ -288,7 +374,7 @@ test('머리 숫자는 고른 유형의 집만 센다', () => {
     '보증금 1억 143만원부터',
     '월세 41만 4,000원부터',
   ]);
-  assert.equal(texts(happy, '청년')[0], '청년 집 2개 단지');
+  assert.equal(texts(happy, '청년')[0], '청년 집 · 소득이 없을 때 2개 단지');
   assert.equal(texts(happy, '신혼부부', 'deposit')[2], '전세금 1억 143만원부터');
 });
 

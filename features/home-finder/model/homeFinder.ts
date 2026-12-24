@@ -83,6 +83,8 @@ export type FinderPlan = {
   groups: SupplyGroup[];
   /** 기본 목록에서 뺀 주거약자용 집. 호수를 모르면 null */
   excluded: { units: number | null } | null;
+  /** 뺀 집을 다시 넣은 목록. 뺀 집이 없으면 null */
+  withExcluded: { homes: FinderHome[]; groups: SupplyGroup[] } | null;
 };
 
 /** 들어갈 수 있는 때 */

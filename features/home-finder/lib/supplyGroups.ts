@@ -19,10 +19,14 @@ import { sortedPrices } from './sortedPrices.ts';
 
 /** 따로 자격이 필요한 집 */
 const accessibleName = /주거약자|무장애/;
+export const isAccessible = (supplyType: string) => accessibleName.test(supplyType);
 const withIncome = /소득\s*(?:있음|有)/;
 const withoutIncome = /소득\s*(?:없음|無)/;
 /** labelClasses가 다루지 않는 계층. 둘 이상 적혀 있으면 어느 계층의 집인지 알 수 없다. */
 const otherClasses = [/수급|차상위/, /한부모/, /장애인/, /다자녀/, /신생아/, /자립준비/];
+
+/** 계층에 더해 갖춰야 하는 자격. '신혼부부·한부모가족'의 한부모는 신청할 수 있는 사람을 넓혀 뺀다. */
+const extraRequirement = /수급|차상위|장애인|자립준비|다자녀|신생아|유공자|보훈|북한이탈|철거민/;
 
 /** 집에 적힌 공급 유형 이름. 금액 구간으로 합친 집은 모든 구간의 이름이다. */
 export const supplyNames = ({ tiers, supplies }: Pick<FinderHome, 'tiers' | 'supplies'>) => [
@@ -44,20 +48,39 @@ export function finderPlan(
   basis: PriceBasis,
 ): FinderPlan {
   const { homes, excluded } = withoutAccessible(allHomes);
-  if (isNewlywedsOnly(targets)) return { mode: FinderMode.NEWLYWED, homes, groups: [], excluded };
-  if (!isSplitByClass(homes)) return { mode: FinderMode.PLAIN, homes, groups: [], excluded };
-  const shown = withoutIncomeTwins(homes);
-  const labels = [...new Set(homes.flatMap(supplyNames).map(groupLabel))];
-  const groups = labels.map((label) => toGroup(label, shown, homes, basis));
-  return { mode: FinderMode.SUPPLY, homes: shown, groups: groups.toSorted(byGroup), excluded };
+  const mode = isNewlywedsOnly(targets)
+    ? FinderMode.NEWLYWED
+    : isSplitByClass(homes)
+      ? FinderMode.SUPPLY
+      : FinderMode.PLAIN;
+  const list = (all: FinderHome[]) =>
+    mode === FinderMode.SUPPLY ? toGroups(all, basis) : { homes: all, groups: [] };
+  return { mode, ...list(homes), excluded, withExcluded: excluded && list(allHomes) };
 }
 
-/** 묶음에 속한 집. 다른 유형의 호수는 뺀다. */
+/** 묶음에 속한 집. 다른 유형의 호수와 다른 구간의 금액은 뺀다. */
 export const groupHomes = ({ types }: Pick<SupplyGroup, 'types'>, homes: FinderHome[]) =>
-  // 금액 구간으로 합친 집은 supplies에 첫 구간의 이름만 있어 구간 이름도 본다.
-  keepSupplies(homes, ({ tiers }, type) =>
-    [type, ...tiers.map(({ supplyType }) => supplyType)].some((name) => types.includes(name)),
-  );
+  homes.flatMap((home) => {
+    const mine = supplyNames(home).filter((name) => types.includes(name));
+    if (!mine.length) return [];
+    return home.tiers.length
+      ? [onlyTiers(home, mine)]
+      : keepSupplies([home], (_, type) => mine.includes(type));
+  });
+
+/** 고른 구간의 금액만 남긴다. 구간이 하나면 금액이 하나인 집이 된다. */
+export function onlyTiers(home: FinderHome, names: string[]): FinderHome {
+  const tiers = home.tiers.filter(({ supplyType }) => names.includes(supplyType));
+  if (!tiers.length || tiers.length === home.tiers.length) return home;
+  const [{ supplyType, depositKrw, monthlyRentKrw }] = tiers;
+  return {
+    ...home,
+    depositKrw,
+    monthlyRentKrw,
+    tiers: tiers.length > 1 ? tiers : [],
+    supplies: home.supplies.map(({ count }) => ({ type: supplyType, count })),
+  };
+}
 
 /** 저장한 조건으로 신청할 묶음을 하나로 정할 수 있을 때만 돌려준다. */
 export function mySupplyGroup(
@@ -70,14 +93,17 @@ export function mySupplyGroup(
   const mine = profile && assetClassOf(rules, profile, asOf);
   if (!mine) return null;
   const [group, ...others] = groups.filter(({ label }) => labelClasses(label).includes(mine));
-  return group && !others.length ? group : null;
+  return group && !others.length && !extraRequirement.test(group.label) ? group : null;
 }
 
 /** 고른 묶음의 머리 숫자. 모르는 값의 칸은 뺀다. */
 export function groupFigures(group: SupplyGroup, homes: FinderHome[], basis: PriceBasis): Figure[] {
   const mine = groupHomes(group, homes);
   return [
-    { label: `${group.label} 집`, value: groupSize(group) },
+    {
+      label: group.note ? `${group.label} 집 · 소득이 없을 때` : `${group.label} 집`,
+      value: groupSize(group),
+    },
     { label: '면적', value: areaText(mine.map(({ exclusiveAreaM2 }) => exclusiveAreaM2)) },
     {
       label: basis === PriceBasis.DEPOSIT ? '전세금' : '보증금',
@@ -97,6 +123,7 @@ export function groupSize({ placeCount, units }: Pick<SupplyGroup, 'placeCount' 
 function keepSupplies(homes: FinderHome[], keep: (home: FinderHome, type: string) => boolean) {
   return homes.flatMap((home) => {
     const supplies = home.supplies.filter(({ type }) => keep(home, type));
+    if (supplies.length === home.supplies.length) return [home];
     return supplies.length ? [{ ...home, supplies }] : [];
   });
 }
@@ -123,14 +150,15 @@ function withoutAccessible(homes: FinderHome[]): Pick<FinderPlan, 'homes' | 'exc
   return { homes: rest, excluded: { units: mayRepeat ? null : sumUnits(accessible) } };
 }
 
-/** 묶음 이름. '청년 계층 소득無' → '청년' */
+/** 묶음 이름. '청년 계층 소득無' → '청년', '무장애·고령자' → '고령자' */
 const groupLabel = (type: string) =>
   type
+    .replace(/(?:주거약자|무장애)용?/, '')
     .replace(withIncome, '')
     .replace(withoutIncome, '')
     .replace(/계층/, '')
     .replace(/\(\s*\)/, '')
-    .trim();
+    .replace(/^[·\s]+|[·\s]+$/g, '') || type;
 
 /** 유형 이름에 분명히 적힌 계층 하나를 구분하는 값. 없거나 여럿이면 null */
 function classOf(label: string): string | null {
@@ -152,38 +180,45 @@ function isSplitByClass(homes: FinderHome[]) {
 function withoutIncomeTwins(homes: FinderHome[]) {
   const twinKey = (home: FinderHome, type: string) =>
     JSON.stringify([spaceKey(home), groupLabel(type)]);
-  const twins = new Set(
+  const twins = Map.groupBy(
     homes.flatMap((home) =>
-      home.supplies.flatMap(({ type }) => (withoutIncome.test(type) ? [twinKey(home, type)] : [])),
+      home.supplies.flatMap(({ type }) =>
+        withoutIncome.test(type) ? [{ home, key: twinKey(home, type) }] : [],
+      ),
     ),
+    ({ key }) => key,
   );
-  return keepSupplies(
-    homes,
-    (home, type) => !(withIncome.test(type) && twins.has(twinKey(home, type))),
-  );
+  const foldedLabels = new Set<string>();
+  const shown = keepSupplies(homes, (home, type) => {
+    if (!withIncome.test(type)) return true;
+    const isFolded = twins.get(twinKey(home, type))?.some((twin) => knowsAmounts(twin.home, home));
+    if (isFolded) foldedLabels.add(groupLabel(type));
+    return !isFolded;
+  });
+  return { shown, foldedLabels };
 }
 
-function toGroup(
-  label: string,
-  shown: FinderHome[],
-  all: FinderHome[],
-  basis: PriceBasis,
-): SupplyGroup {
-  const typesIn = (homes: FinderHome[]) => [
-    ...new Set(homes.flatMap(supplyNames).filter((name) => groupLabel(name) === label)),
-  ];
-  const types = typesIn(shown);
-  const homes = groupHomes({ types }, shown);
-  const hidesIncome = typesIn(all).length > types.length;
-  return {
-    id: label,
-    label,
-    types,
-    placeCount: new Set(homes.map(placeKey)).size,
-    units: sumUnits(homes),
-    minPriceKrw: sortedPrices(homes, basis)[0] ?? null,
-    note: hidesIncome ? incomeNote(types) : null,
-  };
+/** other가 아는 금액을 home도 모두 아는지 */
+const knowsAmounts = (home: FinderHome, other: FinderHome) =>
+  (home.depositKrw !== null || other.depositKrw === null) &&
+  (home.monthlyRentKrw !== null || other.monthlyRentKrw === null);
+
+function toGroups(homes: FinderHome[], basis: PriceBasis): Pick<FinderPlan, 'homes' | 'groups'> {
+  const { shown, foldedLabels } = withoutIncomeTwins(homes);
+  const byLabel = Map.groupBy(new Set(shown.flatMap(supplyNames)), groupLabel);
+  const groups = [...byLabel].map(([label, types]): SupplyGroup => {
+    const mine = groupHomes({ types }, shown);
+    return {
+      id: label,
+      label,
+      types,
+      placeCount: new Set(mine.map(placeKey)).size,
+      units: sumUnits(mine),
+      minPriceKrw: sortedPrices(mine, basis)[0] ?? null,
+      note: foldedLabels.has(label) ? incomeNote(types) : null,
+    };
+  });
+  return { homes: shown, groups: groups.toSorted(byGroup) };
 }
 
 function incomeNote(types: string[]) {

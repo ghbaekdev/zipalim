@@ -549,7 +549,9 @@ async function NoticeHomeFinder({ profile, ...input }: NoticeHomeFinderProps) {
       basis={priceBasis(detail.facts.tenure)}
       mineId={mineId}
       preference={{
-        regions: profile ? preferredRegions(plan.homes, profile.desired_regions) : [],
+        regions: profile
+          ? preferredRegions((plan.withExcluded ?? plan).homes, profile.desired_regions)
+          : [],
         area: income?.onlyArea ?? null,
       }}
     />

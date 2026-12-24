@@ -103,3 +103,19 @@ test('예산이 고른 구분의 최저 금액보다 낮으면 그 금액을 알
   assert.equal(hint({ maxKrw: 3 * EOK, regions: ['강동구'] }), null);
   assert.equal(hint({ moveIn: 'new' }), null);
 });
+
+test('최저 금액은 고른 구간의 금액으로 말한다', () => {
+  const tier = (supplyType, monthlyRentKrw) => ({ supplyType, depositKrw: 1, monthlyRentKrw });
+  const tiers = [tier('청년 1순위', 200_000), tier('청년 2순위', 250_000)];
+  const homes = [{ ...home(2, '강서구', 27, '청년 1순위'), monthlyRentKrw: 200_000, tiers }];
+  const hint = (supplies) =>
+    cheapestHint(homes, filters({ maxKrw: 100_000, supplies }), 'rent', null);
+  assert.equal(
+    hint(['청년 2순위']),
+    '이 공고의 청년 2순위 집은 월 25만원부터예요. 예산을 올려 보세요.',
+  );
+  assert.equal(
+    hint(['청년 1순위']),
+    '이 공고의 청년 1순위 집은 월 20만원부터예요. 예산을 올려 보세요.',
+  );
+});

@@ -50,11 +50,13 @@ export function useHomeFinder({ plan, basis, mineId, preference }: Options) {
   const [supplies, setSupplies] = useState<string[]>([]);
   const [moveIn, setMoveIn] = useState<MoveIn | null>(null);
   const [chosenSort, setChosenSort] = useState<HomeSort | null>(null);
+  const [includesExcluded, setIncludesExcluded] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const tracked = useRef(false);
 
-  const group = plan.groups.find(({ id }) => id === groupId) ?? null;
-  const homes = group ? groupHomes(group, plan.homes) : plan.homes;
+  const current = (includesExcluded && plan.withExcluded) || plan;
+  const group = current.groups.find(({ id }) => id === groupId) ?? null;
+  const homes = group ? groupHomes(group, current.homes) : current.homes;
   const { maxKrw, invalid } = parseBudget(text, basis);
   const areas = areaBands(homes);
   const area = areas.find(({ id }) => id === areaId) ?? null;
@@ -69,8 +71,6 @@ export function useHomeFinder({ plan, basis, mineId, preference }: Options) {
       ? sortMineFirst(found, basis, preference)
       : sortHomes(found, sort, basis);
   const supplyTypes = distinct(homes.flatMap(supplyNames));
-  // 집마다 모든 유형의 금액이 있으면(소득 구간·순위) 유형을 골라도 목록이 같다.
-  const isSplitByType = homes.some((home) => supplyNames(home).length < supplyTypes.length);
   const moveIns = new Set(supplyTypes.map(moveInOf));
   const asksMoveIn =
     plan.mode === FinderMode.NEWLYWED && moveIns.has(MoveIn.NEW) && moveIns.has(MoveIn.WAITLIST);
@@ -98,7 +98,21 @@ export function useHomeFinder({ plan, basis, mineId, preference }: Options) {
     focusHeading(HOME_FINDER_SECTION.id);
   };
 
+  /** 바뀐 목록에 없는 지역과 유형은 고른 값에서 뺀다. */
+  const toggleExcluded = () => {
+    const next = (!includesExcluded && plan.withExcluded) || plan;
+    const nextTypes = next.homes.flatMap(supplyNames);
+    setIncludesExcluded(!includesExcluded);
+    setRegions(regions.filter((region) => next.homes.some((home) => home.region === region)));
+    setSupplies(supplies.filter((type) => nextTypes.includes(type)));
+    setExpanded(false);
+  };
+
   return {
+    groups: current.groups,
+    homeCount: current.homes.length,
+    includesExcluded,
+    toggleExcluded,
     group,
     filters,
     text,
@@ -118,8 +132,8 @@ export function useHomeFinder({ plan, basis, mineId, preference }: Options) {
     changes: suggestChanges(homes, filters, basis),
     hint: found.length ? null : cheapestHint(homes, filters, basis, group?.label ?? null),
     regionOptions: distinct(homes.map(({ region }) => region)),
-    // 유형을 먼저 골랐거나 입주 시기로 바꿔 물으면 유형 이름은 묻지 않는다.
-    supplyOptions: group || asksMoveIn || !isSplitByType ? [] : supplyTypes,
+    // 유형을 먼저 골랐거나 입주 시기로 바꿔 물으면 유형 이름은 묻지 않는다. 주거약자용 집을 넣으면 그 집만 볼 수 있게 묻는다.
+    supplyOptions: (group || asksMoveIn) && !includesExcluded ? [] : supplyTypes,
     asksMoveIn,
     sortOptions: sorts,
     selectGroup: (id: string) => {

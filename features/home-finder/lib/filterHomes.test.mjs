@@ -131,6 +131,11 @@ test('소득 구간이 있는 집은 가장 낮은 금액으로 거르고 어느
   assert.equal(filtered(homes, { supplies: ['청년 1순위'] }), '가');
   assert.equal(filtered(homes, { maxKrw: 250_000 }, 'rent'), '가');
   assert.equal(filtered(homes, { maxKrw: 150_000 }, 'rent'), '');
+  // 구간을 고르면 그 구간의 금액으로 거르고 보여준다
+  assert.equal(filtered(homes, { supplies: ['청년 1순위'], maxKrw: 250_000 }, 'rent'), '');
+  const [second] = filterHomes(homes, { ...none, supplies: ['청년 2순위'] }, 'rent');
+  assert.deepEqual([second.depositKrw, second.monthlyRentKrw], [2_000_000, 200_000]);
+  assert.deepEqual(second.supplies, [{ type: '청년 2순위', count: 2 }]);
   // 한 구간의 금액을 몰라도 0원으로 보지 않는다
   const unknown = [{ ...tiers[0], monthlyRentKrw: null }, tiers[1]];
   assert.equal(filtered([{ ...homes[0], tiers: unknown }], { maxKrw: 0 }, 'rent'), '');
