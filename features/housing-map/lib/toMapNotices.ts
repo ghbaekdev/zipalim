@@ -8,6 +8,7 @@ import type { SaleNotice, SaleSnapshot } from '@/entities/sale-notices/model/typ
 import { normalizeAddress } from '../../../entities/geocoded-addresses/lib/normalizeAddress.ts';
 import { assessHousingNotice } from '../../../entities/housing-notices/lib/assessHousingNotice.ts';
 import { currentHousingDetail } from '../../../entities/housing-notices/lib/currentHousingDetail.ts';
+import { listsLowestOnly } from '../../../entities/housing-notices/lib/figureText.ts';
 import { isCapitalArea } from '../../../entities/housing-notices/lib/isHousingDetailTarget.ts';
 import { isRentalListTarget } from '../../../entities/housing-notices/lib/isRentalListTarget.ts';
 import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/toHousingNoticeSummary.ts';
@@ -132,6 +133,7 @@ export function toMapNotices(input: Input): MapNotice[] {
         closesOn: toDate(summary.closesAt),
         regions: summary.regions,
         recruitUnits: facts?.recruitUnits ?? null,
+        listsLowestOnly: false,
         conditionLabel: assessment?.status === AssessmentStatus.ELIGIBLE ? ELIGIBLE_LABEL : null,
         // 임대 목록과 같이 부적합만 뺀다.
         matchesConditions:
@@ -175,6 +177,8 @@ export function toMapNotices(input: Input): MapNotice[] {
           supplier: notice.developer || null,
           opensOn: notice.application.startsOn,
           recruitUnits: notice.totalUnits,
+          // 청약홈은 주택형마다 최고가를 저장한다.
+          listsLowestOnly: false,
           places: [place(notice.title, notice.address, applyhomeUnits(notice), null)],
         },
       ];
@@ -183,6 +187,9 @@ export function toMapNotices(input: Input): MapNotice[] {
     if (!notice) return [];
     // 분양 목록과 같이 기관 목록의 기간을 쓴다.
     const summary = toHousingNoticeSummary(notice, null, now);
+    const facts = currentFacts(notice);
+    const places = catalogPlaces(notice);
+    const units = places.flatMap((own) => own.units);
     return [
       {
         ...shared,
@@ -190,8 +197,9 @@ export function toMapNotices(input: Input): MapNotice[] {
         saved: saved.has(notice.slug),
         supplier: notice.supplier,
         opensOn: toDate(summary.opensAt),
-        recruitUnits: currentFacts(notice)?.recruitUnits ?? null,
-        places: catalogPlaces(notice),
+        recruitUnits: facts?.recruitUnits ?? null,
+        listsLowestOnly: facts ? listsLowestOnly(units, facts.costs) : false,
+        places,
       },
     ];
   });

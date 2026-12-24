@@ -244,6 +244,7 @@ export default function MapNoticePanel({
             )}
             <UnitTable
               rent={rent}
+              fromPrice={notice.listsLowestOnly}
               groups={shownTypes.map((type) => ({
                 type,
                 units: current.units.filter(({ supplyType: own }) => own === type),
@@ -289,11 +290,13 @@ export default function MapNoticePanel({
 
 type UnitTableProps = {
   rent: boolean;
+  /** 분양가가 가장 낮은 금액만이면 '부터'를 붙인다. */
+  fromPrice: boolean;
   groups: { type: string; units: MapUnit[] }[];
   showGroupNames: boolean;
 };
 
-function UnitTable({ rent, groups, showGroupNames }: UnitTableProps) {
+function UnitTable({ rent, fromPrice, groups, showGroupNames }: UnitTableProps) {
   const columns = rent
     ? ['주택형', '전용면적', '호수', '보증금', '월세']
     : ['주택형', '공급면적', '세대수', '분양가'];
@@ -339,7 +342,11 @@ function UnitTable({ rent, groups, showGroupNames }: UnitTableProps) {
                   <td className={cell}>{won(unit.monthlyRentKrw)}</td>
                 </>
               ) : (
-                <td className={cell}>{won(unit.salePriceKrw)}</td>
+                // 좁은 화면에서 '6,762만부터'가 글자 중간에서 끊기지 않게 한다.
+                <td className={cn(cell, 'break-keep')}>
+                  {won(unit.salePriceKrw)}
+                  {fromPrice && unit.salePriceKrw !== null && '부터'}
+                </td>
               )}
             </tr>
           ))}

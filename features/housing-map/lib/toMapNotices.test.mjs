@@ -491,3 +491,44 @@ test('a catalog sale linked to an Applyhome notice is shown once, as the Applyho
     ['applyhome-1'],
   );
 });
+
+const priced = {
+  ...브릭스,
+  units: [467_620_000, 600_000_000].map((salePriceKrw) => ({ ...브릭스.units[0], salePriceKrw })),
+};
+const pricedSale = (salePriceMaxKrw, fields) =>
+  toMapNotices(
+    input({
+      catalog: [catalogSale],
+      locations: [row(catalogSale, 2, [priced, 이수])],
+      facts: [factsRow(catalogSale, facts({ costs: { salePriceMaxKrw } }))],
+      geocoded: [found(브릭스.address)],
+      ...fields,
+    }),
+  )[0];
+
+test('a catalog sale whose top price is above every stored price lists only the lowest', () => {
+  assert.equal(pricedSale(725_160_000).listsLowestOnly, true);
+  assert.equal(pricedSale(600_000_000).listsLowestOnly, false);
+  assert.equal(pricedSale(null).listsLowestOnly, false);
+  assert.equal(pricedSale(undefined).listsLowestOnly, false);
+  // 정리 결과가 없거나 옛 원문 것이면 지금처럼 범위로 보여준다.
+  assert.equal(pricedSale(725_160_000, { facts: [] }).listsLowestOnly, false);
+  const stale = {
+    ...factsRow(catalogSale, facts({ costs: { salePriceMaxKrw: 725_160_000 } })),
+    document_version: 'old',
+  };
+  assert.equal(pricedSale(725_160_000, { facts: [stale] }).listsLowestOnly, false);
+});
+
+test('rentals and applyhome sales never list only the lowest price', () => {
+  const [rentalNotice] = toMapNotices(
+    placed({
+      locations: [row(rental, 2, [priced])],
+      facts: [factsRow(rental, facts({ costs: { salePriceMaxKrw: 725_160_000 } }))],
+    }),
+  );
+  assert.equal(rentalNotice.listsLowestOnly, false);
+  const [sale] = saleOf({ sales: [applyhome] });
+  assert.equal(sale.listsLowestOnly, false);
+});

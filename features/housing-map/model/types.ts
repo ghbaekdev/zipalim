@@ -55,6 +55,8 @@ export type MapNotice = {
   /** '시도|시군구' 또는 '시도' */
   regions: string[];
   recruitUnits: number | null;
+  /** 층마다 다른 분양가 중 가장 낮은 것만 저장한 공고. 금액에 '부터'를 붙인다. */
+  listsLowestOnly: boolean;
   /** 임대는 '내 조건에 맞아요', 분양은 지역 표시 */
   conditionLabel: string | null;
   /** "내 조건에 맞는 공고" 필터에 남는지 */

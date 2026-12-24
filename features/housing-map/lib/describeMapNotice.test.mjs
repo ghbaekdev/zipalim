@@ -85,6 +85,25 @@ test('describeMapNotice shows the sale price range and leaves unknown values out
   );
 });
 
+test('describeMapNotice says from when only the lowest sale prices are stored', () => {
+  const notice = (listsLowestOnly, prices) => ({
+    kind: '분양',
+    recruitUnits: null,
+    listsLowestOnly,
+    places: [
+      place(
+        '서울특별시 서초구 방배동',
+        prices.map((salePriceKrw) => unit({ salePriceKrw })),
+      ),
+    ],
+  });
+  const cost = (value) => describeMapNotice(value)[1];
+  assert.equal(cost(notice(true, [467_620_000, 600_000_000])), '분양가 4억 6,762만부터');
+  assert.equal(cost(notice(true, [null, 467_620_000])), '분양가 4억 6,762만부터');
+  assert.equal(cost(notice(false, [467_620_000, 600_000_000])), '분양가 4억 6,762만~6억');
+  assert.equal(cost(notice(true, [null])), '');
+});
+
 test('noticeTiming counts days to the deadline or shows the start date', () => {
   const today = '2026-12-13';
   assert.deepEqual(noticeTiming({ status: '접수 중', closesOn: '2026-12-24' }, today), {
