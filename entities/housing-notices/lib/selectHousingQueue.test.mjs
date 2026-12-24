@@ -218,3 +218,23 @@ test('rejections before the published detail do not use up new attempts', () => 
   assert.equal(countRejections(a, [...before, rejected('2026-12-11T04:00:00Z')], detail), 1);
   assert.equal(countRejections(a, before), 3);
 });
+
+test('a notice whose published detail says the application is over is not queued again', () => {
+  // 게시판 공고는 카탈로그에 접수 기간이 없고 상세의 facts에만 있다.
+  const a = notice('gh-1', { startsOn: null, endsOn: null });
+  const detail = (closesAt) => ({
+    ...schemaRow(a, 2),
+    brief_lead: null,
+    facts: { application: { opensAt: '2026-12-01', closesAt } },
+  });
+  assert.deepEqual(slugs({ notices: [a], details: [detail('2026-12-11')] }), []);
+  assert.deepEqual(slugs({ notices: [a], details: [detail('2026-12-20')] }), ['gh-1']);
+  assert.equal(
+    submissionOutcome(
+      input({ notices: [a], details: [detail('2026-12-11')] }),
+      'gh-1',
+      housingDocumentVersion(a),
+    ),
+    'closed',
+  );
+});

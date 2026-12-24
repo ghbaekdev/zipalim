@@ -1,3 +1,4 @@
+import type { HousingFacts } from '../model/housingDetail';
 import { HOUSING_DETAIL_SCHEMA, HousingTenure } from '../model/housingDetail.ts';
 import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
 import { currentHousingDetail } from './currentHousingDetail.ts';
@@ -31,6 +32,8 @@ export type DocumentRow = {
   tenure?: unknown;
   /** `result->brief->lead`. `brief`가 없으면 null */
   brief_lead?: unknown;
+  /** 게시된 상세의 값. 접수가 끝난 공고를 다시 정리하지 않는 데 쓴다. */
+  facts?: Pick<HousingFacts, 'application'>;
   organized_at?: string;
   submitted_at?: string;
 };
@@ -95,13 +98,16 @@ function findCurrent(notice: MyhomeCatalogItem, details: DocumentRow[]) {
 }
 
 export function pendingHousingNotices({ notices, details, rejections, now }: QueueInput) {
-  return notices.filter(
-    (notice) =>
+  return notices.filter((notice) => {
+    const detail = findDetail(notice, details);
+    return (
       housingDocumentVersion(notice) !== null &&
-      isHousingDetailTarget(notice, null, now) &&
+      // 게시판 공고의 카탈로그에는 접수 기간이 없을 수 있어, 게시된 상세가 있으면 그 기간을 먼저 본다.
+      isHousingDetailTarget(notice, detail?.facts, now) &&
       !findCurrent(notice, details) &&
-      countRejections(notice, rejections, findDetail(notice, details)) < HOUSING_MAX_REJECTIONS,
-  );
+      countRejections(notice, rejections, detail) < HOUSING_MAX_REJECTIONS
+    );
+  });
 }
 
 export function selectHousingQueue({
