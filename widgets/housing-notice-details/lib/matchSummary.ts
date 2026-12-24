@@ -100,6 +100,9 @@ function conclude(
   const met = total - unknowns.length;
   // 거주지는 우선 조건일 수 있어 확인 필요여도 결론을 막지 않는다.
   const blocksConclusion = unknowns.some(({ key }) => key !== AssessmentKey.RESIDENCE);
+  // 신청할 수 있어 보인다고 말할 때는 직접 확인할 조건이 남았다는 것도 함께 알린다.
+  const remindsSelfChecks = hasSelfChecks && !blocksConclusion;
+  const counted = `${total}개 중 ${met}개`;
   // 직접 확인할 조건이 더 있으면 하나만 확인하면 된다고 말하지 않는다.
   const only =
     unknowns.length === 1 && !hasSelfChecks ? ` ${unknowns[0].label}만 확인하면 돼요.` : '';
@@ -107,8 +110,10 @@ function conclude(
   return {
     tone: blocksConclusion ? MatchTone.CHECK : MatchTone.GOOD,
     title: blocksConclusion ? `확인할 조건이 ${unknowns.length}개 있어요` : '신청할 수 있어 보여요',
-    description: `${total}개 중 ${met}개가 맞아요.${only}`,
-    headline: `내 조건 ${total}개 중 ${met}개 맞아요`,
+    description: `${counted}가 맞아요.${remindsSelfChecks ? ' 직접 확인할 조건이 남아 있어요.' : only}`,
+    headline: remindsSelfChecks
+      ? `${counted} 맞아요 · 직접 확인할 조건이 있어요`
+      : `내 조건 ${counted} 맞아요`,
     action: askable
       ? { kind: MatchAction.INPUT, item: askable }
       : { kind: MatchAction.SOURCE, item: unknowns[0] },

@@ -13,7 +13,7 @@ test('PDF는 쪽, 엑셀은 시트를 가리킨다', () => {
     href: 'https://x/a.pdf#page=4',
     label: '원문 p.4',
     shortLabel: 'p.4',
-    name: '원문 4쪽 열기',
+    name: '원문 p.4 열기',
     title: undefined,
   });
   assert.deepEqual(housingSourceLink({ documentHash: 'b', sheet: '목록' }, documents), {
@@ -28,7 +28,7 @@ test('PDF는 쪽, 엑셀은 시트를 가리킨다', () => {
 test('별첨의 쪽은 짧은 이름에서도 공고문의 쪽과 구분한다', () => {
   const link = housingSourceLink({ documentHash: 'b', page: 2 }, documents);
   assert.equal(link.shortLabel, '별첨 p.2');
-  assert.equal(link.name, '별첨 2쪽 열기');
+  assert.equal(link.name, '별첨 p.2 열기');
 });
 
 test('모르는 문서는 링크를 만들지 않는다', () => {

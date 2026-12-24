@@ -163,11 +163,18 @@ test('직접 확인할 조건이 있으면 세지 않고 설명과 한 줄에서
 });
 
 test('직접 확인할 조건이 있으면 한 항목만 확인하면 된다고 말하지 않는다', () => {
-  for (const key of ['residence', 'income'])
-    assert.equal(
-      summarize([ok('homeless'), unknown(key)], false, true).description,
-      '2개 중 1개가 맞아요.',
-    );
+  const summary = summarize([ok('homeless'), unknown('income')], false, true);
+  assert.equal(summary.title, '확인할 조건이 1개 있어요');
+  assert.equal(summary.description, '2개 중 1개가 맞아요.');
+  assert.equal(summary.headline, '내 조건 2개 중 1개 맞아요');
+});
+
+test('거주지만 확인 필요면 직접 확인할 조건이 남았다고 함께 알린다', () => {
+  const summary = summarize([ok('homeless'), ok('income'), unknown('residence')], true, true);
+  assert.equal(summary.tone, 'good');
+  assert.equal(summary.title, '신청할 수 있어 보여요');
+  assert.equal(summary.description, '3개 중 2개가 맞아요. 직접 확인할 조건이 남아 있어요.');
+  assert.equal(summary.headline, '3개 중 2개 맞아요 · 직접 확인할 조건이 있어요');
 });
 
 test('비교할 항목이 없어도 직접 확인할 조건이 있으면 요건이 없다고 말하지 않는다', () => {

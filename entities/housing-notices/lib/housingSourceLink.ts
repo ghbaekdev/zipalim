@@ -15,8 +15,8 @@ export function housingSourceLink(source: HousingSource, documents: LinkedDocume
     label,
     /** 문장 끝에 붙일 때. 공고문의 쪽이면 'p.3'만 쓴다. */
     shortLabel: document.main && page ? `p.${page}` : label,
-    /** shortLabel을 대신 읽어 줄 이름 */
-    name: `${kind} ${page ? `${page}쪽` : `${sheet} 시트`} 열기`,
+    /** shortLabel을 대신 읽어 줄 이름. 보이는 글자를 그대로 담는다. */
+    name: page ? `${label} 열기` : `${label} 시트 열기`,
     title: document.main ? undefined : document.title,
   };
 }

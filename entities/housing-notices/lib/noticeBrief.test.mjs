@@ -74,3 +74,26 @@ test('a list that is missing becomes empty and the rest stays', () => {
     support: [],
   });
 });
+
+test('questions and self checks without text or a usable source are dropped', () => {
+  const [question] = brief.questions;
+  const check = { title: '5년 무주택', text: '부부 모두 집이 없어야 해요.', source };
+  const sheet = { documentHash: 'b'.repeat(64), sheet: '주택 목록' };
+  const badSources = [undefined, null, 'x', {}, { page: 2 }, { documentHash: 'a' }];
+  const badItems = (item) => [
+    null,
+    'x',
+    ...Object.keys(item).map((key) => ({ ...item, [key]: key === 'source' ? undefined : ' ' })),
+    ...badSources.map((value) => ({ ...item, source: value })),
+    { ...item, source: { documentHash: 'a', page: 0 } },
+  ];
+  const result = noticeBrief({
+    brief: {
+      ...brief,
+      questions: [...badItems(question), question],
+      selfChecks: [...badItems(check), check, { ...check, source: sheet }],
+    },
+  });
+  assert.deepEqual(result.questions, [question]);
+  assert.deepEqual(result.selfChecks, [check, { ...check, source: sheet }]);
+});

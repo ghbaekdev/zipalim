@@ -1,6 +1,7 @@
 import { Sparkles } from 'lucide-react';
 
 import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
+import { housingSourceLink } from '@/entities/housing-notices/lib/housingSourceLink';
 import type { HousingBrief } from '@/entities/housing-notices/model/housingDetail';
 
 import FoldedSection from './FoldedSection';
@@ -38,11 +39,18 @@ export default function NoticeSummaryCard({ summary, brief, documents }: Props) 
         </ul>
       )}
       <p className="text-hub-subtle mt-4 text-[0.8125rem] leading-relaxed">
-        {brief
+        {brief && hasPageLink(brief, documents)
           ? 'AI가 공고문을 읽고 정리했어요. 쪽 번호를 누르면 원문이 열려요.'
           : 'AI가 공고문을 읽고 정리했어요. 최종 조건은 공고문에서 확인해 주세요.'}
       </p>
     </section>
+  );
+}
+
+/** 요약에 쪽 번호 링크가 하나라도 보이는지 */
+function hasPageLink({ points, questions }: HousingBrief, documents: HousingDocument[]) {
+  return [...points, ...questions].some(
+    ({ source }) => source.page && housingSourceLink(source, documents),
   );
 }
 
@@ -66,8 +74,9 @@ function BriefBody({ brief: { lead, points, questions }, documents }: BriefBodyP
         <div className="mt-5">
           <h3 className="mb-1 text-[0.9375rem] font-bold">이런 점이 궁금하다면</h3>
           {questions.map(({ question, answer, source }, index) => (
-            <FoldedSection key={index} title={question}>
-              <p className="text-hub-muted pt-1 text-[0.9375rem] leading-relaxed">
+            <FoldedSection key={index} title={question} heading="h4">
+              {/* 쪽 링크의 누르는 자리가 위의 접는 줄에 닿지 않게 띄운다. */}
+              <p className="text-hub-muted pt-3 text-[0.9375rem] leading-relaxed">
                 {answer} <HousingSourceLink inline source={source} documents={documents} />
               </p>
             </FoldedSection>

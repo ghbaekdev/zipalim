@@ -1,13 +1,20 @@
 import { BriefPointLabel } from '../model/housingDetail.ts';
-import type { HousingBrief, HousingDetail } from '../model/housingDetail.ts';
-import { isText } from './housingDetailValues.ts';
+import type { HousingBrief, HousingDetail, HousingSource } from '../model/housingDetail.ts';
+import { isRecord, isText } from './housingDetailValues.ts';
 
 const pointLabels: unknown[] = Object.values(BriefPointLabel);
 
 const listOf = <T>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : []);
 
+/** 문서와, 쪽이나 시트를 모두 아는 근거 */
+const isSource = (value: unknown): value is HousingSource =>
+  isRecord(value) &&
+  isText(value.documentHash) &&
+  ((Number.isInteger(value.page) && Number(value.page) > 0) || isText(value.sheet));
+
 /**
  * 없거나 lead·points의 내용이 규격과 다르면 null. 목록 키가 빠졌으면 []로 채운다.
+ * 글이나 근거가 없는 질문과 직접 확인할 조건은 그 항목만 뺀다.
  * points가 2~4개인지는 보지 않는다. 그 검사는 제출할 때 `checkHousingBrief`가 한다.
  */
 export function noticeBrief(detail: Pick<HousingDetail, 'brief'>): HousingBrief | null {
@@ -26,8 +33,12 @@ export function noticeBrief(detail: Pick<HousingDetail, 'brief'>): HousingBrief 
     ...brief,
     lead,
     points,
-    questions: listOf(brief.questions),
-    selfChecks: listOf(brief.selfChecks),
+    questions: listOf(brief.questions).filter(
+      (item) => isText(item?.question) && isText(item.answer) && isSource(item.source),
+    ),
+    selfChecks: listOf(brief.selfChecks).filter(
+      (item) => isText(item?.title) && isText(item.text) && isSource(item.source),
+    ),
     contractDepositPercent: brief.contractDepositPercent ?? null,
     priceTiers: listOf(brief.priceTiers),
     supplyTracks: listOf(brief.supplyTracks),
