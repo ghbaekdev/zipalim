@@ -1,12 +1,15 @@
 import { BriefPointLabel } from '../model/housingDetail.ts';
 import type { HousingBrief, HousingDetail } from '../model/housingDetail.ts';
+import { isText } from './housingDetailValues.ts';
 
 const pointLabels: unknown[] = Object.values(BriefPointLabel);
 
-const isText = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
 const listOf = <T>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : []);
 
-/** 없거나 lead·points가 규격과 다르면 null. 목록 키가 빠졌으면 []로 채운다. */
+/**
+ * 없거나 lead·points의 내용이 규격과 다르면 null. 목록 키가 빠졌으면 []로 채운다.
+ * points가 2~4개인지는 보지 않는다. 그 검사는 제출할 때 `checkHousingBrief`가 한다.
+ */
 export function noticeBrief(detail: Pick<HousingDetail, 'brief'>): HousingBrief | null {
   // 저장된 JSON이라 타입대로 다 있다고 믿지 않는다.
   const brief: Partial<HousingBrief> | null | undefined = detail.brief;

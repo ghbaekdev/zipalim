@@ -49,11 +49,19 @@ const POINT_LENGTH = { prompt: 80, max: 120 };
 const POINT_COUNT = { min: 2, max: 4 };
 const NOTE_COUNT_MAX = 3;
 
-const COUNT_OR_NULL = '0 이상의 정수 또는 null이에요.';
+/** 개수의 상한. 넘은 값에도 무엇이 틀렸는지 보이게 오류에 함께 적는다. */
+const COUNT_MAX = {
+  units: 1_000_000,
+  maxMarriageYears: 50,
+  months: 1_000,
+  payments: 1_000,
+  times: 1_000,
+};
 const WON_OR_NULL = '원 단위 정수 또는 null이에요.';
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const isPercent = (value: unknown) => typeof value === 'number' && value > 0 && value <= 100;
+const isHomeSelection = (value: unknown) => value === null || homeSelections.includes(value);
 // 객체를 템플릿 문자열에 바로 넣으면 toString 값에 따라 예외가 난다.
 const quote = (value: unknown) =>
   typeof value === 'string' ? `'${value}'` : JSON.stringify(value);
@@ -75,6 +83,11 @@ export function checkHousingBrief(
 
   function checkText(where: string, value: unknown) {
     if (!isText(value)) fail(where, '비어 있지 않은 문자열이 필요해요.');
+  }
+
+  function checkCount(where: string, value: unknown, max: number) {
+    if (!isCount(value, max))
+      fail(where, `0 이상 ${max.toLocaleString('ko-KR')} 이하의 정수 또는 null이에요.`);
   }
 
   function checkLength(where: string, value: unknown, { prompt, max }: typeof LEAD_LENGTH) {
@@ -157,6 +170,8 @@ export function checkHousingBrief(
     if (value === null) return;
     if (!isRecord(value))
       return fail(where, '가구원 수별 금액 객체 또는 null이에요. 예: { "2": 4693016 }');
+    if (!Object.keys(value).length)
+      return fail(where, '금액이 하나도 없어요. 적을 금액이 없으면 {} 대신 null로 적어 주세요.');
     for (const [size, limit] of Object.entries(value)) {
       if (!isHouseholdSize(size))
         fail(where, `가구원 수 키 ${quote(size)}는 쓸 수 없어요. "1"~"9"로 적어 주세요.`);
@@ -180,10 +195,11 @@ export function checkHousingBrief(
       const { incomeOverKrwByHouseholdSize: over, incomeUpToKrwByHouseholdSize: upTo } = tier;
       checkIncomeLimits(`${at}.incomeOverKrwByHouseholdSize`, over);
       checkIncomeLimits(`${at}.incomeUpToKrwByHouseholdSize`, upTo);
-      if (isRecord(over) && isRecord(upTo))
+      const hasLimits = (value: unknown) => Object.keys(record(value)).length > 0;
+      if (hasLimits(over) && hasLimits(upTo))
         fail(
           at,
-          'incomeOverKrwByHouseholdSize와 incomeUpToKrwByHouseholdSize 중 하나만 적고 다른 쪽은 null이에요.',
+          'incomeOverKrwByHouseholdSize와 incomeUpToKrwByHouseholdSize를 함께 적을 수 없어요. 신청 자격의 소득 상한은 빼고 금액을 가르는 쪽만 적어 주세요. 예: "소득 50% 초과 70% 이하"에서 70%가 자격 상한이면 incomeOverKrwByHouseholdSize에 50% 금액을 적고 incomeUpToKrwByHouseholdSize는 null이에요.',
         );
     });
   }
@@ -205,8 +221,8 @@ export function checkHousingBrief(
   function checkSubscription(where: string, value: unknown) {
     if (value === null) return;
     if (!isRecord(value)) return fail(where, 'months와 payments를 담은 객체 또는 null이에요.');
-    for (const key of ['months', 'payments'])
-      if (!isCount(value[key], 1_000)) fail(`${where}.${key}`, COUNT_OR_NULL);
+    for (const key of ['months', 'payments'] as const)
+      checkCount(`${where}.${key}`, value[key], COUNT_MAX[key]);
   }
 
   function checkLabels(where: string, value: unknown, key: 'income' | 'assets') {
@@ -217,7 +233,7 @@ export function checkHousingBrief(
   function checkSupplyTracks(where: string, value: unknown) {
     checkEntries(where, value, (at, track) => {
       checkText(`${at}.name`, track.name);
-      if (!isCount(track.units, 1_000_000)) fail(`${at}.units`, COUNT_OR_NULL);
+      checkCount(`${at}.units`, track.units, COUNT_MAX.units);
       checkTrackDates(at, track);
       checkList(`${at}.requiresAny`, track.requiresAny, (_, requirement) => {
         if (!requirements.includes(requirement))
@@ -226,7 +242,7 @@ export function checkHousingBrief(
             `${quote(requirement)}는 쓸 수 없어요. ${requirements.join('/')}만 쓰고, 다른 조건은 selfChecks에 적어 주세요.`,
           );
       });
-      if (!isCount(track.maxMarriageYears, 50)) fail(`${at}.maxMarriageYears`, COUNT_OR_NULL);
+      checkCount(`${at}.maxMarriageYears`, track.maxMarriageYears, COUNT_MAX.maxMarriageYears);
       checkSubscription(`${at}.subscription`, track.subscription);
       checkLabels(`${at}.incomeLabels`, track.incomeLabels, 'income');
       checkLabels(`${at}.assetLabels`, track.assetLabels, 'assets');
@@ -254,7 +270,7 @@ export function checkHousingBrief(
           fail(`${stepAt}.when`, `${paymentTimes.join('/')} 중 하나여야 해요.`);
         checkText(`${stepAt}.label`, item.label);
         if (!isWon(item.amountKrw)) fail(`${stepAt}.amountKrw`, WON_OR_NULL);
-        if (!isCount(item.times, 1_000)) fail(`${stepAt}.times`, COUNT_OR_NULL);
+        checkCount(`${stepAt}.times`, item.times, COUNT_MAX.times);
         if (item.note !== null && typeof item.note !== 'string')
           fail(`${stepAt}.note`, '문자열 또는 null이에요.');
       });
@@ -281,7 +297,7 @@ export function checkHousingBrief(
   }
 
   function checkHomeSelection(where: string, value: unknown) {
-    if (value !== null && !homeSelections.includes(value))
+    if (!isHomeSelection(value))
       fail(where, `${homeSelections.join('/')} 중 하나 또는 null이에요.`);
     if (
       value === HomeSelection.LISTED &&
@@ -292,7 +308,12 @@ export function checkHousingBrief(
   }
 
   function checkSupport(where: string, value: unknown, homeSelection: unknown) {
-    if (list(value).length && homeSelection !== HomeSelection.FIND_OWN)
+    // homeSelection이 빠졌거나 틀리면 그 오류만 알린다. 맞게 적은 support까지 지우게 하지 않는다.
+    if (
+      list(value).length &&
+      isHomeSelection(homeSelection) &&
+      homeSelection !== HomeSelection.FIND_OWN
+    )
       return fail(
         where,
         'homeSelection이 findOwn일 때만 적어요. 신청자가 집을 직접 구하는 공고가 아니면 []예요.',

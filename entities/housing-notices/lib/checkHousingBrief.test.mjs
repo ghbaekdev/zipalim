@@ -270,6 +270,45 @@ for (const [index, [change, where]] of broken.entries())
     assert.deepEqual(places(errors), [`brief.${where}`], errors.join('\n'));
   });
 
+test('a tier with both income sides is told which one to keep', () => {
+  // sh-314821의 "소득 50% 초과 70% 이하"
+  const both = { incomeUpToKrwByHouseholdSize: { 2: 4693016 } };
+  const { errors } = changed(sale, tier(both));
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /신청 자격의 소득 상한은 빼고 금액을 가르는 쪽만/);
+});
+
+test('an empty income table is told to be null', () => {
+  for (const key of ['incomeOverKrwByHouseholdSize', 'incomeUpToKrwByHouseholdSize']) {
+    const { errors } = changed(sale, tier({ [key]: {} }));
+    assert.deepEqual(places(errors), [`brief.priceTiers[0].${key}`]);
+    assert.match(errors[0], /null/);
+  }
+});
+
+test('a count over the maximum is told the maximum', () => {
+  for (const [change, max] of [
+    [track({ units: 1_000_001 }), '1,000,000'],
+    [track({ maxMarriageYears: 51 }), '50'],
+    [track({ subscription: { months: 1_001, payments: null } }), '1,000'],
+    [track({ subscription: { months: null, payments: 1_001 } }), '1,000'],
+    [step({ times: 1_001 }), '1,000'],
+  ]) {
+    const { errors } = changed(sale, change);
+    assert.equal(errors.length, 1);
+    assert.ok(errors[0].includes(`0 이상 ${max} 이하의 정수`), errors[0]);
+  }
+});
+
+test('a missing or invalid homeSelection does not fail a valid support', () => {
+  for (const change of [(b) => delete b.homeSelection, (b) => (b.homeSelection = '직접')])
+    assert.deepEqual(places(changed(findOwn, change).errors), ['brief.homeSelection']);
+  for (const value of ['listed', 'assignedLater', null])
+    assert.deepEqual(places(changed(findOwn, (b) => (b.homeSelection = value)).errors), [
+      'brief.support',
+    ]);
+});
+
 test('support terms are range checked', () => {
   for (const [fields, key] of [
     [{ ratePercent: 0 }, 'ratePercent'],
