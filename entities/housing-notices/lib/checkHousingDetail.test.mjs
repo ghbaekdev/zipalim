@@ -442,3 +442,57 @@ test('a malformed brief is an error instead of an exception', () => {
       assert.ok(errors[0].startsWith('brief: '));
     }
 });
+
+test('a sentence for readers cannot carry a schema name', () => {
+  const text = 'locations의 count를 null로 두었어요.';
+  for (const [change, where] of [
+    [(r) => (r.summary[1] = text), 'summary[1]'],
+    [(r) => (r.unresolved = ['공고문에 없어요.', text]), 'unresolved[1]'],
+    [(r) => (r.facts.conversion.notes = [text]), 'facts.conversion.notes[0]'],
+    [(r) => (r.facts.residency.note = text), 'facts.residency.note'],
+    [(r) => (r.brief.lead = text), 'brief.lead'],
+    [(r) => (r.brief.points[1].text = text), 'brief.points[1].text'],
+  ]) {
+    const result = convertible();
+    change(result);
+    assert.deepEqual(checkHousingDetail(result, notice).errors, [
+      `${where}: 'locations', 'count', 'null'은 규격에서 쓰는 이름이에요. 신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요.`,
+    ]);
+    assert.deepEqual(checkHousingDetail(result, notice, { alreadyPublished: true }).errors, []);
+  }
+});
+
+test('sections may carry any English word', () => {
+  const result = validResult((r) => (r.sections[0].blocks[0].items = ['units null']));
+  assert.deepEqual(checkHousingDetail(result, notice).errors, []);
+});
+
+/** 집마다 분양가를 적은 분양 공고 */
+const priced = (salePriceMinKrw, prices) =>
+  validResult((r) => {
+    const units = prices.map((salePriceKrw) => ({ ...location.units[0], count: 1, salePriceKrw }));
+    r.facts.tenure = '분양';
+    r.facts.recruitUnits = null;
+    Object.assign(r.facts.costs, { salePriceMinKrw, salePriceMaxKrw: 725159000 });
+    r.locations = [{ ...location, units }];
+  });
+
+test('a minus option price cannot be the lowest sale price', () => {
+  // sale-1539: 기본형 최저가 467,620천원, 마이너스옵션 434,758천원
+  const result = priced(434758000, [643929000, 467620000]);
+  const { errors } = checkHousingDetail(result, notice);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^facts\.costs\.salePriceMinKrw: .*467620000/);
+  assert.deepEqual(checkHousingDetail(result, notice, { alreadyPublished: true }).errors, []);
+});
+
+test('the lowest sale price is compared only when every home has a price', () => {
+  for (const result of [
+    priced(467620000, [643929000, 467620000]),
+    priced(470000000, [643929000, 467620000]),
+    priced(434758000, [467620000, null]),
+    priced(null, [467620000]),
+    priced(434758000, []),
+  ])
+    assert.deepEqual(checkHousingDetail(result, notice).errors, []);
+});

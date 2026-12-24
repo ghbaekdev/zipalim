@@ -97,6 +97,7 @@ function check({ brief, ...result }) {
   const errors = [];
   const warnings = [];
   const sources = [];
+  const readerTexts = [];
   checkHousingBrief(brief, result, {
     fail: (where, message) => errors.push(`${where}: ${message}`),
     warn: (where, message) => warnings.push(`${where}: ${message}`),
@@ -104,8 +105,9 @@ function check({ brief, ...result }) {
       sources.push(where);
       if (!value) errors.push(`${where}: source가 없어요.`);
     },
+    checkReaderText: (where) => readerTexts.push(where),
   });
-  return { errors, warnings, sources };
+  return { errors, warnings, sources, readerTexts };
 }
 const changed = (base, change) => {
   const result = base();
@@ -134,6 +136,27 @@ test('every source is checked', () => {
     'brief.depositOptions[0].source',
   ]);
   assert.ok(check(findOwn()).sources.includes('brief.support[0].source'));
+});
+
+test('every sentence a reader sees is checked for internal terms', () => {
+  assert.deepEqual(check(sale()).readerTexts, [
+    'brief.lead',
+    'brief.points[0].text',
+    'brief.points[1].text',
+    'brief.questions[0].question',
+    'brief.questions[0].answer',
+    'brief.selfChecks[0].title',
+    'brief.selfChecks[0].text',
+    'brief.priceTiers[0].label',
+    'brief.supplyTracks[0].name',
+    'brief.supplyTracks[0].selfChecks',
+    'brief.paymentPlans[0].name',
+    'brief.paymentPlans[0].example',
+    'brief.paymentPlans[0].steps[0].label',
+    'brief.paymentPlans[0].steps[1].label',
+    'brief.paymentPlans[0].steps[1].note',
+  ]);
+  assert.ok(check(findOwn()).readerTexts.includes('brief.support[0].note'));
 });
 
 test('each of the 11 keys must be present', () => {

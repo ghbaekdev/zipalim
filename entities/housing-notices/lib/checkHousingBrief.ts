@@ -22,6 +22,8 @@ type Report = {
   fail: (where: string, message: string) => void;
   warn: (where: string, message: string) => void;
   checkSource: (where: string, source: unknown) => void;
+  /** 화면에 그대로 나오는 문장에 규격의 이름이 섞였는지 본다. */
+  checkReaderText: (where: string, text: string) => void;
 };
 
 /** 규격의 모든 키와, 빠졌을 때 알려줄 적는 법 */
@@ -70,7 +72,7 @@ const quote = (value: unknown) =>
 export function checkHousingBrief(
   brief: unknown,
   result: { facts: unknown; locations: unknown },
-  { fail, warn, checkSource }: Report,
+  { fail, warn, checkSource, checkReaderText }: Report,
 ) {
   if (!isRecord(brief))
     return fail('brief', '객체가 아니에요. 규격의 11개 키를 모두 담은 객체로 적어 주세요.');
@@ -82,7 +84,8 @@ export function checkHousingBrief(
   const supplyTypes = units.map(({ supplyType }) => supplyType);
 
   function checkText(where: string, value: unknown) {
-    if (!isText(value)) fail(where, '비어 있지 않은 문자열이 필요해요.');
+    if (!isText(value)) return fail(where, '비어 있지 않은 문자열이 필요해요.');
+    checkReaderText(where, value);
   }
 
   function checkCount(where: string, value: unknown, max: number) {
@@ -91,7 +94,8 @@ export function checkHousingBrief(
   }
 
   function checkLength(where: string, value: unknown, { prompt, max }: typeof LEAD_LENGTH) {
-    if (!isText(value)) return checkText(where, value);
+    checkText(where, value);
+    if (!isText(value)) return;
     const { length } = value;
     if (length > max) fail(where, `${length}자예요. ${prompt}자 이내로 줄여 주세요.`);
     else if (length > prompt) warn(where, `${length}자예요. ${prompt}자 이내가 좋아요.`);
@@ -271,8 +275,8 @@ export function checkHousingBrief(
         checkText(`${stepAt}.label`, item.label);
         if (!isWon(item.amountKrw)) fail(`${stepAt}.amountKrw`, WON_OR_NULL);
         checkCount(`${stepAt}.times`, item.times, COUNT_MAX.times);
-        if (item.note !== null && typeof item.note !== 'string')
-          fail(`${stepAt}.note`, '문자열 또는 null이에요.');
+        if (typeof item.note === 'string') checkReaderText(`${stepAt}.note`, item.note);
+        else if (item.note !== null) fail(`${stepAt}.note`, '문자열 또는 null이에요.');
       });
     });
   }

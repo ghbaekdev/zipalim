@@ -1,5 +1,6 @@
 import type { ConversionTerms } from '../../../entities/housing-notices/lib/convertRent';
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
+import { withoutInternalTerms } from '../../../entities/housing-notices/lib/internalTerms.ts';
 import type {
   HousingDetail,
   HousingLocation,
@@ -15,7 +16,9 @@ export function toRentConversion({
 }: Pick<HousingDetail, 'facts' | 'locations'>): RentConversion | null {
   const { conversion } = facts;
   if (!conversion || facts.tenure !== HousingTenure.MONTHLY) return null;
-  const { allowed, increase, decrease, stepKrw, notes } = conversion;
+  const { allowed, increase, decrease, stepKrw } = conversion;
+  // 검사가 생기기 전에 게시한 상세에는 규격의 이름이 섞인 문장이 있다.
+  const notes = withoutInternalTerms(conversion.notes);
   if (!allowed) return { kind: RentConversionKind.BLOCKED, notes };
   // 규격 2 이전에 정리한 상세에는 locations가 없다.
   const places = toPlaces(locations ?? []);

@@ -22,10 +22,14 @@ import {
 } from './housingDetailValues.ts';
 import type { Json } from './housingDetailValues.ts';
 import type { HousingDocument } from './housingDocuments';
+import { internalTerms } from './internalTerms.ts';
 
 type Notice = { slug: string; announceDate: string | null; documents: HousingDocument[] };
 type Options = {
-  /** 이미 게시된 결과를 다시 검사할 때. 이 규격이 생기기 전 결과에는 brief가 없다. */
+  /**
+   * 이미 게시된 결과를 다시 검사할 때. 이 규격이 생기기 전 결과에는 brief가 없고,
+   * 문장에 섞인 규격의 이름과 마이너스옵션 최저가도 그때는 막지 않았다.
+   */
   alreadyPublished?: boolean;
 };
 
@@ -86,6 +90,22 @@ export function checkHousingDetail(
         where,
         `page ${JSON.stringify(page)}가 문서 범위(1~${document.pageCount ?? '마지막 쪽'}) 밖이에요.`,
       );
+  }
+
+  /** 신청하려는 사람이 화면에서 읽는 문장에 규격의 이름이 섞이면 거절한다. */
+  function checkReaderText(where: string, text: unknown) {
+    if (alreadyPublished || !isText(text)) return;
+    const terms = internalTerms(text);
+    if (terms.length)
+      fail(
+        where,
+        `${terms.map((term) => `'${term}'`).join(', ')}은 규격에서 쓰는 이름이에요. 신청하려는 사람이 읽는 문장이에요. 쉬운 말로 바꿔 주세요.`,
+      );
+  }
+
+  function checkReaderTexts(where: string, texts: unknown) {
+    if (Array.isArray(texts))
+      texts.forEach((text: unknown, index) => checkReaderText(`${where}[${index}]`, text));
   }
 
   function checkBlock(where: string, block: unknown) {
@@ -286,6 +306,7 @@ export function checkHousingDetail(
         !isOptionalText(note)
       )
         fail('facts.residency', 'regions 목록과 note 문자열, 요건이 없으면 null이에요.');
+      checkReaderText('facts.residency.note', note);
     }
   }
 
@@ -316,6 +337,7 @@ export function checkHousingDetail(
       fail(`${where}.stepKrw`, '원 단위 양의 정수 또는 null이에요.');
     if (!Array.isArray(value.notes) || !value.notes.every(isText))
       fail(`${where}.notes`, '문자열 배열이에요(없으면 []).');
+    checkReaderTexts(`${where}.notes`, value.notes);
     checkSource(where, value.source);
   }
 
@@ -451,6 +473,24 @@ export function checkHousingDetail(
     for (const address of duplicated) warn('locations', `같은 주소가 중복돼요(${address}).`);
   }
 
+  /** 마이너스옵션을 고른 금액을 최저 분양가로 적으면 실제보다 싸게 보인다. */
+  function checkLowestSalePrice(facts: Json, locations: unknown) {
+    if (alreadyPublished || facts.tenure !== HousingTenure.SALE || !Array.isArray(locations))
+      return;
+    const prices = locations.flatMap((location: unknown) => {
+      const { units } = record(location);
+      return Array.isArray(units) ? units.map((unit: unknown) => record(unit).salePriceKrw) : [];
+    });
+    if (!prices.length || !prices.every((price) => typeof price === 'number')) return;
+    const { salePriceMinKrw } = record(facts.costs);
+    const lowest = prices.reduce((low, price) => Math.min(low, price));
+    if (typeof salePriceMinKrw === 'number' && salePriceMinKrw < lowest)
+      fail(
+        'facts.costs.salePriceMinKrw',
+        `${salePriceMinKrw}이 locations에서 가장 낮은 salePriceKrw(${lowest})보다 낮아요. 마이너스옵션 금액이면 기본형 최저가로 바꾸고, 기본형 금액이 맞으면 locations의 salePriceKrw를 그 주택형의 기본형 최저가로 고쳐 주세요.`,
+      );
+  }
+
   if (result.slug !== notice.slug) fail('slug', `${notice.slug}여야 해요.`);
   if (result.documentHash !== notice.documents.find(({ main }) => main)?.documentHash)
     fail('documentHash', '본문 해시와 달라요.');
@@ -459,16 +499,19 @@ export function checkHousingDetail(
       fail(key, 'ISO 시각이 아니에요.');
   if (!isTextList(result.summary) || result.summary.length < 2 || result.summary.length > 4)
     fail('summary', '2~4개의 문장이어야 해요.');
+  checkReaderTexts('summary', result.summary);
   checkSections(result.sections);
   checkFacts(result.facts);
   checkLocations(result.locations, result.facts, result.unresolved);
+  checkLowestSalePrice(record(result.facts), result.locations);
   if (!Array.isArray(result.unresolved) || !result.unresolved.every(isText))
     fail('unresolved', '문자열 배열이어야 해요(없으면 []).');
+  checkReaderTexts('unresolved', result.unresolved);
   if (!alreadyPublished || result.brief != null)
     checkHousingBrief(
       result.brief,
       { facts: result.facts, locations: result.locations },
-      { fail, warn, checkSource },
+      { fail, warn, checkSource, checkReaderText },
     );
   return { errors, warnings };
 }

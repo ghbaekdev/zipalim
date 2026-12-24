@@ -50,6 +50,18 @@ test('전환할 수 없는 공고와 이율이 없는 공고를 나눈다', () =
   });
 });
 
+test('규격의 이름이 섞인 안내 문장은 뺀다', () => {
+  // rent-21693에 저장된 문장을 줄인 것
+  const notes = ['한도 비율은 null로 두고 locations에 적었어요.', ...conversion.notes];
+  for (const allowed of [true, false])
+    assert.deepEqual(
+      toRentConversion(detail({ conversion: { ...conversion, allowed, notes } })).notes,
+      conversion.notes,
+    );
+  const only = { ...conversion, notes: notes.slice(0, 1) };
+  assert.deepEqual(toRentConversion(detail({ conversion: only })).notes, []);
+});
+
 test('금액을 모르는 주택형은 빼고, 남은 게 없으면 보이지 않는다', () => {
   const unpriced = [home({ depositKrw: null }), home({ monthlyRentKrw: 0 })];
   assert.equal(

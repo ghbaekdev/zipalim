@@ -30,6 +30,7 @@ import RentConversionCard from '@/features/rent-conversions/ui/RentConversionCar
 
 import { formatHousingLocations } from '@/entities/housing-notices/lib/formatHousingLocations';
 import { housingDocuments } from '@/entities/housing-notices/lib/housingDocuments';
+import { withoutInternalTerms } from '@/entities/housing-notices/lib/internalTerms';
 import { mergeTieredUnits } from '@/entities/housing-notices/lib/mergeTieredUnits';
 import type { NoticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { isEnded, NoticeState } from '@/entities/housing-notices/lib/noticeState';
@@ -184,10 +185,10 @@ export default function HousingNoticeCatalogView({
         }
         middleAdIndex={middleAdIndex(content.groups)}
       />
-      {detail.unresolved.length > 0 && (
+      {content.unresolved.length > 0 && (
         <DetailCard id="detail-unresolved" title="공고문에서 확인하지 못한 내용">
           <ul className="mt-3 list-disc space-y-1.5 pl-5 leading-relaxed">
-            {detail.unresolved.map((item, index) => (
+            {content.unresolved.map((item, index) => (
               <li key={index}>{item}</li>
             ))}
           </ul>
@@ -368,6 +369,8 @@ function detailContent(
     homeNote,
     conversion,
     contact,
+    // 검사가 생기기 전에 게시한 상세에는 규격의 이름이 섞인 문장이 있다.
+    unresolved: withoutInternalTerms(detail.unresolved),
     groups: withFactGroups(groups, {
       who: points.length > 0,
       home: Boolean(prices || homeNote || hasPreview || conversion),
