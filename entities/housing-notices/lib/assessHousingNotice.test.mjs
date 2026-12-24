@@ -1095,7 +1095,10 @@ test('a tier for households without two incomes is not a dual-earner tier', () =
   assert.equal(single.requirement, '월 816만원 이하');
   // 출산자녀 가산에 해당하는지는 모른다
   assert.equal(nonDualRow(3, 8_500_000, false).status, '확인 필요');
-  const over = nonDualRow(3, 9_000_000, false);
+  // 출산자녀 가산 120%는 외벌이에게도 해당할 수 있고, 자녀가 없으면 해당하지 않는다
+  assert.equal(nonDualRow(3, 9_000_000, false).status, '확인 필요');
+  const childless = { children: [], pregnant: false };
+  const over = nonDualRow(3, 9_000_000, false, nonDualIncome, childless);
   assert.deepEqual([over.status, over.comparison.limit], ['부적합', 8985272]);
 
   // 맞벌이의 기준은 맞벌이가 아닌 구간에서 나오지 않는다
@@ -1202,20 +1205,109 @@ test('a segment complete by itself settles the row for its kind', () => {
   assert.equal(nonDualRow(2, 12_000_000, true).status, '부적합');
 
   // 낮은 구간이 함께 있어 혼자 정하지 못하면 확인 필요로 남는다
-  const limit = (label, dualIncome) => {
+  const limit = (label, dualIncome, percent) => {
     const lower = tier('자녀 1명', { 3: 5_000_000 });
-    return nonDualRow(3, 6_000_000, dualIncome, [lower, tier(label, { 3: 7_000_000 })]).comparison
-      ?.limit;
+    const tiers = [lower, tier(label, { 3: 7_000_000 }, percent)];
+    return nonDualRow(3, 6_000_000, dualIncome, tiers).comparison?.limit;
   };
-  assert.equal(limit('외벌이 100% 이하·출산자녀 가산 110% 이하', false), 7_000_000);
-  assert.equal(limit('맞벌이 120% 이하·출산자녀 가산 120% 이하', null), undefined);
+  assert.equal(limit('외벌이 100% 이하·출산자녀 가산 100% 이하', false, 100), 7_000_000);
+  assert.equal(limit('맞벌이 120% 이하·출산자녀 가산 120% 이하', null, 120), undefined);
+  // 비율이 갈리거나 모르면 금액이 어느 조각의 것인지 알 수 없다
+  for (const percent of [100, 110, null])
+    assert.equal(limit('외벌이 100% 이하·출산자녀 가산 110% 이하', false, percent), undefined);
+  assert.equal(limit('맞벌이 120% 이하·출산자녀 가산 120% 이하', true, null), undefined);
   for (const label of [
-    '맞벌이 출산자녀 2인 이상 가산 140% 이하',
+    '맞벌이 출산자녀 2인 이상 가산 120% 이하',
     '맞벌이 자녀 1명 120% 이하·태아 포함',
     '맞벌이·출산자녀 가산 120% 이하',
+    '맞벌이 120% 이하·출산자녀 2인 이상',
     '일반 120% 이하·맞벌이 출산자녀 가산 120% 이하',
     '맞벌이 2인 가구 120% 이하·출산자녀 가산 120% 이하',
     '외벌이 100% 이하·맞벌이 120% 이하·출산자녀 가산 120% 이하',
   ])
-    assert.equal(limit(label, true), undefined, label);
+    assert.equal(limit(label, true, 120), undefined, label);
+});
+
+test('a size-named tier replaces only a comparable tier that is no higher', () => {
+  const over = (label, percent, named = '우선공급 2인 가구 110% 이하', fields = {}) =>
+    nonDualRow(2, 7_000_000, false, [
+      { ...tier(label, { 3: 10_000_000 }, percent), ...fields },
+      tier(named, { 2: 6_400_000 }, 110),
+    ]).status;
+  assert.equal(over('우선공급 100% 이하', 100), '부적합');
+  assert.equal(over('우선공급 130% 이하', 130), '확인 필요');
+  assert.equal(over('우선공급', null), '확인 필요');
+  assert.equal(over('우선공급 100% 이하', 100, undefined, { basis: '기준 중위소득' }), '확인 필요');
+  // 공급 유형이나 순위가 다르면 따로 신청할 수 있다
+  assert.equal(over('일반공급 100% 이하', 100), '확인 필요');
+  assert.equal(over('추첨공급 100% 이하', 100), '확인 필요');
+  assert.equal(over('2순위 100% 이하', 100, '1순위 2인 가구 110% 이하'), '확인 필요');
+  assert.equal(over('1순위 100% 이하', 100, '1순위 2인 가구 110% 이하'), '부적합');
+});
+
+test('a household size is read only where it is the subject of the tier', () => {
+  // 이름이 내 가구원 수를 가리키면 금액이 없는 구간을 대신해 부적합이 정해진다
+  const names = (label, size = 2) =>
+    nonDualRow(size, 12_000_000, false, [
+      tier('70% 이하', { 5: 6_000_000 }, 70),
+      tier(label, { [size]: 6_400_000 }, 110),
+    ]).status === '부적합';
+  assert.ok(names('2인가구 110% 이하'));
+  assert.ok(names('2인 가구 80% 이하(70%에 10% 가산)'));
+  assert.ok(names('1인가구 120% 이하', 1));
+  for (const label of [
+    '2인 가구 제외 110% 이하',
+    '2인 가구가 아닌 가구 110% 이하',
+    '100% 이하(1인가구 20%p·2인가구 10%p 가산 포함)',
+    '하남미사 26BL 일반공급 100% 이하(1인가구 120%, 2인가구 110%)',
+    '하남미사 26단지(51형) 일반공급 100% 이하(2인가구 130%)',
+    '1인 가구·2인 가구 110% 이하',
+    '3인 이상 가구 100% 이하',
+  ])
+    assert.ok(!names(label), label);
+});
+
+test('production labels that also cover one income stay open for a single earner', () => {
+  const status3 = (label, percent, value, dualIncome, conditions) =>
+    nonDualRow(
+      3,
+      value,
+      dualIncome,
+      [tier('100% 이하', { 3: 8168429 }), tier(label, { 3: 9802115 }, percent)],
+      conditions,
+    );
+  // rent-21628, sale-1536, sh-315316, rent-21681
+  const child = ['맞벌이 신혼부부 또는 출생자녀 가산 20%p 120% 이하', nonDualIncome[2].label];
+  const group = [
+    '대학생·청년·맞벌이 신혼부부 120% 이하',
+    '신생아 일반·추첨 및 맞벌이 구간 140% 이하',
+  ];
+  for (const label of [...child, ...group]) {
+    assert.equal(status3(label, 120, 9_000_000, false).status, '확인 필요', label);
+    const over = status3(label, 120, 10_000_000, false);
+    assert.deepEqual([over.status, over.requirement], ['부적합', '월 980만원 이하'], label);
+  }
+  // 자녀가 없으면 자녀 가산은 해당하지 않는다
+  const childless = { children: [], pregnant: false };
+  for (const label of child)
+    assert.equal(status3(label, 120, 9_000_000, false, childless).status, '부적합', label);
+  assert.equal(status3(group[0], 120, 9_000_000, false, childless).status, '확인 필요');
+  // 맞벌이에게만 해당하는 구간은 그대로 뺀다
+  for (const label of [
+    '신혼부부·생애최초·신생아 맞벌이 추첨공급 200% 이하(3인 이하는 3으로 표기)',
+    '맞벌이이면서 출생자녀 가산 20%p 140% 이하',
+    '맞벌이 신혼부부 120% 이하',
+  ])
+    assert.equal(status3(label, 120, 9_000_000, false).status, '부적합', label);
+});
+
+test('newborn and add-on tiers are not certain for every dual earner', () => {
+  const lower = tier('100% 이하', { 3: 8168429 });
+  // sale 공고의 신생아 유형, rent-21628
+  for (const label of ['신생아 추첨공급 맞벌이 200% 이하', '예비신혼부부 맞벌이 가산 140% 이하']) {
+    const row = nonDualRow(3, 9_000_000, true, [lower, tier(label, { 3: 9802115 }, 140)]);
+    assert.deepEqual([row.status, row.comparison], ['확인 필요', undefined], label);
+  }
+  const plain = tier('신생아 우선공급 100% 이하', { 3: 9802115 });
+  assert.equal(nonDualRow(3, 9_000_000, false, [lower, plain]).status, '확인 필요');
 });

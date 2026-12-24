@@ -27,17 +27,26 @@ const isNonDualTier = (label: string) =>
   withoutNonDual(label) !== label && !namesDual(withoutNonDual(label));
 const isDualTier = (label: string) => namesDual(label) && !isNonDualTier(label);
 const namesBothKinds = (label: string) => isDualTier(label) && withoutNonDual(label) !== label;
-const isChildTier = (label: string) => /자녀|출생|출산|태아|한부모/.test(label);
+const isChildTier = (label: string) => /자녀|출생|출산|태아|한부모|신생아/.test(label);
+
+const withoutNotes = (label: string) => label.replace(/\([^)]*\)/g, '');
+/** 자녀 수나 '예비신혼부부 맞벌이 가산'처럼 더 맞아야 하는 조건이 있는 구간 */
+const isConditionalTier = (label: string) =>
+  isChildTier(label) || withoutNotes(label).includes('가산');
+const percentsOf = (label: string) =>
+  [...label.matchAll(/(\d+(?:\.\d+)?)\s*%/g)].map(([, percent]) => Number(percent));
 
 /**
- * '2인 가구'처럼 내 가구원 수를 적은 구간인지. '2인 가구·출산자녀 가산'은 둘 중 하나면 되지만,
- * 자녀 조건을 달리 적은 구간은 가구원 수만으로 해당한다고 볼 수 없다.
+ * '2인 가구'처럼 내 가구원 수만 적은 구간인지. 괄호 안의 가산 안내는 구간의 대상이 아니다.
+ * '2인 가구·출산자녀 가산 110%'는 둘 중 하나면 되지만, 자녀 조건을 달리 적은 구간은
+ * 가구원 수만으로 해당한다고 볼 수 없다.
  */
 function namesMySize(label: string, size: number) {
-  const household = `(?<!\\d)${size}인 가구`;
-  return new RegExp(isChildTier(label) ? `${household}\\s*·\\s*출산\\s*자녀 가산` : household).test(
-    label,
-  );
+  const subject = withoutNotes(label);
+  const sizes = new Set([...subject.matchAll(/(\d+)인 ?가구/g)].map(([, count]) => Number(count)));
+  if (sizes.size !== 1 || !sizes.has(size)) return false;
+  if (/인 ?가구(?:가|는)?\s*(?:아님|아닌|제외)/.test(subject)) return false;
+  return !isChildTier(label) || /인 ?가구\s*·\s*출산\s*자녀 가산\s*\d+\s*%/.test(subject);
 }
 
 /** 가구원 수와 맞벌이 여부로 내게 적용되는 것이 확실한 구간 */
@@ -52,19 +61,43 @@ function isMySizeTier(label: string, size: number, dualIncome: boolean | null | 
 
 /**
  * '맞벌이 120% 이하·출산자녀 가산 120% 이하'처럼 `·`로 나눈 조각 하나가 맞벌이 여부와 비율을
- * 자녀 조건 없이 적은 구간인지. 다른 가구원 수를 적은 조각일 수 있어 'N인'이 있으면 뺀다.
+ * 자녀 조건 없이 적은 구간인지. 비율이 모두 같아야 금액이 그 조각의 것이고, 자녀 조각은 비율이
+ * 따로 있어야 다른 선택지다. 다른 가구원 수를 적은 조각일 수 있어 'N인'이 있으면 뺀다.
  */
-function hasCompleteSegment(label: string, dualIncome: boolean | null | undefined) {
-  if (dualIncome == null || namesBothKinds(label)) return false;
-  return label
-    .split('·')
-    .some(
+function hasCompleteSegment(
+  { label, percent }: Pick<IncomeTier, 'label' | 'percent'>,
+  dualIncome: boolean | null | undefined,
+) {
+  if (dualIncome == null || percent === null || namesBothKinds(label)) return false;
+  if (percentsOf(label).some((listed) => listed !== percent)) return false;
+  const segments = label.split('·');
+  return (
+    segments.length > 1 &&
+    segments.every((segment) => !isChildTier(segment) || percentsOf(segment).length > 0) &&
+    segments.some(
       (segment) =>
         (dualIncome ? isDualTier(segment) : isNonDualTier(segment)) &&
         /\d\s*%\s*이하/.test(segment) &&
-        !isChildTier(segment) &&
+        !isConditionalTier(segment) &&
         !/\d+인/.test(segment),
-    );
+    )
+  );
+}
+
+/** '맞벌이 … 또는 출생자녀 가산', '맞벌이 120% 이하·출산자녀 가산 120% 이하' */
+const childOrDual = /맞벌이.*또는.*자녀|맞벌이[^·]*%[^·]*·[^·]*자녀[^·]*%/;
+/** '대학생·청년·맞벌이 신혼부부', '신생아 일반·추첨 및 맞벌이 구간' */
+const groupOrDual = /청년·맞벌이|및 맞벌이/;
+
+/** 맞벌이라고 적혀 있어도 외벌이 가구에 해당할 수 있는 구간 */
+function mayCoverOneIncome(label: string, size: number, profile: HouseholdProfile) {
+  if (groupOrDual.test(label)) return true;
+  const { children, pregnant } = profile.housing_conditions ?? {};
+  // 부부 둘뿐인 가구에는 자녀가 없다.
+  const isChildless = children
+    ? children.length === 0
+    : hasPartner(profile.marriage_status) && size <= 2;
+  return childOrDual.test(label) && (!isChildless || Boolean(pregnant));
 }
 
 /** 구간 이름에 하나만 적힌 면적 조건. '60㎡ 이하' */
@@ -96,11 +129,18 @@ function splitByArea(tiers: IncomeTier[]) {
   );
 }
 
-function incomeRequirement({ label, limit }: { label: string; limit: number }, size: number) {
+function incomeRequirement(
+  { label, limit }: { label: string; limit: number },
+  size: number,
+  profile: HouseholdProfile,
+) {
   const area = areaOf(label);
   const amount = `월 ${formatManwon(limit)} 이하`;
   if (area) return `${area.name} · ${amount}`;
-  return label.includes('맞벌이') && !isNonDualTier(label) ? `맞벌이 ${size}인 ${amount}` : amount;
+  const isOneIncome = profile.housing_conditions?.dualIncome === false;
+  return label.includes('맞벌이') && !isNonDualTier(label) && !isOneIncome
+    ? `맞벌이 ${size}인 ${amount}`
+    : amount;
 }
 
 export function assessIncome(
@@ -199,9 +239,23 @@ function judgeIncome(
 const areaText = (label: string) =>
   (label.match(/\d+(?:\.\d+)?\s*㎡\s*(?:이하|초과)?/g) ?? []).join().replace(/\s/g, '');
 
-/** 맞벌이 여부와 면적이 같은 구간인지. 맞벌이와 외벌이를 함께 적은 구간은 알 수 없다. */
-const isSameKind = (a: string, b: string) =>
-  ![a, b].some(namesBothKinds) && isDualTier(a) === isDualTier(b) && areaText(a) === areaText(b);
+/** 공급 유형과 순위. '우선공급 1순위' → '1순위,우선' */
+const supplyText = (label: string) =>
+  [...new Set(label.match(/우선|일반|추첨|특별|\d(?:·\d)*순위/g))].sort().join();
+
+/**
+ * 내 가구원 수를 적은 구간이 이 구간을 대신하는지. 맞벌이 여부·면적·공급 유형이 같고 비율이 더
+ * 높지 않을 때만이다. 맞벌이와 외벌이를 함께 적은 구간은 알 수 없다.
+ */
+const replaces = (named: Omit<IncomeTier, 'source'>, tier: Omit<IncomeTier, 'source'>) =>
+  ![named, tier].some(({ label }) => namesBothKinds(label)) &&
+  isDualTier(named.label) === isDualTier(tier.label) &&
+  areaText(named.label) === areaText(tier.label) &&
+  supplyText(named.label) === supplyText(tier.label) &&
+  named.basis === tier.basis &&
+  named.percent !== null &&
+  tier.percent !== null &&
+  tier.percent <= named.percent;
 
 /** 가구원 수에 맞는 구간별 한도. 외벌이면 맞벌이 구간을, 맞벌이면 맞벌이가 아닌 구간을 뺀다. */
 function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfile) {
@@ -209,21 +263,23 @@ function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfi
   const possible = tiers
     .filter(
       ({ label }) =>
-        !(dualIncome === false && isDualTier(label)) && !(dualIncome && isNonDualTier(label)),
+        !(dualIncome === false && isDualTier(label) && !mayCoverOneIncome(label, size, profile)) &&
+        !(dualIncome && isNonDualTier(label)),
     )
-    .map(({ label, monthlyLimitKrwByHouseholdSize: limits }) => ({
-      label,
-      hasTable: limits !== null,
-      limit: limits?.[size],
-      pregnantLimit: limits?.[size + 1],
+    .map((tier) => ({
+      ...tier,
+      limit: tier.monthlyLimitKrwByHouseholdSize?.[size],
+      pregnantLimit: tier.monthlyLimitKrwByHouseholdSize?.[size + 1],
     }));
   // 내 가구원 수를 적은 구간이 있으면, 그 금액이 없는 같은 종류의 구간은 내 구간이 아니다.
   const named = possible.filter(
     ({ label, limit }) => limit !== undefined && namesMySize(label, size),
   );
   const applied = possible.filter(
-    ({ label, hasTable, limit }) =>
-      limit !== undefined || !hasTable || !named.some((tier) => isSameKind(tier.label, label)),
+    (tier) =>
+      tier.limit !== undefined ||
+      !tier.monthlyLimitKrwByHouseholdSize ||
+      !named.some((mine) => replaces(mine, tier)),
   );
   const known = applied.flatMap((tier) =>
     tier.limit === undefined ? [] : [{ ...tier, limit: tier.limit }],
@@ -240,7 +296,7 @@ function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfi
 function highestIncome(tiers: IncomeTier[], size: number, profile: HouseholdProfile) {
   const { known, allKnown } = incomeLimits(tiers, size, profile);
   if (!allKnown || profile.housing_conditions?.pregnant) return undefined;
-  if (known.length === 1) return incomeRequirement(known[0], size);
+  if (known.length === 1) return incomeRequirement(known[0], size, profile);
   return `최대 월 ${formatManwon(Math.max(...known.map(({ limit }) => limit)))}`;
 }
 
@@ -255,9 +311,10 @@ function compareIncome(
   if (!known.length) return unknown(`${size}인 가구의 소득 기준을 공고에서 확인해 주세요`);
 
   // 자녀·맞벌이처럼 해당 여부를 모르는 구간은 혼자서 적합의 근거가 되지 않는다.
-  const certain = known.filter(({ label }) => {
-    if (isMySizeTier(label, size, dualIncome) || hasCompleteSegment(label, dualIncome)) return true;
-    if (isChildTier(label)) return false;
+  const certain = known.filter(({ label, percent }) => {
+    if (isMySizeTier(label, size, dualIncome)) return true;
+    if (hasCompleteSegment({ label, percent }, dualIncome)) return true;
+    if (isConditionalTier(label)) return false;
     if (isNonDualTier(label)) return dualIncome === false;
     return (dualIncome && isDualTier(label)) || !/맞벌이|배우자/.test(label);
   });
@@ -275,7 +332,7 @@ function compareIncome(
     return lowest
       ? {
           ...eligible(describe(lowest.limit)),
-          requirement: incomeRequirement(lowest, size),
+          requirement: incomeRequirement(lowest, size, profile),
           comparison: { value: income, limit: lowest.limit },
         }
       : { ...eligible(describe(met.limit)), requirement };
@@ -297,7 +354,7 @@ function compareIncome(
     return unknown('태아를 포함한 가구원 수로 확인해 주세요');
   return {
     ...ineligible(`${describe(highest.limit)}만 신청할 수 있어요`),
-    requirement: incomeRequirement(highest, size),
+    requirement: incomeRequirement(highest, size, profile),
     comparison: { value: income, limit: highest.limit },
   };
 }
