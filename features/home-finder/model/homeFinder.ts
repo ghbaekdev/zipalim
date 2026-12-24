@@ -74,6 +74,8 @@ export type SupplyGroup = {
   /** 예산으로 거르는 금액의 최저. 모르면 null */
   minPriceKrw: number | null;
   note: string | null;
+  /** 소득에 따라 두 번 적힌 집의 한쪽 금액만 남겼으면 '소득이 있을 때'. 아니면 없다. */
+  incomeCondition?: string;
 };
 
 export type FinderPlan = {

@@ -23,10 +23,14 @@ import SinglesOnlyNote from '@/widgets/housing-notice-details/ui/SinglesOnlyNote
 
 import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
 import { preferredRegions } from '@/features/home-finder/lib/preferredRegions';
-import { finderPlan, groupFigures, mySupplyGroup } from '@/features/home-finder/lib/supplyGroups';
+import {
+  finderPlan,
+  groupFigures,
+  hasYouthIncome,
+  mySupplyGroup,
+} from '@/features/home-finder/lib/supplyGroups';
 import { toFinderHomes } from '@/features/home-finder/lib/toFinderHomes';
 import { HOME_FINDER_SECTION, priceBasis } from '@/features/home-finder/model/homeFinder';
-import type { FinderPlan } from '@/features/home-finder/model/homeFinder';
 import ConvertibleHomeFinder from '@/features/home-finder/ui/ConvertibleHomeFinder';
 import HomeFinderCard from '@/features/home-finder/ui/HomeFinderCard';
 import { keepAskableConditions } from '@/features/household-profiles/lib/keepAskableConditions';
@@ -666,28 +670,37 @@ const placesOf = cache((detail: HousingDetail) => mergeTieredUnits(detail.locati
 const noticeFigures = (detail: HousingDetail) => toNoticeFigures(detail.facts, placesOf(detail));
 
 /** 머리의 숫자와 집 찾기가 함께 쓴다. 주소 사전을 읽지 못하면 가까운 역만 뺀다. */
-const getFinderPlan = cache(async function getFinderPlan(detail: HousingDetail) {
+const getFinderPlan = cache(async function getFinderPlan(
+  detail: HousingDetail,
+  hasIncome: boolean | null,
+) {
   const geocoded = await getGeocodedAddresses().catch(() => []);
   return finderPlan(
     toFinderHomes(placesOf(detail), geocoded),
     detail.facts.targetGroups,
     priceBasis(detail.facts.tenure),
+    hasIncome,
   );
 });
 
-const myGroup = (
-  plan: FinderPlan,
+/** 보는 사람의 소득에 맞춘 집 목록과 내 유형. 머리의 숫자와 집 찾기가 같은 금액을 쓴다. */
+async function viewerPlan(
   { notice, detail, now }: Pick<NoticeFiguresProps, 'notice' | 'detail' | 'now'>,
   profile: HouseholdProfile | null,
-) => mySupplyGroup(plan, profile, assessedOn(notice, now), detail.facts);
+) {
+  const asOf = assessedOn(notice, now);
+  const hasIncome = hasYouthIncome(profile, asOf, detail.facts);
+  const plan = await getFinderPlan(detail, hasIncome);
+  return { plan, hasIncome, group: mySupplyGroup(plan, profile, asOf, detail.facts) };
+}
 
 /** 내 유형을 정할 수 있으면 그 유형의 숫자. 자리가 밀리지 않게 칸 수가 다르면 공고 전체 숫자를 쓴다. */
 async function NoticeFigures({ comparable, ...input }: NoticeFiguresProps) {
   const { detail } = input;
   const figures = noticeFigures(detail);
   if (!comparable || !isHomeFinderTarget(detail)) return <FigureList figures={figures} />;
-  const [{ profile }, plan] = await Promise.all([getViewer(), getFinderPlan(detail)]);
-  const group = myGroup(plan, input, profile ?? null);
+  const { profile } = await getViewer();
+  const { plan, group } = await viewerPlan(input, profile ?? null);
   const mine = group && groupFigures(group, plan.homes, priceBasis(detail.facts.tenure));
   return <FigureList figures={mine?.length === figures.length ? mine : figures} />;
 }
@@ -725,7 +738,7 @@ type NoticeHomeFinderProps = Pick<NoticeFiguresProps, 'notice' | 'detail' | 'now
 
 async function NoticeHomeFinder({ profile, ...input }: NoticeHomeFinderProps) {
   const { detail } = input;
-  const plan = await getFinderPlan(detail);
+  const { plan, hasIncome, group } = await viewerPlan(input, profile);
   const conversion = toRentConversion(detail);
   const Finder =
     conversion && conversion.kind !== RentConversionKind.BLOCKED
@@ -734,11 +747,11 @@ async function NoticeHomeFinder({ profile, ...input }: NoticeHomeFinderProps) {
   const income =
     profile &&
     assessForViewer(input, profile).items.find(({ key }) => key === AssessmentKey.INCOME);
-  const mineId = myGroup(plan, input, profile)?.id ?? null;
+  const mineId = group?.id ?? null;
   return (
     <Finder
-      // 조건을 고치고 돌아오면 처음 고른 유형부터 다시 보여준다.
-      key={mineId}
+      // 조건을 고치고 돌아오면 처음 고른 유형과 금액부터 다시 보여준다.
+      key={`${mineId}:${hasIncome}`}
       plan={plan}
       basis={priceBasis(detail.facts.tenure)}
       mineId={mineId}

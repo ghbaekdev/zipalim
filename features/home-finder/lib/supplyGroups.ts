@@ -46,6 +46,8 @@ export function finderPlan(
   allHomes: FinderHome[],
   targets: HousingTarget[],
   basis: PriceBasis,
+  /** 보는 사람이 청년일 때 소득이 있는지. 청년이 아니거나 모르면 null */
+  hasIncome: boolean | null = null,
 ): FinderPlan {
   const { homes, excluded } = withoutAccessible(allHomes);
   const mode = isNewlywedsOnly(targets)
@@ -54,7 +56,7 @@ export function finderPlan(
       ? FinderMode.SUPPLY
       : FinderMode.PLAIN;
   const list = (all: FinderHome[]) =>
-    mode === FinderMode.SUPPLY ? toGroups(all, basis) : { homes: all, groups: [] };
+    mode === FinderMode.SUPPLY ? toGroups(all, basis, hasIncome) : { homes: all, groups: [] };
   return { mode, ...list(homes), excluded, withExcluded: excluded && list(allHomes) };
 }
 
@@ -82,13 +84,15 @@ export function onlyTiers(home: FinderHome, names: string[]): FinderHome {
   };
 }
 
+const noRules: TargetRules = { marriage: null, ageRange: null };
+
 /** 저장한 조건으로 신청할 묶음을 하나로 정할 수 있을 때만 돌려준다. */
 export function mySupplyGroup(
   { groups }: FinderPlan,
   profile: HouseholdProfile | null,
   asOf: string,
   /** 공고가 따로 정한 혼인 기간과 나이. 없으면 흔한 기준을 쓴다. */
-  rules: TargetRules = { marriage: null, ageRange: null },
+  rules: TargetRules = noRules,
 ): SupplyGroup | null {
   const mine = profile && assetClassOf(rules, profile, asOf);
   if (!mine) return null;
@@ -99,12 +103,23 @@ export function mySupplyGroup(
   return needsMore ? null : group;
 }
 
+/** 청년으로 확정한 사람이 입력한 소득이 있는지. 청년이 아니거나 소득을 모르면 null */
+export function hasYouthIncome(
+  profile: HouseholdProfile | null,
+  asOf: string,
+  rules: TargetRules = noRules,
+): boolean | null {
+  const income = profile?.housing_conditions?.assessedHouseholdIncomeKrw ?? null;
+  if (!profile || income === null) return null;
+  return assetClassOf(rules, profile, asOf) === AssetClass.YOUTH ? income > 0 : null;
+}
+
 /** 고른 묶음의 머리 숫자. 모르는 값의 칸은 뺀다. */
 export function groupFigures(group: SupplyGroup, homes: FinderHome[], basis: PriceBasis): Figure[] {
   const mine = groupHomes(group, homes);
   return [
     {
-      label: [`${group.label} 집`, incomeCondition(group)].filter(Boolean).join(' · '),
+      label: [`${group.label} 집`, group.incomeCondition].filter(Boolean).join(' · '),
       value: groupSize(group),
     },
     { label: '면적', value: areaText(mine.map(({ exclusiveAreaM2 }) => exclusiveAreaM2)) },
@@ -114,14 +129,6 @@ export function groupFigures(group: SupplyGroup, homes: FinderHome[], basis: Pri
     },
     { label: '월세', value: rentText(mine.flatMap((home) => unitAmounts(home, 'monthlyRentKrw'))) },
   ].flatMap(({ label, value }) => (value === null ? [] : [{ label, value }]));
-}
-
-/** 소득이 없을 때의 금액이 섞였는지. 일부 단지만 소득으로 금액이 나뉘기도 한다. */
-function incomeCondition({ note, types }: SupplyGroup) {
-  if (!note) return null;
-  return types.every((type) => withoutIncome.test(type))
-    ? '소득이 없을 때'
-    : '일부는 소득이 없을 때';
 }
 
 /** '15개 단지 · 140호'. 호수를 모르면 단지 수만 */
@@ -187,21 +194,29 @@ function isSplitByClass(homes: FinderHome[]) {
   return classes.size > 1 && !classes.has(null);
 }
 
-/** 소득이 있을 때와 없을 때로 두 번 적힌 집은 소득이 없을 때의 줄만 남긴다. */
-function withoutIncomeTwins(homes: FinderHome[]) {
+/** 묶음에서 남길 소득 줄. 청년 집만 입력한 소득을 따르고, 나머지는 소득이 없을 때의 줄이다. */
+const showsIncome = (label: string, hasIncome: boolean | null) =>
+  hasIncome === true && labelClasses(label).includes(AssetClass.YOUTH);
+
+/** 소득이 있을 때와 없을 때로 두 번 적힌 집은 한쪽 줄만 남긴다. */
+function withoutIncomeTwins(homes: FinderHome[], hasIncome: boolean | null) {
+  const namesOf = (type: string) =>
+    showsIncome(groupLabel(type), hasIncome)
+      ? { kept: withIncome, folded: withoutIncome }
+      : { kept: withoutIncome, folded: withIncome };
   const twinKey = (home: FinderHome, type: string) =>
     JSON.stringify([spaceKey(home), groupLabel(type)]);
   const twins = Map.groupBy(
     homes.flatMap((home) =>
       home.supplies.flatMap(({ type }) =>
-        withoutIncome.test(type) ? [{ home, key: twinKey(home, type) }] : [],
+        namesOf(type).kept.test(type) ? [{ home, key: twinKey(home, type) }] : [],
       ),
     ),
     ({ key }) => key,
   );
   const foldedLabels = new Set<string>();
   const shown = keepSupplies(homes, (home, type) => {
-    if (!withIncome.test(type)) return true;
+    if (!namesOf(type).folded.test(type)) return true;
     const isFolded = twins.get(twinKey(home, type))?.some((twin) => knowsAmounts(twin.home, home));
     if (isFolded) foldedLabels.add(groupLabel(type));
     return !isFolded;
@@ -214,8 +229,12 @@ const knowsAmounts = (home: FinderHome, other: FinderHome) =>
   (home.depositKrw !== null || other.depositKrw === null) &&
   (home.monthlyRentKrw !== null || other.monthlyRentKrw === null);
 
-function toGroups(homes: FinderHome[], basis: PriceBasis): Pick<FinderPlan, 'homes' | 'groups'> {
-  const { shown, foldedLabels } = withoutIncomeTwins(homes);
+function toGroups(
+  homes: FinderHome[],
+  basis: PriceBasis,
+  hasIncome: boolean | null,
+): Pick<FinderPlan, 'homes' | 'groups'> {
+  const { shown, foldedLabels } = withoutIncomeTwins(homes, hasIncome);
   const byLabel = Map.groupBy(new Set(shown.flatMap(supplyNames)), groupLabel);
   const groups = [...byLabel].map(([label, types]): SupplyGroup => {
     const mine = groupHomes({ types }, shown);
@@ -226,16 +245,30 @@ function toGroups(homes: FinderHome[], basis: PriceBasis): Pick<FinderPlan, 'hom
       placeCount: new Set(mine.map(placeKey)).size,
       units: sumUnits(mine),
       minPriceKrw: sortedPrices(mine, basis)[0] ?? null,
-      note: foldedLabels.has(label) ? incomeNote(types) : null,
+      note: null,
+      ...(foldedLabels.has(label) && incomeTexts(label, types, hasIncome)),
     };
   });
   return { homes: shown, groups: groups.toSorted(byGroup) };
 }
 
-function incomeNote(types: string[]) {
-  const text = '소득이 없을 때 금액이에요. 소득이 있으면 조금 더 비싸요.';
-  const named = types.filter((type) => withoutIncome.test(type));
-  return named.length === types.length ? text : `'${named.join("', '")}' 집은 ${text}`;
+/** 한쪽 소득의 줄만 남긴 묶음의 안내. 일부 단지만 소득으로 금액이 나뉘기도 한다. */
+function incomeTexts(
+  label: string,
+  types: string[],
+  hasIncome: boolean | null,
+): Pick<SupplyGroup, 'note' | 'incomeCondition'> {
+  const isWithIncome = showsIncome(label, hasIncome);
+  const condition = isWithIncome ? '소득이 있을 때' : '소득이 없을 때';
+  const isEntered = hasIncome !== null && labelClasses(label).includes(AssetClass.YOUTH);
+  const text = `${condition} 금액이에요.${isEntered ? '' : ' 소득이 있으면 조금 더 비싸요.'}`;
+  const named = types.filter((type) => (isWithIncome ? withIncome : withoutIncome).test(type));
+  return named.length === types.length
+    ? { note: text, incomeCondition: condition }
+    : {
+        note: `'${named.join("', '")}' 집은 ${text}`,
+        incomeCondition: `일부는 ${condition}`,
+      };
 }
 
 /** 신혼부부, 그다음 단지가 많은 순 */
