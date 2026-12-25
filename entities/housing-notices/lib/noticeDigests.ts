@@ -69,6 +69,7 @@ export function noticeDigests({
                   status === ApplicationStatus.OPEN && !period.status,
                 )
               : null,
+            period: period.text,
             statusText: period.status ?? null,
             rolling: isRollingNotice(notice, detail),
             trackStarts: trackStarts(tracks, opensAt?.slice(0, 10)),

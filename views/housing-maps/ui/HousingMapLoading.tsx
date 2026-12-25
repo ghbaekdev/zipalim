@@ -2,7 +2,7 @@ import Skeleton from '@/shared/ui/Skeleton';
 
 export const HOUSING_MAP_TITLE = '지도에서 찾기';
 
-const CHIP_WIDTHS = ['w-16', 'w-24', 'w-24', 'w-16', 'w-28', 'w-40'];
+const CHIP_WIDTHS = ['w-20', 'w-20', 'w-20'];
 
 /** 지도 화면과 같은 틀: 왼쪽(모바일은 아래 시트) 목록 줄 스켈레톤과 회색 지도 자리 */
 export default function HousingMapLoading() {

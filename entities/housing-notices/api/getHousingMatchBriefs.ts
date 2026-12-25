@@ -17,7 +17,7 @@ export type HousingMatchBriefRow = {
   supplyTracks: SupplyTrack[];
   /** 직접 확인할 조건이 있는지 */
   hasSelfChecks: boolean;
-};
+} & Pick<HousingBrief, 'depositOptions' | 'homeSelection' | 'support'>;
 
 type StoredRow = { notice_slug: string; document_version: string; brief: HousingBrief | null };
 
@@ -52,6 +52,9 @@ async function readSharedMatchBriefs(): Promise<HousingMatchBriefRow[]> {
         lead: brief.lead,
         supplyTracks: brief.supplyTracks,
         hasSelfChecks: brief.selfChecks.length > 0,
+        depositOptions: brief.depositOptions,
+        homeSelection: brief.homeSelection,
+        support: brief.support,
       },
     ];
   });

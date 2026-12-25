@@ -1,0 +1,77 @@
+import { noticePriceText } from '../../../entities/housing-notices/lib/noticePriceText.ts';
+import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
+import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
+import type { MapNotice, MapPlace, MapUnit } from '../model/types.ts';
+
+const MANWON = 10_000;
+const EOK = 100_000_000;
+/** 핀에 이름을 쓸 때의 글자 수 */
+const NAME_LENGTH = 10;
+
+/** 핀에 쓰는 짧은 금액. 3억 2,400만 → '3.2억', 5,000만 → '5,000만' */
+export function shortKrw(krw: number) {
+  if (krw < EOK) return `${Math.floor(krw / MANWON).toLocaleString('ko-KR')}만`;
+  return `${Math.floor(krw / (EOK / 10)) / 10}억`;
+}
+
+/** 고른 유형의 집만. types가 null이거나 이 단지에 그 유형이 없으면 모두 */
+export function unitsOf(place: MapPlace, types: string[] | null): MapUnit[] {
+  const own = types && place.units.filter(({ supplyType }) => types.includes(supplyType));
+  return own?.length ? own : place.units;
+}
+
+export function unitCount(units: MapUnit[]) {
+  const counts = units.flatMap(({ count }) => (count === null ? [] : [count]));
+  return counts.length ? counts.reduce((sum, count) => sum + count, 0) : null;
+}
+
+type Key = 'depositKrw' | 'monthlyRentKrw' | 'salePriceKrw';
+
+/** 가장 낮은 금액. 금액이 여럿이면 '~'를 붙인다. 모르면 null */
+function lowest(units: MapUnit[], key: Key, from = false) {
+  const known = units.flatMap((unit) => unit[key] ?? []);
+  if (!known.length) return null;
+  const min = Math.min(...known);
+  const more = from || known.length < units.length || known.some((value) => value !== min);
+  return { krw: min, text: `${shortKrw(min)}${more ? '~' : ''}` };
+}
+
+type PricedNotice = Pick<MapNotice, 'kind' | 'tenure' | 'listsLowestOnly' | 'minSalePriceKrw'>;
+
+/** 단지의 집들. 청약홈 분양은 집에 최고가만 있어 공고의 최저가를 한 줄 더한다. */
+function pricedUnits({ minSalePriceKrw }: PricedNotice, units: MapUnit[]) {
+  const [first] = units;
+  return minSalePriceKrw && first ? [...units, { ...first, salePriceKrw: minSalePriceKrw }] : units;
+}
+
+/** 핀의 글자. '월 41만', '전세 3.2억~', '5.1억~'. 금액을 모르면 짧은 이름 */
+export function pinLabel(notice: PricedNotice, place: MapPlace, types: string[] | null) {
+  const units = unitsOf(place, types);
+  if (notice.kind === MyhomeKind.SALE) {
+    const sale = lowest(pricedUnits(notice, units), 'salePriceKrw', notice.listsLowestOnly);
+    if (sale) return sale.text;
+  } else {
+    const rent = lowest(units, 'monthlyRentKrw');
+    const deposit = lowest(units, 'depositKrw');
+    if (notice.tenure === HousingTenure.JEONSE && deposit) return `전세 ${deposit.text}`;
+    if (rent && rent.krw > 0) return `월 ${rent.text}`;
+    if (deposit) return `보증금 ${deposit.text}`;
+  }
+  const name = place.name || place.address;
+  return name.length > NAME_LENGTH ? `${name.slice(0, NAME_LENGTH)}…` : name;
+}
+
+/** 화면 읽기 도구가 읽는 핀 이름. '마포더클래시, 보증금 1억 143만원 · 월 41만 4,000원, 10호' */
+export function pinName(notice: PricedNotice, place: MapPlace, types: string[] | null) {
+  const units = unitsOf(place, types);
+  const sale = notice.kind === MyhomeKind.SALE;
+  const tenure = sale ? HousingTenure.SALE : notice.tenure;
+  const count = unitCount(units);
+  return [
+    place.name || place.address,
+    noticePriceText(tenure, {}, [{ units: pricedUnits(notice, units) }]),
+    count !== null && `${count.toLocaleString('ko-KR')}${sale ? '세대' : '호'}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}

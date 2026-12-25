@@ -5,7 +5,7 @@ import NoticeCalendarView from '@/views/notice-calendars/ui/NoticeCalendarView';
 
 import { noticeMatches } from '@/widgets/housing-notice-details/lib/noticeMatches';
 
-import { emptyMapFilters, toMapSearch } from '@/features/housing-map/lib/mapSearchParams';
+import { mapNoticePath } from '@/features/housing-map/lib/mapNoticePath';
 import { toMapNotices } from '@/features/housing-map/lib/toMapNotices';
 import { toCalendarNotices } from '@/features/notice-calendar/lib/toCalendarNotices';
 
@@ -75,7 +75,7 @@ async function NoticeCalendar() {
       household: null,
       savedSlugs: [],
       now,
-    }).map(({ key }) => [key, `/map?${toMapSearch(emptyMapFilters, { notice: key, place: 0 })}`]),
+    }).map(({ key }) => [key, mapNoticePath(key)]),
   );
 
   const notices = toCalendarNotices({

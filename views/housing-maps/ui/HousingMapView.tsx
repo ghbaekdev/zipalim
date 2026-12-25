@@ -10,7 +10,7 @@ import {
   ConditionsOrigin,
 } from '@/features/household-profiles/lib/conditionsOrigin';
 import ConditionsInvite from '@/features/household-profiles/ui/ConditionsInvite';
-import { formatNoticePeriod, placeUnitCount } from '@/features/housing-map/lib/describeMapNotice';
+import { formatNoticePeriod } from '@/features/housing-map/lib/describeMapNotice';
 import { initialMapBounds } from '@/features/housing-map/lib/initialMapBounds';
 import { mapNoticePath } from '@/features/housing-map/lib/mapNoticePath';
 import {
@@ -18,7 +18,8 @@ import {
   mapSearchParams,
   toMapSearch,
 } from '@/features/housing-map/lib/mapSearchParams';
-import { selectedPinPlaces } from '@/features/housing-map/lib/selectedPinPlaces';
+import { pinLabel, pinName } from '@/features/housing-map/lib/pinText';
+import { PlaceSort, sortPlaces } from '@/features/housing-map/lib/selectedPlaces';
 import { MapSort } from '@/features/housing-map/lib/sortMapResults';
 import { MapNoticeStatus } from '@/features/housing-map/model/types';
 import type { MapNotice } from '@/features/housing-map/model/types';
@@ -27,14 +28,15 @@ import MapFilterBar from '@/features/housing-map/ui/MapFilterBar';
 import MapNoticeList from '@/features/housing-map/ui/MapNoticeList';
 import MapNoticePanel, { MAP_NOTICE_TITLE_ID } from '@/features/housing-map/ui/MapNoticePanel';
 import MapSheet from '@/features/housing-map/ui/MapSheet';
+import PlaceGroupToggle from '@/features/housing-map/ui/PlaceGroupToggle';
 import { noticeCalendarPath } from '@/features/notice-calendar/lib/noticeCalendarPath';
 import NoticeCalendarLink from '@/features/notice-calendar/ui/NoticeCalendarLink';
 import ShareNoticeButton from '@/features/notice-sharing/ui/ShareNoticeButton';
 import SaveNoticeButton from '@/features/saved-housing-notices/ui/SaveNoticeButton';
 
-import { MyhomeKind } from '@/entities/housing-notices/model/types';
+import { MatchTone } from '@/entities/housing-notices/model/noticeMatch';
 
-import { type MapPoint, MapPointTone } from '@/shared/lib/kakao/mapPoint';
+import { type MapPoint, MapPointMark, MapPointTone } from '@/shared/lib/kakao/mapPoint';
 import Button from '@/shared/ui/Button';
 import KakaoMap from '@/shared/ui/KakaoMap';
 import Select, { SelectItem } from '@/shared/ui/Select';
@@ -53,10 +55,9 @@ type Props = {
   signedIn: boolean;
   hasConditions: boolean;
   conditionsFailed: boolean;
-  preferNewlywed: boolean;
 };
 
-type FocusTarget = { kind: 'panel' } | { kind: 'row'; key: string } | null;
+type FocusTarget = { kind: 'panel' } | { kind: 'row' | 'place'; key: string } | null;
 
 const PIN_SEPARATOR = '#';
 const pinId = (key: string, place: number) => `${key}${PIN_SEPARATOR}${place}`;
@@ -64,17 +65,10 @@ function parsePinId(id: string) {
   const at = id.lastIndexOf(PIN_SEPARATOR);
   return { key: id.slice(0, at), place: Number(id.slice(at + 1)) };
 }
-const order = (index: number) => String(index + 1).padStart(2, '0');
-
-function pinText(notice: MapNotice, place: number) {
-  const item = notice.places[place];
-  if (notice.kind === MyhomeKind.SALE) {
-    return { sublabel: '분양', name: `${item.name}, 분양` };
-  }
-  const count = placeUnitCount(item);
-  return count === null
-    ? { sublabel: undefined, name: `${item.name}, 임대` }
-    : { sublabel: `${count}호`, name: `${item.name}, 임대 ${count}호` };
+/** 관심 공고는 별, 상세에서 신청할 수 있어 보인다고 나오는 공고는 체크 */
+function pinMark({ saved, match }: MapNotice) {
+  if (saved) return MapPointMark.SAVED;
+  return match?.tone === MatchTone.GOOD ? MapPointMark.MATCH : undefined;
 }
 
 /** 지도는 스크롤하지 않으니 잠시 둘러본 뒤에 조건 입력을 권한다. */
@@ -88,7 +82,6 @@ export default function HousingMapView({
   signedIn,
   hasConditions,
   conditionsFailed,
-  preferNewlywed,
 }: Props) {
   const searchParams = useSearchParams();
   // 처음 값은 서버 props가 아니라 지금 주소에서 읽는다. 주소는 history.replaceState로만 바뀌어서,
@@ -107,6 +100,9 @@ export default function HousingMapView({
   const [expanded, setExpanded] = useState(false);
   const [focusTarget, setFocusTarget] = useState<FocusTarget>(null);
   const { selected } = map;
+  const showsCard = Boolean(
+    selected && selected.place !== null && selected.notice.places.length > 1,
+  );
   const calendarHref = selected && noticeCalendarPath(selected.notice, today);
 
   useEffect(() => {
@@ -114,60 +110,53 @@ export default function HousingMapView({
     const element =
       focusTarget.kind === 'panel'
         ? document.getElementById(MAP_NOTICE_TITLE_ID)
-        : document.querySelector<HTMLElement>(`[data-notice="${CSS.escape(focusTarget.key)}"]`);
+        : document.querySelector<HTMLElement>(
+            `[data-${focusTarget.kind === 'row' ? 'notice' : 'place'}="${CSS.escape(focusTarget.key)}"]`,
+          );
     element?.focus();
   }, [focusTarget]);
 
   const placeCount = map.results.reduce((sum, { places }) => sum + places.length, 0);
   const filtered = JSON.stringify(map.filters) !== JSON.stringify(emptyMapFilters);
 
+  const types = map.showsAll ? null : (selected?.notice.group?.types ?? null);
+  // 공고를 고르면 그 공고의 단지만 그린다. 앞에 있는 핀일수록 겹칠 때 금액이 남는다.
   const points: MapPoint[] = selected
-    ? [
-        ...map.matching
-          .filter(({ notice }) => notice.key !== selected.notice.key)
-          .flatMap(({ notice, places }) =>
-            places.map((index) => ({
-              id: pinId(notice.key, index),
-              position: notice.places[index].position!,
-              label: notice.places[index].name,
-              tone: MapPointTone.MUTED,
-              approximate: notice.places[index].approximate,
-              accessibleName: `${pinText(notice, index).name}. ${notice.title}`,
-            })),
-          ),
-        ...selectedPinPlaces(selected.notice, map.matching).map((index) => {
-          const item = selected.notice.places[index];
-          const text = pinText(selected.notice, index);
-          return {
-            id: pinId(selected.notice.key, index),
-            position: item.position!,
-            // 주소가 하나면 번호는 뜻이 없다.
-            label: selected.notice.places.length > 1 ? `${order(index)} ${item.name}` : item.name,
-            sublabel: text.sublabel,
-            tone: index === selected.place ? MapPointTone.ACTIVE : MapPointTone.DEFAULT,
-            approximate: item.approximate,
-            accessibleName: `${order(index)} ${text.name}`,
-          };
-        }),
-      ]
-    : map.matching.flatMap(({ notice, places }) =>
-        places.map((index) => {
-          const text = pinText(notice, index);
-          return {
-            id: pinId(notice.key, index),
-            position: notice.places[index].position!,
-            label: notice.places[index].name,
-            sublabel: text.sublabel,
-            tone: notice.key === map.hovered ? MapPointTone.ACTIVE : MapPointTone.DEFAULT,
-            approximate: notice.places[index].approximate,
-            faded: notice.status === MapNoticeStatus.CLOSED,
-            accessibleName:
-              notice.status === MapNoticeStatus.CLOSED
-                ? `${text.name}, ${MapNoticeStatus.CLOSED}`
-                : text.name,
-          };
-        }),
-      );
+    ? sortPlaces(selected.notice, map.shownPlaces, types, PlaceSort.DEPOSIT).flatMap((index) => {
+        const { notice } = selected;
+        const item = notice.places[index];
+        if (!item.position) return [];
+        return {
+          id: pinId(notice.key, index),
+          position: item.position,
+          label: pinLabel(notice, item, types),
+          tone: index === selected.place ? MapPointTone.ACTIVE : MapPointTone.DEFAULT,
+          approximate: item.approximate,
+          accessibleName: pinName(notice, item, types),
+        };
+      })
+    : map.matching.flatMap(({ notice, places }) => {
+        const own = notice.group?.types ?? null;
+        const closed = notice.status === MapNoticeStatus.CLOSED;
+        return places.map((index) => ({
+          id: pinId(notice.key, index),
+          position: notice.places[index].position!,
+          label: pinLabel(notice, notice.places[index], own),
+          tone: notice.key === map.hovered ? MapPointTone.ACTIVE : MapPointTone.DEFAULT,
+          mark: closed ? undefined : pinMark(notice),
+          approximate: notice.places[index].approximate,
+          faded: closed,
+          accessibleName: [
+            pinName(notice, notice.places[index], own),
+            notice.title,
+            closed && MapNoticeStatus.CLOSED,
+            notice.saved && '관심 공고',
+            notice.match?.headline,
+          ]
+            .filter(Boolean)
+            .join(', '),
+        }));
+      });
 
   function selectFromList(key: string) {
     map.select(key);
@@ -191,11 +180,22 @@ export default function HousingMapView({
     setFocusTarget(key ? { kind: 'row', key } : null);
   }
 
+  /** 단지 카드는 접힌 시트에 들어가 지도와 함께 보인다. */
+  function choosePlace(place: number | null) {
+    if (!selected) return;
+    map.select(selected.notice.key, place);
+    setExpanded(place === null);
+    setFocusTarget(
+      place === null ? { kind: 'place', key: String(selected.place) } : { kind: 'panel' },
+    );
+  }
+
   function handlePinSelect(id: string) {
     const { key, place } = parsePinId(id);
-    map.select(key, place);
+    const single = notices.find((notice) => notice.key === key)?.places.length === 1;
+    map.select(key, single ? null : place);
     map.setHovered(null);
-    setExpanded(true);
+    setExpanded(single);
   }
 
   function handlePinHover(id: string | null) {
@@ -235,7 +235,7 @@ export default function HousingMapView({
         <ConditionsInvite
           continuePath={conditionsEntryPath(
             ConditionsOrigin.MAP,
-            toMapSearch(map.filters, { notice: null, place: 0 }),
+            toMapSearch(map.filters, { notice: null, place: null }),
           )}
           noticeRegions={notices.map((notice) => notice.regions)}
           origin={ConditionsOrigin.MAP}
@@ -263,6 +263,7 @@ export default function HousingMapView({
         <MapSheet
           label={selected ? '공고 정보' : '공고 목록'}
           expanded={expanded}
+          fitCollapsed={showsCard}
           onExpandedChange={setExpanded}
         >
           {selected ? (
@@ -270,7 +271,10 @@ export default function HousingMapView({
               key={selected.notice.key}
               notice={selected.notice}
               place={selected.place}
-              onPlaceChange={(place) => map.select(selected.notice.key, place)}
+              places={map.shownPlaces}
+              showsAll={map.showsAll}
+              onShowsAllChange={map.setShowsAll}
+              onPlaceChange={choosePlace}
               onBack={backToList}
               saveAction={
                 selected.notice.savable && (
@@ -293,8 +297,20 @@ export default function HousingMapView({
                 />
               }
               calendarLink={calendarHref && <NoticeCalendarLink href={calendarHref} />}
-              preferNewlywed={preferNewlywed}
-              today={today}
+              conditionsHref={
+                !hasConditions &&
+                !conditionsFailed &&
+                selected.notice.figures.length > 0 &&
+                selected.notice.status !== MapNoticeStatus.CLOSED
+                  ? conditionsEntryPath(
+                      ConditionsOrigin.MAP,
+                      toMapSearch(map.filters, {
+                        notice: selected.notice.key,
+                        place: selected.place,
+                      }),
+                    )
+                  : null
+              }
             />
           ) : (
             <>
@@ -325,7 +341,6 @@ export default function HousingMapView({
                 {map.results.length ? (
                   <MapNoticeList
                     entries={map.results}
-                    today={today}
                     hovered={map.hovered}
                     onHover={map.setHovered}
                     onSelect={selectFromList}
@@ -392,11 +407,20 @@ export default function HousingMapView({
             fitTo={map.fit.bounds}
             fitRequest={map.fit.request}
             cluster={!selected}
+            declutter={Boolean(selected)}
             onSelect={handlePinSelect}
             onBoundsChange={map.onBoundsChange}
             onHover={handlePinHover}
             className="absolute inset-0"
           />
+          {selected?.notice.group && !expanded && (
+            <PlaceGroupToggle
+              notice={selected.notice}
+              showsAll={map.showsAll}
+              onChange={map.setShowsAll}
+              className="border-hub-line absolute top-3 left-3 z-10 border bg-white md:hidden"
+            />
+          )}
           {map.mapReady && (
             <button
               type="button"

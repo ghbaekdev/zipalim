@@ -11,6 +11,8 @@ export type NoticeDigest = {
   /** '보증금 5,000만원부터 · 월 25만원부터'. 모르면 null */
   price: string | null;
   countdown: NoticeCountdown | null;
+  /** 상세 머리의 신청 기간. '2027.01.11(월) 10:00 ~ 01.13(수) 17:00' */
+  period: string;
   /** 지금 받는 유형이 없어 '접수 중' 대신 쓰는 말. '다음 접수 01.04(월)' */
   statusText: string | null;
   /** 마감일 없이 선착순으로 받는지 */

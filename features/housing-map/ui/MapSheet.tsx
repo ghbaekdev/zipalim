@@ -9,6 +9,8 @@ type Props = {
   onExpandedChange: (expanded: boolean) => void;
   /** 시트의 이름. 예: "공고 목록" */
   label: string;
+  /** 접었을 때 내용 높이에 맞춘다. 지도 가운데의 핀을 가리지 않게 절반은 넘지 않는다. */
+  fitCollapsed?: boolean;
   children: ReactNode;
 };
 
@@ -19,7 +21,13 @@ const DRAG_PX = 24;
  * 데스크톱(md 이상)에서는 지도 왼쪽 400px 칸, 모바일에서는 지도 위로 끌어올리는 시트다.
  * 시트는 접힌 높이(건수와 첫 줄)와 펼친 높이 두 단계이고, 손잡이는 키보드로도 누를 수 있는 버튼이다.
  */
-export default function MapSheet({ expanded, onExpandedChange, label, children }: Props) {
+export default function MapSheet({
+  expanded,
+  onExpandedChange,
+  label,
+  fitCollapsed,
+  children,
+}: Props) {
   const dragRef = useRef<{ startY: number; moved: boolean } | null>(null);
 
   function handlePointerDown(event: PointerEvent<HTMLButtonElement>) {
@@ -52,7 +60,11 @@ export default function MapSheet({ expanded, onExpandedChange, label, children }
       className={cn(
         'z-20 flex flex-col bg-white',
         'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-3xl max-md:shadow-[0_-4px_16px_rgb(25_31_40/0.14)] max-md:motion-safe:transition-[height] max-md:motion-safe:duration-300 max-md:motion-safe:ease-out',
-        expanded ? 'max-md:h-[calc(100%-3rem)]' : 'max-md:h-48',
+        expanded
+          ? 'max-md:h-[calc(100%-3rem)]'
+          : fitCollapsed
+            ? 'max-md:max-h-[49%]'
+            : 'max-md:h-48',
         'md:border-hub-line md:absolute md:inset-y-0 md:left-0 md:w-[400px] md:border-r',
       )}
     >

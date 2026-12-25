@@ -1,4 +1,6 @@
+import type { Figure } from '@/entities/housing-notices/model/figure';
 import type { HousingTenure } from '@/entities/housing-notices/model/housingDetail';
+import type { NoticeCountdown } from '@/entities/housing-notices/model/noticeDigest';
 import type { NoticeMatch } from '@/entities/housing-notices/model/noticeMatch';
 import type { MyhomeKind } from '@/entities/housing-notices/model/types';
 
@@ -39,6 +41,20 @@ export type MapPlace = {
   sourcePage: number | null;
 };
 
+/** 단지가 많은 공고에서 먼저 보여줄 유형의 집 */
+export type MapGroup = {
+  /** '신혼부부' */
+  label: string;
+  /** 공고문의 유형 이름 */
+  types: string[];
+  /** `MapNotice.places`의 순번 */
+  places: number[];
+  figures: Figure[];
+};
+
+/** 상세와 같은 대표 숫자와, 처음 보여줄 단지 묶음 */
+export type MapNoticeDetails = { figures: Figure[]; group: MapGroup | null };
+
 /** 지도 화면의 공고 한 건. 좌표가 있는 주소가 하나 이상이다. */
 export type MapNotice = {
   /** 주소 파라미터 `notice`에 쓰는 값 */
@@ -49,7 +65,23 @@ export type MapNotice = {
   tenure: HousingTenure | null;
   title: string;
   supplier: string | null;
+  /** '행복주택', '민영'. 모르면 null */
+  typeLabel: string | null;
   status: MapNoticeStatus;
+  /** '접수 중' 대신 쓰는 말. '다음 접수 01.04(월)' */
+  statusText: string | null;
+  /** 상세와 같은 남은 날. 끝났거나 날짜를 모르면 null */
+  countdown: NoticeCountdown | null;
+  /** 상세의 신청 기간 문구. 정리한 상세가 없으면 null */
+  period: string | null;
+  /** 마감일 없이 선착순으로 받는지 */
+  rolling: boolean;
+  /** AI 요약의 첫 문장 */
+  lead: string | null;
+  /** 상세가 없으면 비어 있다 */
+  figures: Figure[];
+  /** 먼저 보여줄 단지 묶음. 없으면 전체를 보여준다 */
+  group: MapGroup | null;
   /** YYYY-MM-DD */
   opensOn: string | null;
   closesOn: string | null;

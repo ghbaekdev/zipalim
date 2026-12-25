@@ -1,9 +1,10 @@
 import { amountText, areaText } from '../../../entities/housing-notices/lib/figureText.ts';
 import { noticePriceText } from '../../../entities/housing-notices/lib/noticePriceText.ts';
+import type { NoticeCountdown } from '../../../entities/housing-notices/model/noticeDigest';
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
-import { daysBetween, WEEKDAYS } from '../../../shared/lib/calendarDate.ts';
+import { WEEKDAYS } from '../../../shared/lib/calendarDate.ts';
 import { MapNoticeStatus } from '../model/types.ts';
-import type { MapNotice, MapPlace } from '../model/types.ts';
+import type { MapNotice } from '../model/types.ts';
 
 const EOK = 100_000_000;
 const MANWON = 10_000;
@@ -27,14 +28,8 @@ export function placeArea(address: string): string {
   return second && !/\d/.test(second) ? `${first} ${second}` : first;
 }
 
-/** 이 주소의 모집 호수. 모르면 null */
-export function placeUnitCount(place: MapPlace): number | null {
-  const counts = place.units.flatMap(({ count }) => (count === null ? [] : [count]));
-  return counts.length ? counts.reduce((sum, count) => sum + count, 0) : null;
-}
-
 /** '6호', 모집 수가 공급하는 집보다 많으면 '6호(예비 포함)'. 모르면 null */
-export function recruitText({
+function recruitText({
   kind,
   recruitUnits,
   places,
@@ -81,25 +76,14 @@ function formatMonthDayWeekday(date: string): string {
   return `${formatMonthDay(date)}(${WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]})`;
 }
 
-/**
- * 첫 줄 오른쪽의 마감 표시. 접수 중이면 'D-11'(오늘 마감이면 'D-day'),
- * 접수 예정이면 '12. 21. 시작', 접수 종료면 '12. 3. 마감'. 날짜를 모르면 null. today는 한국 날짜 YYYY-MM-DD.
- */
-export function noticeTiming(
-  notice: Pick<MapNotice, 'status' | 'opensOn' | 'closesOn'>,
-  today: string,
-): { text: string; urgent: boolean } | null {
-  if (notice.status === MapNoticeStatus.UPCOMING) {
-    return notice.opensOn
-      ? { text: `${formatMonthDay(notice.opensOn)} 시작`, urgent: false }
-      : null;
-  }
-  if (!notice.closesOn) return null;
-  if (notice.status === MapNoticeStatus.CLOSED) {
-    return { text: `${formatMonthDay(notice.closesOn)} 마감`, urgent: false };
-  }
-  const days = daysBetween(today, notice.closesOn);
-  return { text: days > 0 ? `D-${days}` : 'D-day', urgent: true };
+/** 첫 줄 오른쪽의 남은 날. 접수 종료면 '12. 3. 마감'. 날짜를 모르면 null */
+export function noticeTiming({
+  status,
+  closesOn,
+  countdown,
+}: Pick<MapNotice, 'status' | 'closesOn' | 'countdown'>): NoticeCountdown | null {
+  if (status !== MapNoticeStatus.CLOSED) return countdown;
+  return closesOn ? { text: `${formatMonthDay(closesOn)} 마감`, urgent: false } : null;
 }
 
 /** '12. 16.(수) ~ 12. 24.(목)'. 한쪽만 알면 그쪽만 적는다. */

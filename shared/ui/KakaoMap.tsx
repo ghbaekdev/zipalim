@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'rea
 import { cn } from '@/shared/lib/cn';
 import type { Bounds } from '@/shared/lib/geo/bounds';
 import { clusterPoints } from '@/shared/lib/kakao/clusterPoints';
+import { declutterPoints } from '@/shared/lib/kakao/declutterPoints';
 import { holdWheelWhileZooming } from '@/shared/lib/kakao/holdWheelWhileZooming';
 import { loadKakaoMap } from '@/shared/lib/kakao/loadKakaoMap';
 import { type MapPoint, MapPointTone, pinSize } from '@/shared/lib/kakao/mapPoint';
@@ -36,6 +37,8 @@ type Props = {
   interactive?: boolean;
   /** 멀리서 볼 때 가까운 기본 핀을 숫자 원으로 합친다. 강조·흐린 점은 합치지 않는다. */
   cluster?: boolean;
+  /** 묶지 않을 때 겹치는 핀을 점으로 줄인다. 강조한 핀과 앞에 있는 핀이 자리를 먼저 차지한다. */
+  declutter?: boolean;
   onSelect?: (id: string) => void;
   /** 지도를 다 옮긴 뒤 보이는 범위. 지도를 불러오지 못했으면 부르지 않는다. */
   onBoundsChange?: (bounds: Bounds) => void;
@@ -54,6 +57,8 @@ const OverlayZ = { MUTED: 1, DEFAULT: 2, CLUSTER: 3, ACTIVE: 4 } as const;
 const CLUSTER_CLASS =
   'bg-primary relative grid size-10 place-items-center rounded-full text-sm font-bold text-white tabular-nums shadow-[0_0_0_6px_rgb(49_130_246/0.2)]';
 
+const pinRank = ({ tone }: MapPoint) => Number(tone !== MapPointTone.ACTIVE);
+
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -65,6 +70,7 @@ export default function KakaoMap({
   fitRequest = 0,
   interactive = true,
   cluster = true,
+  declutter = false,
   onSelect,
   onBoundsChange,
   onHover,
@@ -170,8 +176,19 @@ export default function KakaoMap({
     moveTo(sdk, map, bounds, animate);
   }
 
-  const clusterable = points.filter((point) => point.tone === MapPointTone.DEFAULT);
-  const fixed = points.filter((point) => point.tone !== MapPointTone.DEFAULT);
+  const dots =
+    declutter && view
+      ? declutterPoints(
+          points.toSorted((a, b) => pinRank(a) - pinRank(b)),
+          view.metersPerPixel,
+          pinSize,
+        )
+      : null;
+  const shown = dots
+    ? points.map((point) => (dots.has(point.id) ? { ...point, tone: MapPointTone.MUTED } : point))
+    : points;
+  const clusterable = shown.filter((point) => point.tone === MapPointTone.DEFAULT);
+  const fixed = shown.filter((point) => point.tone !== MapPointTone.DEFAULT);
   const grouped =
     cluster && view && view.level > MAX_CLUSTER_FREE_LEVEL
       ? clusterPoints(clusterable, view.metersPerPixel, pinSize)

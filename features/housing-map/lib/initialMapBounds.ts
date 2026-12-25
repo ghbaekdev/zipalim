@@ -19,7 +19,13 @@ export function initialMapBounds(
   filters: MapFilters,
 ): Bounds {
   const selected = resolveSelection(notices, selection);
-  if (selected) return placesBounds(selected.notice.places) ?? SEOUL_BOUNDS;
+  if (selected) {
+    const { notice, place } = selected;
+    const own = notice.group?.places;
+    const grouped = own && (place === null || own.includes(place));
+    const places = grouped ? own.map((index) => notice.places[index]) : notice.places;
+    return placesBounds(places) ?? placesBounds(notice.places) ?? SEOUL_BOUNDS;
+  }
   if (desiredRegions.length) {
     const desired = filterMapNotices(notices, filters, null).filter(
       ({ notice }) => matchNoticeRegions(desiredRegions, notice.regions).matched.length > 0,

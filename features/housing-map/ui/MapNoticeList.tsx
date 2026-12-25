@@ -1,5 +1,7 @@
 'use client';
 
+import { Star } from 'lucide-react';
+
 import { cn } from '@/shared/lib/cn';
 
 import { describeMapNotice, noticeTiming } from '../lib/describeMapNotice';
@@ -10,8 +12,6 @@ import StationLine from './StationLine';
 
 type Props = {
   entries: { notice: MapNotice }[];
-  /** 한국 날짜 YYYY-MM-DD */
-  today: string;
   /** 핀에 마우스를 올린 공고. 그 줄도 강조한다. */
   hovered: string | null;
   onHover: (key: string | null) => void;
@@ -19,11 +19,11 @@ type Props = {
 };
 
 /** 지도 화면 왼쪽(모바일은 시트)의 공고 목록. 줄 전체가 버튼이다. */
-export default function MapNoticeList({ entries, today, hovered, onHover, onSelect }: Props) {
+export default function MapNoticeList({ entries, hovered, onHover, onSelect }: Props) {
   return (
     <ul className="divide-hub-canvas divide-y md:px-2">
       {entries.map(({ notice }) => {
-        const timing = noticeTiming(notice, today);
+        const timing = noticeTiming(notice);
         const [first, second] = describeMapNotice(notice);
         const station = nearestStation(notice.places);
         return (
@@ -42,19 +42,29 @@ export default function MapNoticeList({ entries, today, hovered, onHover, onSele
               )}
             >
               <span className="text-hub-filter-blue mb-1 flex min-h-6 items-center justify-between gap-2 text-[13px] font-bold tabular-nums">
-                <span>
-                  {notice.kind} · {notice.status}
+                <span className="flex min-w-0 items-center gap-1">
+                  {notice.saved && (
+                    <>
+                      <Star aria-hidden="true" className="size-3.5 shrink-0 fill-current" />
+                      <span className="sr-only">관심 공고</span>
+                    </>
+                  )}
+                  <span className="truncate">
+                    {[notice.kind, notice.typeLabel, notice.statusText ?? notice.status]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
                 </span>
                 {timing && (
                   <span
                     className={cn(
-                      'rounded-lg px-2 py-0.5',
+                      'shrink-0 rounded-lg px-2 py-0.5',
                       timing.urgent
                         ? 'bg-hub-urgent-surface text-hub-urgent-ink'
                         : 'bg-hub-filter-blue-surface',
                     )}
                   >
-                    {timing.text}
+                    {[timing.label, timing.text].filter(Boolean).join(' ')}
                   </span>
                 )}
               </span>

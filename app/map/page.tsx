@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import HousingMapLoading from '@/views/housing-maps/ui/HousingMapLoading';
 import HousingMapView from '@/views/housing-maps/ui/HousingMapView';
 
+import { noticeMapDetails } from '@/widgets/housing-notice-details/lib/noticeMapDetails';
 import { noticeMatches } from '@/widgets/housing-notice-details/lib/noticeMatches';
 
 import { mapNoticePath } from '@/features/housing-map/lib/mapNoticePath';
@@ -12,13 +13,13 @@ import { toMapNotices } from '@/features/housing-map/lib/toMapNotices';
 import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
 import { getGeocodedAddresses } from '@/entities/geocoded-addresses/api/getGeocodedAddresses';
 import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/getViewerHouseholdProfile';
-import { hasPartner } from '@/entities/household-profiles/lib/hasPartner';
 import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
 import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
 import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLocations';
 import { getHousingMatchBriefs } from '@/entities/housing-notices/api/getHousingMatchBriefs';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getMyhomeNotice } from '@/entities/housing-notices/api/getMyhomeNotice';
+import { noticeDigests } from '@/entities/housing-notices/lib/noticeDigests';
 import { toCurrentSavedSlugs } from '@/entities/housing-notices/lib/toCurrentSavedSlugs';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
 import { APPLYHOME_KEY_PREFIX, saleSaveKey } from '@/entities/sale-notices/lib/saleSaveKey';
@@ -88,6 +89,7 @@ async function HousingMap() {
     getViewerHouseholdProfile(account?.id).catch(() => undefined),
   ]);
 
+  const sources = { catalog: catalog.notices, facts: details, briefs: matchBriefs, now };
   const notices = toMapNotices({
     catalog: catalog.notices,
     facts: details,
@@ -96,13 +98,9 @@ async function HousingMap() {
     snapshot,
     geocoded,
     household: household ?? null,
-    matches: noticeMatches({
-      catalog: catalog.notices,
-      facts: details,
-      briefs: matchBriefs,
-      household: household ?? null,
-      now,
-    }),
+    matches: noticeMatches({ ...sources, household: household ?? null }),
+    digests: noticeDigests({ ...sources, locations }),
+    details: noticeMapDetails({ ...sources, locations, household: household ?? null }),
     savedSlugs: toCurrentSavedSlugs(catalog.notices, saved ?? []),
     now,
   });
@@ -116,7 +114,6 @@ async function HousingMap() {
       signedIn={Boolean(account)}
       hasConditions={Boolean(household)}
       conditionsFailed={household === undefined}
-      preferNewlywed={hasPartner(household?.marriage_status)}
     />
   );
 }

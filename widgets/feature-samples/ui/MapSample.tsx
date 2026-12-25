@@ -13,7 +13,7 @@ export default function MapSample() {
     <SampleFigure caption="주택 지도의 예시 그림이에요. 실제 위치가 아니에요.">
       <div
         role="img"
-        aria-label="지도 위에 주소가 모인 곳은 숫자로, 한 곳은 말풍선으로 표시된 모습"
+        aria-label="지도 위에 주소가 모인 곳은 숫자로, 한 곳은 금액이 적힌 말풍선으로 표시된 모습"
         className="relative h-64 overflow-hidden rounded-xl bg-[#eaf0e6] sm:h-80"
       >
         <svg
@@ -48,7 +48,7 @@ export default function MapSample() {
           </span>
         ))}
         <span className="absolute top-[70%] left-[44%] -translate-1/2 rounded-lg bg-white px-3 py-2 text-sm font-bold whitespace-nowrap shadow-[0_1px_5px_rgb(25_31_40/0.2)]">
-          매입임대 <span className="text-hub-accent">접수 중</span>
+          월 41만
         </span>
       </div>
     </SampleFigure>

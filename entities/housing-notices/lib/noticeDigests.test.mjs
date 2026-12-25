@@ -39,6 +39,7 @@ test('접수 중이면 마감까지 남은 날과 금액, 요약 첫 문장을 �
   assert.deepEqual(digest({}, {}, {}, { lead: '신혼부부 집이 있어요.', supplyTracks: [] }), {
     price: '보증금 5,000만원부터 · 월 25만원부터',
     countdown: { text: 'D-3', urgent: true },
+    period: '2026.12.20(일) ~ 12.28(월)',
     statusText: null,
     rolling: false,
     trackStarts: [],
