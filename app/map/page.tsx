@@ -35,12 +35,17 @@ export async function generateMetadata({ searchParams }: PageProps<'/map'>): Pro
   if (typeof key !== 'string' || !title) {
     return pageMetadata('/map', '주택 공고 지도', MAP_DESCRIPTION);
   }
-  return pageMetadata(
-    '/map',
-    title,
-    '주택 위치와 공급 유형, 주택형을 지도에서 확인하세요.',
-    mapNoticePath(key),
-  );
+  return {
+    ...pageMetadata(
+      '/map',
+      title,
+      '주택 위치와 공급 유형, 주택형을 지도에서 확인하세요.',
+      mapNoticePath(key),
+    ),
+    // 같은 지도가 공고마다 따로 색인되지 않게 한다. noindex와 뜻이 엇갈리는 canonical은 뺀다.
+    alternates: undefined,
+    robots: { index: false },
+  };
 }
 
 async function noticeTitle(key: string): Promise<string | undefined> {
