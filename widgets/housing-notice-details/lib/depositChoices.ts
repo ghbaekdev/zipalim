@@ -5,19 +5,23 @@ import { mergeTieredUnits } from '../../../entities/housing-notices/lib/mergeTie
 import { noticeBrief } from '../../../entities/housing-notices/lib/noticeBrief.ts';
 
 export type DepositRow = {
-  place: string;
   supplyType: string;
   houseType: string;
   exclusiveAreaM2: number | null;
-  /** 모르거나 합계가 모집 호수를 넘으면 null */
+  /** 모르거나, 합계가 모집 호수를 넘거나, 같은 집을 소득 구간마다 푼 줄이면 null */
   count: number | null;
   depositKrw: number | null;
   monthlyRentKrw: number | null;
-  /** 이 비율의 금액을 확실히 알 수 없어 공고의 기본 금액을 적었는지 */
+  /** 이 비율의 금액을 확실히 알 수 없어 공고의 기본 금액을 적었는지. 적을 금액이 없으면 false */
   basic: boolean;
 };
 
-export type DepositChoice = { percent: number; rows: DepositRow[] };
+export type DepositChoice = {
+  percent: number;
+  rows: DepositRow[];
+  /** rows를 단지마다 나눈 것. 브라우저에서 다시 묶지 않게 서버에서 만든다. */
+  places: { name: string; rows: DepositRow[] }[];
+};
 
 type Home = Omit<DepositRow, 'basic'>;
 
@@ -35,18 +39,22 @@ export function depositChoices(
     .flatMap(({ units }) => units)
     .reduce((sum, { count }) => sum + (count ?? 0), 0);
   const counted = recruitUnits === null || listed <= recruitUnits;
-  return percents.map((percent) => ({
-    percent,
-    rows: homes.map((home) => {
-      const option = optionFor(home, percent, options, homes);
-      return {
-        ...home,
-        count: counted ? home.count : null,
-        ...(option && { depositKrw: option.depositKrw, monthlyRentKrw: option.monthlyRentKrw }),
-        basic: option === null,
-      };
-    }),
-  }));
+  const toRow = (home: Home, percent: number): DepositRow => {
+    const option = optionFor(home, percent, options, homes);
+    return {
+      ...home,
+      count: counted ? home.count : null,
+      ...(option && { depositKrw: option.depositKrw, monthlyRentKrw: option.monthlyRentKrw }),
+      basic: option === null && hasAmount(home),
+    };
+  };
+  return percents.map((percent) => {
+    const groups = places.flatMap((place) => {
+      const rows = homesOf([place]).map((home) => toRow(home, percent));
+      return rows.length ? [{ name: place.name, rows }] : [];
+    });
+    return { percent, rows: groups.flatMap(({ rows }) => rows), places: groups };
+  });
 }
 
 /** 집에 적힌 기본 금액의 비율. 금액을 아는 모든 집이 한 비율과 맞지 않으면 null */
@@ -55,7 +63,7 @@ export function basicDepositPercent(
   places: NoticePlace[],
 ): number | null {
   const homes = homesOf(places);
-  const priced = homes.filter((home) => home.depositKrw !== null || home.monthlyRentKrw !== null);
+  const priced = homes.filter(hasAmount);
   if (!priced.length) return null;
   const matched = options.find(({ percent }) =>
     priced.every((home) => {
@@ -80,15 +88,14 @@ export function noticeDepositChoices(
 
 /** 소득 구간으로 합친 집은 구간마다 한 줄로 푼다. */
 function homesOf(places: NoticePlace[]): Home[] {
-  return places.flatMap(({ name, units }) =>
+  return places.flatMap(({ units }) =>
     units.flatMap((unit) =>
       (unit.tiers.length ? unit.tiers : [unit]).map(
         ({ supplyType, depositKrw, monthlyRentKrw }) => ({
-          place: name,
           supplyType,
           houseType: unit.houseType,
           exclusiveAreaM2: unit.exclusiveAreaM2,
-          count: unit.count,
+          count: unit.tiers.length ? null : unit.count,
           depositKrw,
           monthlyRentKrw,
         }),
@@ -109,6 +116,9 @@ function optionFor(home: Home, percent: number, options: DepositOption[], homes:
 }
 
 type Amounts = Pick<Home, 'depositKrw' | 'monthlyRentKrw'>;
+
+const hasAmount = ({ depositKrw, monthlyRentKrw }: Amounts) =>
+  depositKrw !== null || monthlyRentKrw !== null;
 
 const sameAmounts = (a: Amounts, b: Amounts) =>
   a.depositKrw === b.depositKrw && a.monthlyRentKrw === b.monthlyRentKrw;

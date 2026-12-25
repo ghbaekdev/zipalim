@@ -9,7 +9,8 @@ import DetailCard from '@/shared/ui/DetailCard';
 
 import type { PriceTable } from '../lib/areaPrices';
 import type { EligibilityPoint } from '../lib/eligibilityPoints';
-import { QuestionId } from '../lib/questionGroups';
+import type { RecruitRegion } from '../lib/homeSelectionNote';
+import { openRecruitTable, QuestionId } from '../lib/questionGroups';
 import type { Pitfall, QuestionGroup, SectionPart } from '../lib/questionGroups';
 import { foldsPastSteps } from '../lib/scheduleParts';
 import type { TrackPeriod } from '../lib/trackSchedule';
@@ -38,8 +39,8 @@ type Props = {
   payment?: ReactNode;
   /** 금액을 보여줄 집이 없을 때의 안내. 있으면 null */
   homeNote: string | null;
-  /** 집이 나중에 정해지는 공고에서 시도마다 한 줄로 적은 모집 지역. 다른 공고면 비어 있다. */
-  regions: string[];
+  /** 집이 나중에 정해지는 공고에서 시도마다 묶은 모집 지역. 다른 공고면 비어 있다. */
+  regions: RecruitRegion[];
   /** 집을 직접 구하는 공고의 지원금. 자료가 없으면 비운다. */
   support?: ReactNode;
   locationPreview?: ReactNode;
@@ -68,7 +69,7 @@ export default function QuestionGroups({
   middleAd,
   middleAdIndex,
 }: Props) {
-  return groups.map(({ id, title, shown, folded, pitfalls }, index) => {
+  return openRecruitTable(groups, regions).map(({ id, title, shown, folded, pitfalls }, index) => {
     const shownIds = shown.map(({ section }) => section.id);
     return (
       <Fragment key={id}>
@@ -187,13 +188,13 @@ function TrackPeriodList({ periods }: { periods: TrackPeriod[] }) {
   );
 }
 
-function RegionList({ regions }: { regions: string[] }) {
+function RegionList({ regions }: { regions: RecruitRegion[] }) {
   return (
     <div>
       <h3 className="text-hub-muted text-sm font-semibold">모집 지역</h3>
       <ul className="mt-1 space-y-1 leading-relaxed">
-        {regions.map((region) => (
-          <li key={region}>{region}</li>
+        {regions.map(({ sido, sigungus }) => (
+          <li key={sido}>{[sido, sigungus.join(', ')].filter(Boolean).join(' ')}</li>
         ))}
       </ul>
     </div>

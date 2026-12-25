@@ -56,18 +56,18 @@ export default function DepositChoices({ choices, basicPercent, unit, source }: 
         </p>
         {source}
       </div>
-      {choices.map(({ percent, rows }) => (
+      {choices.map(({ percent, places }) => (
         <section
           key={percent}
           aria-label={`보증금 ${percent}% 금액`}
           hidden={percent !== selected}
           className="mt-1 space-y-5"
         >
-          {[...Map.groupBy(rows, ({ place }) => place)].map(([place, homes], _, places) => (
+          {places.map(({ name, rows }, place) => (
             <div key={place}>
-              {places.length > 1 && <h4 className="mb-2 font-bold">{place}</h4>}
+              {places.length > 1 && <h4 className="mb-2 font-bold">{name}</h4>}
               <ul className="grid gap-2.5 sm:grid-cols-2">
-                {homes.map((home, index) => (
+                {rows.map((home, index) => (
                   <HomeRow key={index} home={home} unit={unit} />
                 ))}
               </ul>

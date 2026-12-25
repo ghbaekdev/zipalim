@@ -34,18 +34,28 @@ test('금액을 하나라도 알면 알리지 않는다', () => {
   assert.equal(note(unit({ monthlyRentKrw: 0 })), null);
 });
 
+const SUPPORT = [{ ratePercent: 50, maxKrw: 60_000_000, note: '보증금 1억 5천만원 이하' }];
 const chosen = (homeSelection, ...units) => ({
   locations: units.length ? [{ units }] : [],
   brief: {
     lead: '서울에서 살 집을 구해요.',
     points: [{ label: '비용', text: '비용', source: { documentHash: 'notice', page: 1 } }],
     homeSelection,
+    support: homeSelection === 'findOwn' ? SUPPORT : [],
   },
 });
 
 test('집을 직접 구하는 공고는 묶음 제목을 지원금으로 바꾼다', () => {
   assert.deepEqual(homeSelectionNote(chosen('findOwn')), {
     title: '얼마나 지원받나요?',
+    text: '살 집은 신청자가 직접 구해요',
+  });
+});
+
+test('지원 내용이 없으면 집을 직접 구한다고만 하고 제목은 그대로 둔다', () => {
+  const detail = chosen('findOwn');
+  assert.deepEqual(homeSelectionNote({ ...detail, brief: { ...detail.brief, support: [] } }), {
+    title: null,
     text: '살 집은 신청자가 직접 구해요',
   });
 });
@@ -77,21 +87,26 @@ test('금액을 아는 집이 있으면 고르는 방식보다 집을 먼저 믿
   assert.equal(homeSelectionOf({}), null);
 });
 
-test('모집 지역은 시도마다 한 줄로 묶는다', () => {
+test('모집 지역은 시도마다 묶는다', () => {
   // rent-21605
-  const seoul = ['강동구', '금천구', '은평구'].map((sigungu) => ({ sido: '서울특별시', sigungu }));
-  assert.deepEqual(recruitRegions(seoul), ['서울특별시 강동구, 금천구, 은평구']);
+  const names = ['강동구', '금천구', '은평구'];
+  const seoul = names.map((sigungu) => ({ sido: '서울특별시', sigungu }));
+  assert.deepEqual(recruitRegions(seoul), [{ sido: '서울특별시', sigungus: names }]);
   assert.deepEqual(
     recruitRegions([
       ...seoul,
       { sido: '경기도', sigungu: '광주시' },
       { sido: '세종특별자치시', sigungu: null },
     ]),
-    ['서울특별시 강동구, 금천구, 은평구', '경기도 광주시', '세종특별자치시'],
+    [
+      { sido: '서울특별시', sigungus: names },
+      { sido: '경기도', sigungus: ['광주시'] },
+      { sido: '세종특별자치시', sigungus: [] },
+    ],
   );
   // 시도 전체가 들어 있으면 시군구를 따로 적지 않는다.
   assert.deepEqual(recruitRegions([...seoul, { sido: '서울특별시', sigungu: null }]), [
-    '서울특별시',
+    { sido: '서울특별시', sigungus: [] },
   ]);
   assert.deepEqual(recruitRegions([]), []);
 });

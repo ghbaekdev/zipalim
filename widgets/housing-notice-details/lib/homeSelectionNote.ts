@@ -25,7 +25,11 @@ export type HomeSelectionNote = {
 export function homeSelectionNote(detail: Detail): HomeSelectionNote | null {
   switch (homeSelectionOf(detail)) {
     case HomeSelection.FIND_OWN:
-      return { title: '얼마나 지원받나요?', text: '살 집은 신청자가 직접 구해요' };
+      return {
+        // 지원 내용이 없으면 그 제목 아래에 답할 것이 없다.
+        title: noticeBrief(detail)?.support.length ? '얼마나 지원받나요?' : null,
+        text: '살 집은 신청자가 직접 구해요',
+      };
     case HomeSelection.ASSIGNED_LATER:
       return { title: null, text: '집과 금액은 선정된 뒤 안내돼요' };
   }
@@ -35,11 +39,13 @@ export function homeSelectionNote(detail: Detail): HomeSelectionNote | null {
     : { title: null, text: '금액은 공고문에서 확인해 주세요' };
 }
 
-/** 모집 지역을 시도마다 한 줄로. 시도 전체가 들어 있으면 시군구를 적지 않는다. */
-export function recruitRegions(regions: HousingDetail['facts']['regions']): string[] {
-  return [...Map.groupBy(regions, ({ sido }) => sido)].map(([sido, areas]) =>
-    areas.every(({ sigungu }) => sigungu)
-      ? `${sido} ${areas.map(({ sigungu }) => sigungu).join(', ')}`
-      : sido,
-  );
+/** 시도 전체에서 모집하면 sigungus가 비어 있다. */
+export type RecruitRegion = { sido: string; sigungus: string[] };
+
+/** 모집 지역을 시도마다 묶는다. 시도 전체가 들어 있으면 시군구를 적지 않는다. */
+export function recruitRegions(regions: HousingDetail['facts']['regions']): RecruitRegion[] {
+  return [...Map.groupBy(regions, ({ sido }) => sido)].map(([sido, areas]) => {
+    const sigungus = areas.flatMap(({ sigungu }) => sigungu ?? []);
+    return { sido, sigungus: sigungus.length === areas.length ? sigungus : [] };
+  });
 }

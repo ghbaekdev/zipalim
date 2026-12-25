@@ -104,27 +104,29 @@ function rentLabels(tenure: HousingTenure, places: NoticePlace[], options: Depos
     : { deposit: `${deposit}(${percent}% 기준)`, rent: `월세(${deposit} ${percent}%)` };
 }
 
-/** 조건마다 다른 지원 비율과 한도. 하나도 모르면 null */
+/** 조건마다 다른 지원 비율과 한도. 하나라도 모르면 가장 낮거나 큰 값을 말할 수 없어 null */
 function supportFigures(support: HousingSupport[]) {
-  const rates = support.map(({ ratePercent }) => ratePercent);
-  const limits = support.map(({ maxKrw }) => maxKrw);
-  const rate = Math.min(...known(rates));
-  const limit = Math.max(...known(limits));
+  const rates = allKnown(support.map(({ ratePercent }) => ratePercent));
+  const limits = allKnown(support.map(({ maxKrw }) => maxKrw));
   return [
     {
       label: '지원 비율',
-      value: known(rates).length ? `${rate}%${isOne(rates) ? '' : '부터'}` : null,
+      value: rates && `${Math.min(...rates)}%${isOne(rates) ? '' : '부터'}`,
     },
     {
       label: '최대 지원금',
-      value: known(limits).length ? `${isOne(limits) ? '' : '최대 '}${formatKrw(limit)}` : null,
+      value: limits && `${isOne(limits) ? '' : '최대 '}${formatKrw(Math.max(...limits))}`,
     },
   ];
 }
 
-const known = (values: (number | null)[]) => values.filter((value) => value !== null);
+/** 비어 있거나 모르는 값이 섞이면 null */
+function allKnown(values: (number | null)[]) {
+  const known = values.filter((value) => value !== null);
+  return known.length && known.length === values.length ? known : null;
+}
 
-const isOne = (values: (number | null)[]) => new Set(values).size === 1;
+const isOne = (values: number[]) => new Set(values).size === 1;
 
 /** 집을 세는 말. 분양은 '세대', 임대는 '호' */
 export const homeUnit = (tenure: HousingTenure) => (tenure === HousingTenure.SALE ? '세대' : '호');

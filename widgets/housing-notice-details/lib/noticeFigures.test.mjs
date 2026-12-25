@@ -281,10 +281,10 @@ test('모르는 지원 비율과 금액은 칸을 뺀다', () => {
   assert.deepEqual(found(support(null, null)), ['모집 7,000호']);
   assert.deepEqual(found(), ['모집 7,000호']);
   assert.deepEqual(found(support(null, 60_000_000)), ['최대 지원금 6,000만원', '모집 7,000호']);
-  // 모르는 조건이 섞이면 아는 값이 하나여도 하나로 단정하지 않는다.
-  assert.deepEqual(found(support(50, 60_000_000), support(null, null)), [
-    '지원 비율 50%부터',
-    '최대 지원금 최대 6,000만원',
+  // 모르는 조건이 하나라도 섞이면 가장 낮은 비율이나 가장 큰 금액을 말할 수 없다.
+  assert.deepEqual(found(support(50, 60_000_000), support(null, null)), ['모집 7,000호']);
+  assert.deepEqual(found(support(50, 60_000_000), support(40, null)), [
+    '지원 비율 40%부터',
     '모집 7,000호',
   ]);
 });

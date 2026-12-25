@@ -9,6 +9,7 @@ import {
   HousingBlockType,
   HousingSectionId,
 } from '../../../entities/housing-notices/model/housingDetail.ts';
+import type { RecruitRegion } from './homeSelectionNote';
 import { sameSource } from './sameSource.ts';
 
 export const QuestionId = {
@@ -41,6 +42,8 @@ export type QuestionGroup = {
   folded: SectionPart[];
   /** 주의할 점의 앞 3개. 다른 묶음은 비어 있다. */
   pitfalls: Pitfall[];
+  /** 모집 호수 표를 펼칠 묶음인지. 어느 표인지는 openRecruitTable이 정한다. */
+  opensRecruitTable?: true;
 };
 
 type Contents = Pick<QuestionGroup, 'shown' | 'folded' | 'pitfalls'>;
@@ -138,7 +141,7 @@ export function withFactGroups(
   });
 }
 
-/** 고를 집이 없는 공고의 집 묶음. title이 null이면 제목을 바꾸지 않는다. */
+/** 고를 집이 없는 공고의 집 묶음. title이 null이면 제목과 탭을 바꾸지 않는다. */
 export function withHomeSelection(
   groups: QuestionGroup[],
   selection: HomeSelection | null,
@@ -146,26 +149,58 @@ export function withHomeSelection(
 ): QuestionGroup[] {
   return groups.map((group) => {
     if (group.id !== QuestionId.HOME) return group;
-    if (selection === HomeSelection.FIND_OWN)
-      return { ...group, title: title ?? group.title, tab: '지원금' };
-    return selection === HomeSelection.ASSIGNED_LATER ? showUnitsTable(group) : group;
+    if (selection === HomeSelection.FIND_OWN && title) return { ...group, title, tab: '지원금' };
+    return selection === HomeSelection.ASSIGNED_LATER
+      ? { ...group, opensRecruitTable: true }
+      : group;
   });
 }
 
-/** 지역이나 유형마다 몇 호를 뽑는지 적은 첫 표를 펼쳐 둔다. */
-function showUnitsTable(group: QuestionGroup): QuestionGroup {
-  const units = group.folded.find(({ section }) => section.id === HousingSectionId.UNITS);
-  const table = units?.blocks.find(({ type }) => type === HousingBlockType.TABLE);
-  if (!units || !table) return group;
-  const rest = units.blocks.filter((block) => block !== table);
-  return {
-    ...group,
-    shown: [...group.shown, { section: units.section, blocks: [table] }],
-    folded: group.folded.flatMap((part) => {
-      if (part !== units) return [part];
-      return rest.length ? [{ ...part, blocks: rest }] : [];
-    }),
-  };
+/** 집이 나중에 정해지는 공고에서 지역마다 몇 호를 뽑는지 적은 표를 펼친다. 없으면 units의 첫 표 */
+export function openRecruitTable(
+  groups: QuestionGroup[],
+  regions: RecruitRegion[],
+): QuestionGroup[] {
+  const sigungus = regions.flatMap((region) => region.sigungus);
+  return groups.map((group) => {
+    if (!group.opensRecruitTable) return group;
+    const tables = group.folded.flatMap((part) =>
+      part.blocks.flatMap((block) =>
+        block.type === HousingBlockType.TABLE ? [{ part, block }] : [],
+      ),
+    );
+    const inSections = (...ids: HousingSectionId[]) =>
+      tables.filter(({ part }) => ids.includes(part.section.id));
+    const opened =
+      inSections(HousingSectionId.OVERVIEW, HousingSectionId.UNITS).find(({ block }) =>
+        listsRegions(block.rows, sigungus),
+      ) ?? inSections(HousingSectionId.UNITS).at(0);
+    if (!opened) return group;
+    const { part, block } = opened;
+    const rest = part.blocks.filter((item) => item !== block);
+    return {
+      ...group,
+      shown: [...group.shown, { ...part, blocks: [block] }],
+      folded: group.folded.flatMap((item) => {
+        if (item !== part) return [item];
+        return rest.length ? [{ ...part, blocks: rest }] : [];
+      }),
+    };
+  });
+}
+
+/** 모집하는 시군구마다 그 이름만 적은 줄이 있는지 */
+function listsRegions(rows: string[][], sigungus: string[]) {
+  const named = rows.map((row) => {
+    // '서구'를 '강서구'에서 찾지 않게 낱말로 견준다.
+    const words = new Set(row.flatMap((cell) => cell.split(/[^\p{L}\p{N}]+/u)));
+    // '수원시 권선구'처럼 두 낱말인 이름도 있다.
+    return sigungus.filter((sigungu) => sigungu.split(' ').every((word) => words.has(word)));
+  });
+  return (
+    sigungus.length > 0 &&
+    sigungus.every((sigungu) => named.some((names) => names.length === 1 && names[0] === sigungu))
+  );
 }
 
 function whole(section: HousingSection): SectionPart {

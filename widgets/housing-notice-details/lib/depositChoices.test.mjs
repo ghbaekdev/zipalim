@@ -145,14 +145,14 @@ test('고를 비율이 하나뿐이거나 집이 없으면 고르게 하지 않�
   assert.deepEqual(depositChoices(seochoOptions, []), []);
 });
 
-test('줄에 단지와 면적, 믿을 수 있는 호수를 함께 적는다', () => {
+test('줄에 면적과 믿을 수 있는 호수를 함께 적는다', () => {
   const [{ rows }] = depositChoices(seochoOptions, seochoHomes, 15);
   assert.deepEqual(
-    rows.map(({ place, exclusiveAreaM2, count }) => [place, exclusiveAreaM2, count]),
+    rows.map(({ exclusiveAreaM2, count }) => [exclusiveAreaM2, count]),
     [
-      ['도무스서초', 19.18, 9],
-      ['도무스서초', 19.18, 5],
-      ['도무스서초', 19.18, 1],
+      [19.18, 9],
+      [19.18, 5],
+      [19.18, 1],
     ],
   );
   // 합계가 모집 호수를 넘으면 호수를 믿지 않는다.
@@ -160,6 +160,55 @@ test('줄에 단지와 면적, 믿을 수 있는 호수를 함께 적는다', ()
   assert.deepEqual(
     over.rows.map(({ count }) => count),
     [null, null, null],
+  );
+});
+
+test('소득 구간마다 푼 줄에는 같은 호수를 되풀이하지 않는다', () => {
+  const three = { count: 3 };
+  const homes = places(
+    unit('1순위', '19B', 5_000, 30, three),
+    unit('2순위', '19B', 6_000, 35, three),
+  );
+  const both = [
+    ...options('1순위', '19B', [30, 5_000, 30], [50, 7_000, 20]),
+    ...options('2순위', '19B', [30, 6_000, 35], [50, 8_000, 25]),
+  ];
+  assert.deepEqual(
+    depositChoices(both, homes, 3)[0].rows.map(({ count }) => count),
+    [null, null],
+  );
+});
+
+test('화면이 단지마다 나눠 그리게 줄을 단지로 묶어 준다', () => {
+  const [first] = seochoHomes;
+  const two = [
+    { ...first, name: '가', units: first.units.slice(0, 2) },
+    { ...first, name: '나', units: first.units.slice(2) },
+    { ...first, name: '집 없는 단지', units: [] },
+  ];
+  const [, sixty] = depositChoices(seochoOptions, two);
+  assert.deepEqual(
+    sixty.places?.map(({ name, rows }) => [name, rows.map(({ houseType }) => houseType)]),
+    [
+      ['가', ['19B', '19B']],
+      ['나', ['39A']],
+    ],
+  );
+  assert.deepEqual(
+    sixty.places?.flatMap(({ rows }) => rows),
+    sixty.rows,
+  );
+});
+
+test('적을 금액이 하나도 없는 줄은 기본 금액을 적었다고 하지 않는다', () => {
+  const homes = places(unit('청년 특별공급', '19B', 11_200, 53), unit('일반', '39A', null, null));
+  const [, sixty] = depositChoices(seochoOptions, homes);
+  assert.deepEqual(
+    sixty.rows.map(({ depositKrw, basic }) => [depositKrw, basic]),
+    [
+      [134_000_000, false],
+      [null, false],
+    ],
   );
 });
 
