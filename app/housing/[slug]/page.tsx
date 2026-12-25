@@ -86,6 +86,7 @@ import { housingApplicationStatus } from '@/entities/housing-notices/lib/housing
 import { housingDocuments } from '@/entities/housing-notices/lib/housingDocuments';
 import { housingNoticeJsonLd } from '@/entities/housing-notices/lib/housingNoticeJsonLd';
 import { isHousingDetailTarget } from '@/entities/housing-notices/lib/isHousingDetailTarget';
+import { isThinNotice } from '@/entities/housing-notices/lib/isThinNotice';
 import { mergeTieredUnits, placesInTier } from '@/entities/housing-notices/lib/mergeTieredUnits';
 import { switchablePriceTiers } from '@/entities/housing-notices/lib/myPriceTier';
 import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
@@ -143,8 +144,13 @@ export async function generateMetadata({
   ]
     .filter(Boolean)
     .join(' · ');
+  const [now, row] = await Promise.all([requestTime(), getHousingDetail(notice).catch(() => null)]);
+  const thin = isThinNotice({ notice, facts: row?.result.facts, loadFailed: row === null, now });
 
-  return pageMetadata(canonicalHousingNoticePath(notice), notice.title, description);
+  return {
+    ...pageMetadata(canonicalHousingNoticePath(notice), notice.title, description),
+    ...(thin && { robots: { index: false } }),
+  };
 }
 
 export default async function Page({ params, searchParams }: PageProps<'/housing/[slug]'>) {
