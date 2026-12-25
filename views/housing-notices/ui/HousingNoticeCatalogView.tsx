@@ -20,6 +20,7 @@ import NoticeHero from '@/widgets/housing-notice-details/ui/NoticeHero';
 import NoticeLinkButton from '@/widgets/housing-notice-details/ui/NoticeLinkButton';
 import NoticeStateCard from '@/widgets/housing-notice-details/ui/NoticeStateCard';
 import NoticeSummaryCard from '@/widgets/housing-notice-details/ui/NoticeSummaryCard';
+import PaymentPlanCard from '@/widgets/housing-notice-details/ui/PaymentPlanCard';
 import QuestionGroups from '@/widgets/housing-notice-details/ui/QuestionGroups';
 import RemainingStepsCard from '@/widgets/housing-notice-details/ui/RemainingStepsCard';
 import SectionBlocks from '@/widgets/housing-notice-details/ui/SectionBlocks';
@@ -134,6 +135,7 @@ export default function HousingNoticeCatalogView({
     applicationStatus !== ApplicationStatus.CLOSED &&
     detail?.facts.application.methods.includes(ApplicationMethod.ONLINE);
   const documents = housingDocuments(notice);
+  const brief = detail ? noticeBrief(detail) : null;
   const original = documents[0] && { url: documents[0].url, converted: notice.pdfConverted };
   const ended = isEnded(state);
   const content =
@@ -170,6 +172,16 @@ export default function HousingNoticeCatalogView({
         prices={content.prices}
         tierPrices={tierPrices}
         homeUnit={homeUnit(detail.facts.tenure)}
+        payment={
+          brief &&
+          brief.paymentPlans.length > 0 && (
+            <PaymentPlanCard
+              plans={brief.paymentPlans}
+              points={brief.points}
+              documents={documents}
+            />
+          )
+        }
         homeNote={content.homeNote}
         locationPreview={locationPreview}
         rentConversion={
@@ -311,11 +323,7 @@ export default function HousingNoticeCatalogView({
             <div data-area="summary" className="grid min-w-0 gap-3 empty:hidden sm:gap-4">
               {singlesOnly?.note}
               {detail && (
-                <NoticeSummaryCard
-                  summary={detail.summary}
-                  brief={noticeBrief(detail)}
-                  documents={documents}
-                />
+                <NoticeSummaryCard summary={detail.summary} brief={brief} documents={documents} />
               )}
               {!detail && state !== NoticeState.ACTIVE && !isEnded(state) && (
                 <NoticeStateCard state={state} officialUrl={officialUrl} listPath={listPath} />

@@ -34,6 +34,8 @@ type Props = {
   tierPrices?: ReactNode;
   /** 금액 줄에서 집을 세는 말. '세대'나 '호' */
   homeUnit: string;
+  /** 분양에서 언제 얼마를 내는지. 자료가 없으면 비운다. */
+  payment?: ReactNode;
   /** 금액을 보여줄 집이 없을 때의 안내. 있으면 null */
   homeNote: string | null;
   locationPreview?: ReactNode;
@@ -53,6 +55,7 @@ export default function QuestionGroups({
   prices,
   tierPrices,
   homeUnit,
+  payment,
   homeNote,
   locationPreview,
   rentConversion,
@@ -73,6 +76,7 @@ export default function QuestionGroups({
               <>
                 {homeNote && <p className="leading-relaxed">{homeNote}</p>}
                 {tierPrices ?? (prices && <AreaPriceList prices={prices} unit={homeUnit} />)}
+                {payment}
                 {locationPreview}
                 {rentConversion}
               </>
