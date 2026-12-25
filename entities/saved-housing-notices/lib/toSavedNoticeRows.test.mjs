@@ -226,3 +226,26 @@ test('정리된 상세가 있는 청약홈 분양은 그 상세를 열고 저장
   assert.equal(row.detailHref, '/housing/sale-7');
   assert.equal(row.notice_slug, 'applyhome-100');
 });
+
+test('마감하고 경쟁 정보가 나온 청약홈 분양은 저장한 공고에서도 청약홈 화면을 연다', () => {
+  const organized = {
+    ...catalog.notices[0],
+    pdfStatus: 'parsed',
+    pdfUrl: 'https://example.test/a.pdf',
+    pdfHash: 'a'.repeat(64),
+  };
+  const read = (endsOn) => {
+    const application = { startsOn: '2026-12-01', endsOn };
+    const [row] = toSavedNoticeRows(
+      [savedSale],
+      { notices: [organized] },
+      [],
+      now,
+      { fetchedAt: '', notices: [{ ...sale, application, competition: { general: [] } }] },
+      [{ notice_slug: 'sale-7', document_version: housingDocumentVersion(organized) }],
+    );
+    return [row.status, row.detailHref];
+  };
+  assert.deepEqual(read('2026-12-14'), [SaleStatus.CLOSED, '/housing/sales/100']);
+  assert.deepEqual(read('2026-12-16'), [SaleStatus.OPEN, '/housing/sale-7']);
+});

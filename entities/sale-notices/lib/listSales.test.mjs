@@ -222,3 +222,18 @@ test('a linked notice with an organized detail changes only its address', () => 
     { ...before, href: '/housing/lh-1' },
   ]);
 });
+
+test('a closed sale with competition data keeps its Applyhome address, by the clock of its status', () => {
+  const notice = item('lh-1', { pdfUrl: 'https://example.test/a.pdf', pdfHash: 'a'.repeat(64) });
+  const at = (time) => {
+    const [row] = list({
+      snapshot: snapshot(sale({ catalogSlugs: ['lh-1'], competition: { general: [] } })),
+      catalog: [notice],
+      briefs: [{ notice_slug: 'lh-1', document_version: housingDocumentVersion(notice) }],
+      now: Date.parse(`${time}+09:00`),
+    });
+    return [row.status, row.href];
+  };
+  assert.deepEqual(at('2026-12-13T23:59:59'), ['접수 중', '/housing/lh-1']);
+  assert.deepEqual(at('2026-12-14T00:00:00'), ['마감', '/housing/sales/1']);
+});

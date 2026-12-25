@@ -119,6 +119,7 @@ import { MyhomePdfStatus } from '@/entities/housing-notices/model/myhomeCatalog'
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import { MyhomeKind } from '@/entities/housing-notices/model/types';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
+import { saleLinkLabel } from '@/entities/sale-notices/lib/formatSale';
 import { salesOpeningNotice } from '@/entities/sale-notices/lib/saleNoticeHref';
 import { catalogSaveKeys } from '@/entities/sale-notices/lib/saleSaveKey';
 import { saleSaveLinks } from '@/entities/sale-notices/lib/saleSaveLinks';
@@ -396,7 +397,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
   );
 }
 
-/** 목록에서 이 상세를 여는 청약홈 공고. 정리된 상세가 아니거나 읽지 못하면 비어 있다. */
+/** 이 상세와 같은 공고인 청약홈 공고. 정리된 상세가 아니거나 읽지 못하면 비어 있다. */
 async function findApplyhomeSales(notice: MyhomeCatalogItem, detail: HousingDetail | undefined) {
   if (!isSale(notice) || !detail || !noticeBrief(detail)) return [];
   const [snapshot, catalog, briefs] = await Promise.all([
@@ -409,24 +410,24 @@ async function findApplyhomeSales(notice: MyhomeCatalogItem, detail: HousingDeta
     snapshot?.notices ?? [],
     catalog?.notices ?? [],
     briefs,
-  ).map(({ id, title }) => ({ id, title }));
+  ).map((sale) => ({ id: sale.id, title: sale.title, label: saleLinkLabel(sale) }));
 }
 
 type ApplyhomeLinksProps = {
-  sales: { id: string; title: string }[];
+  sales: { id: string; title: string; label: string }[];
   /** 보던 목록의 필터 */
   params?: URLSearchParams;
 };
 
 function ApplyhomeLinks({ sales, params }: ApplyhomeLinksProps) {
   const query = params?.size ? `?${params}` : '';
-  return sales.map(({ id, title }) => (
+  return sales.map(({ id, title, label }) => (
     <li key={id}>
       <Link
         href={`${saleNoticePath(id)}${query}`}
         className="hub-source-link inline-flex min-h-11 items-center"
       >
-        청약홈 물량·경쟁 정보 보기
+        {label}
         {/* 한 공고문에 청약홈 공고가 여럿이면 어느 것인지 적는다. */}
         {sales.length > 1 && ` (${title})`}
       </Link>

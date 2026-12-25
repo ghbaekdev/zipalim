@@ -18,8 +18,15 @@ const brief = (notice) => ({
   notice_slug: notice.slug,
   document_version: housingDocumentVersion(notice),
 });
-const sale = (id, ...catalogSlugs) => ({ id, catalogSlugs });
-const href = (notice, catalog, briefs) => saleNoticeHrefs(catalog, briefs)(notice);
+const sale = (id, ...catalogSlugs) => ({
+  id,
+  catalogSlugs,
+  application: { startsOn: '2026-12-10', endsOn: '2026-12-13' },
+  competition: null,
+});
+const competition = { newlywed: null, newborn: null, general: [], scores: [] };
+const href = (notice, catalog, briefs, today = '2026-12-13') =>
+  saleNoticeHrefs(catalog, briefs, today)(notice);
 
 const suwon = item('sale-1539');
 
@@ -83,4 +90,23 @@ test('상세를 여는 청약홈 공고만 되돌아갈 곳으로 찾는다', ()
     salesOpeningNotice(slug, sales, [suwon, other], briefs).map(({ id }) => id);
   assert.deepEqual(ids('sale-1539', [brief(suwon), brief(other)]), ['1', '3']);
   assert.deepEqual(ids('sale-1534', [brief(suwon)]), []);
+});
+
+test('마감하고 경쟁 정보가 나온 공고만 청약홈 화면을 연다', () => {
+  const pending = sale('1', 'sale-1539');
+  const published = { ...pending, competition };
+  const open = (notice, today) => href(notice, [suwon], [brief(suwon)], today);
+  assert.equal(open(published, '2026-12-14'), '/housing/sales/1');
+  assert.equal(open(pending, '2026-12-14'), '/housing/sale-1539');
+  // 마지막 날까지는 접수 중이다.
+  assert.equal(open(published, '2026-12-13'), '/housing/sale-1539');
+  assert.equal(open(published, '2026-12-09'), '/housing/sale-1539');
+});
+
+test('경쟁 정보가 나와도 두 화면은 서로 이어진다', () => {
+  const published = { ...sale('1', 'sale-1539'), competition };
+  assert.equal(organizedSaleHrefs([suwon], [brief(suwon)])(published), '/housing/sale-1539');
+  assert.deepEqual(salesOpeningNotice('sale-1539', [published], [suwon], [brief(suwon)]), [
+    published,
+  ]);
 });

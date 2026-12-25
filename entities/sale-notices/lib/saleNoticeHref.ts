@@ -3,8 +3,11 @@ import { currentHousingDetail } from '../../housing-notices/lib/currentHousingDe
 import { indexHousingRecruitments } from '../../housing-notices/lib/indexHousingRecruitments.ts';
 import type { MyhomeCatalogItem } from '../../housing-notices/model/myhomeCatalog';
 import type { SaleNotice } from '../model/types';
+import { SaleStatus } from '../model/types.ts';
+import { saleStatus } from './saleStatus.ts';
 
 type LinkedSale = Pick<SaleNotice, 'id' | 'catalogSlugs'>;
+type ListedSale = LinkedSale & Pick<SaleNotice, 'application' | 'competition'>;
 
 const noticeHref = (slug: string) => `/housing/${encodeURIComponent(slug)}`;
 
@@ -28,16 +31,24 @@ export function organizedSaleHrefs(
   };
 }
 
-/** 목록·지도·캘린더에서 청약홈 공고를 누르면 여는 주소. 정리된 상세가 없으면 청약홈 화면이다. */
+/**
+ * 목록·지도·캘린더에서 청약홈 공고를 누르면 여는 주소. 정리된 상세가 없으면 청약홈 화면이다.
+ * 마감하고 경쟁 정보가 나왔으면 그 정보가 있는 청약홈 화면을 연다. today는 상태를 정한 한국 날짜다.
+ */
 export function saleNoticeHrefs(
   catalog: MyhomeCatalogItem[],
   briefs: HousingBriefRow[],
-): (sale: LinkedSale) => string {
+  today: string,
+): (sale: ListedSale) => string {
   const organizedHref = organizedSaleHrefs(catalog, briefs);
-  return (sale) => organizedHref(sale) ?? `/housing/sales/${sale.id}`;
+  return (sale) => {
+    const showsResults =
+      Boolean(sale.competition) && saleStatus(sale.application, today) === SaleStatus.CLOSED;
+    return (!showsResults && organizedHref(sale)) || `/housing/sales/${sale.id}`;
+  };
 }
 
-/** 목록에서 이 상세를 여는 청약홈 공고. 상세에서 물량·경쟁 정보로 가는 길에 쓴다. */
+/** 이 상세와 같은 공고인 청약홈 공고. 마감해 목록에서 청약홈 화면을 여는 공고도 들어간다. 상세에서 물량·경쟁 정보로 가는 길에 쓴다. */
 export function salesOpeningNotice<T extends LinkedSale>(
   slug: string,
   sales: T[],

@@ -38,7 +38,8 @@ export function toSavedNoticeRows(
 ): SavedNoticeRow[] {
   const recruitments = indexHousingRecruitments(catalog?.notices ?? []);
   const links = saleSaveLinks(sales?.notices ?? [], catalog?.notices ?? []);
-  const hrefOf = saleNoticeHrefs(catalog?.notices ?? [], briefs);
+  const today = koreanToday(now);
+  const hrefOf = saleNoticeHrefs(catalog?.notices ?? [], briefs, today);
   const groups = new Map<string, SavedHousingNotice[]>();
   for (const notice of savedNotices) {
     const current = recruitments.get(notice.notice_slug);
@@ -64,7 +65,7 @@ export function toSavedNoticeRows(
         notice_slug: key,
         title: applyhome.title,
         location: applyhome.location,
-        status: saleStatus(applyhome.application, koreanToday(now)),
+        status: saleStatus(applyhome.application, today),
         kindLabel: applyhome.kind,
         changed: false,
         detailHref: hrefOf(applyhome),

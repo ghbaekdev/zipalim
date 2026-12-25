@@ -55,7 +55,7 @@ export function listSales({
   const sales = snapshot?.notices ?? [];
   // 청약홈 공고와 묶인 카탈로그 공고는 청약홈 공고로만 보여준다.
   const linked = applyhomeLinks(sales, catalog);
-  const hrefOf = saleNoticeHrefs(catalog, briefs);
+  const hrefOf = saleNoticeHrefs(catalog, briefs, today);
   return [
     ...sales
       .filter(({ application }) => closedRecently(application.endsOn, today, closedDays))
