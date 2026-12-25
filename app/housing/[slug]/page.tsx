@@ -1070,7 +1070,7 @@ async function NoticeAssessment({
             relatedSlugs={relatedSlugs}
             loginNext={matchPath}
             label={{ save: '신청일 알림 받기', saved: '관심 공고에 저장했어요' }}
-            className="text-hub-blue-ink hover:bg-hub-filter-blue-surface hover:text-hub-blue-ink min-h-13 w-full max-w-sm rounded-[0.875rem] bg-white text-base font-bold focus-visible:outline-white data-saved:bg-transparent data-saved:text-white data-saved:ring-1 data-saved:ring-white data-saved:ring-inset data-saved:hover:bg-white/10"
+            className="text-hub-blue-ink hover:text-hub-blue-ink min-h-13 w-full max-w-sm rounded-[0.875rem] bg-white text-base font-bold hover:bg-white hover:shadow-lg focus-visible:outline-white data-saved:bg-transparent data-saved:text-white data-saved:ring-1 data-saved:ring-white data-saved:ring-inset data-saved:hover:bg-white/10 data-saved:hover:shadow-none motion-safe:transition-shadow"
           />
         </Suspense>
       }

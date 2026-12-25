@@ -28,6 +28,7 @@ import type { MatchSummary } from '../lib/matchSummary';
 import { trackAction, trackSummary } from '../lib/trackSummary';
 import type { TrackMatch } from '../lib/trackTexts';
 import { withSubjectParticle } from '../lib/withSubjectParticle';
+import MatchGroupHeading from './MatchGroupHeading';
 import MatchRow from './MatchRow';
 import SelfCheckList from './SelfCheckList';
 import TrackMatchCard from './TrackMatchCard';
@@ -57,16 +58,17 @@ type Props = {
 };
 
 const actionClass =
-  'text-hub-blue-ink hover:bg-hub-filter-blue-surface inline-flex min-h-13 w-full max-w-sm items-center justify-center rounded-[0.875rem] bg-white px-4 py-2 text-center font-bold focus-visible:outline-white motion-safe:transition-colors';
+  'text-hub-blue-ink inline-flex min-h-13 w-full max-w-sm items-center justify-center rounded-[0.875rem] bg-white px-4 py-2 text-center font-bold hover:shadow-lg focus-visible:outline-white motion-safe:transition-shadow';
 
 const textLinkClass =
   'text-hub-blue-ink inline-flex min-h-11 items-center gap-0.5 text-[0.9375rem] font-bold hover:underline';
 
-const segmentClass = {
-  [AssessmentStatus.ELIGIBLE]: 'bg-white',
-  [AssessmentStatus.UNKNOWN]: 'bg-white/35',
-  [AssessmentStatus.INELIGIBLE]: 'bg-hub-urgent',
-};
+/** 먼저 봐야 하는 결과부터 */
+const groups = [
+  { status: AssessmentStatus.INELIGIBLE, title: '맞지 않는 조건' },
+  { status: AssessmentStatus.UNKNOWN, title: '확인이 필요한 조건' },
+  { status: AssessmentStatus.ELIGIBLE, title: '맞는 조건' },
+];
 
 export default function MatchResultCard({
   assessment,
@@ -112,24 +114,17 @@ export default function MatchResultCard({
       <div
         className={cn(
           'p-5 text-white sm:px-8 sm:py-7 lg:p-5',
-          tone === MatchTone.BLOCKED ? 'bg-hub-ink' : 'bg-hub-filter-blue',
+          tone === MatchTone.BLOCKED ? 'bg-hub-ink' : 'bg-primary',
         )}
       >
-        <p className="text-sm font-semibold">내 조건과 비교</p>
+        <p className="text-[0.9375rem] font-bold">내 조건과 비교</p>
         <h2
           id="housing-match-heading"
           className="mt-3 text-[1.375rem] leading-snug font-extrabold tracking-tight"
         >
           {title}
         </h2>
-        <p className="mt-1 text-[0.9375rem] leading-relaxed font-medium">{description}</p>
-        {items.length > 0 && (
-          <div aria-hidden="true" className="mt-3.5 flex gap-1">
-            {items.toReversed().map(({ key, status }) => (
-              <span key={key} className={cn('h-2 flex-1 rounded-full', segmentClass[status])} />
-            ))}
-          </div>
-        )}
+        <p className="mt-1 leading-relaxed font-semibold">{description}</p>
         {action && (
           <div className="mt-4 empty:hidden">
             <ActionControl
@@ -144,13 +139,21 @@ export default function MatchResultCard({
       </div>
       <div className="px-5 pt-2 pb-3 sm:px-8 sm:pb-5 lg:px-5 lg:pb-3">
         {warning}
-        {items.length > 0 && (
-          <ul className="divide-hub-canvas divide-y">
-            {items.map((item) => (
-              <MatchRow key={item.key} item={item} />
-            ))}
-          </ul>
-        )}
+        {groups.map(({ status, title: groupTitle }) => {
+          const members = items.filter((item) => item.status === status);
+          return (
+            members.length > 0 && (
+              <div key={status}>
+                <MatchGroupHeading title={groupTitle} count={members.length} status={status} />
+                <ul className="divide-hub-canvas divide-y">
+                  {members.map((item) => (
+                    <MatchRow key={item.key} item={item} />
+                  ))}
+                </ul>
+              </div>
+            )
+          );
+        })}
         {hasTracks && <TrackMatchCard tracks={tracks} documents={documents} />}
         {tone !== MatchTone.BLOCKED && (
           <SelfCheckList
