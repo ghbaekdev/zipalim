@@ -42,7 +42,7 @@ export function requirementsOf({
 type Conditions = HouseholdProfile['housing_conditions'];
 
 /** 이 날짜 뒤에 태어난 자녀 수의 범위. 태어난 달만 알아 경계에 걸치면 최댓값에만 센다. */
-function countBornAfter(conditions: Conditions, since: string) {
+export function countBornAfter(conditions: Conditions, since: string) {
   const births = (conditions?.children ?? []).map(({ bornOn }) => {
     if (!bornOn || (bornOn.length === 7 && bornOn === since.slice(0, 7))) return null;
     return bornOn > since;

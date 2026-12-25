@@ -17,6 +17,8 @@ type Input = {
   now: number;
   /** 정정 중인 공고의 접수일은 옛 값일 수 있어 false다. 날짜를 빼고 끝났는지도 따지지 않는다. */
   hasReliableDates: boolean;
+  /** 출생 자녀가 있으면 소득 기준을 올리는 공고인지 */
+  raisesIncome?: boolean;
 };
 
 /** 내 조건 카드에 보여줄 공급 유형마다의 결과 */
@@ -27,19 +29,19 @@ export function trackMatches({
   asOf,
   now,
   hasReliableDates,
+  raisesIncome,
 }: Input): TrackMatch[] {
   const shown = hasReliableDates
     ? tracks
     : tracks.map((track) => ({ ...track, opensAt: null, closesAt: null }));
   const units = trackUnitTexts(shown, facts.recruitUnits, homeUnit(facts.tenure));
-  return assessSupplyTracks(facts, shown, profile, asOf, hasReliableDates ? now : null).map(
-    (result) => {
-      const { track, items } = result;
-      return {
-        ...keepAskableConditions(result, profile),
-        checks: trackChecks(track, openSelfChecks(track, items, profile, asOf), facts, shown),
-        units: units[shown.indexOf(track)],
-      };
-    },
-  );
+  const known = hasReliableDates ? now : null;
+  return assessSupplyTracks(facts, shown, profile, asOf, known, raisesIncome).map((result) => {
+    const { track, items } = result;
+    return {
+      ...keepAskableConditions(result, profile),
+      checks: trackChecks(track, openSelfChecks(track, items, profile, asOf), facts, shown),
+      units: units[shown.indexOf(track)],
+    };
+  });
 }

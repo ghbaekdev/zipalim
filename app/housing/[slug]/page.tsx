@@ -91,6 +91,7 @@ import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLo
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getMyhomeNotice } from '@/entities/housing-notices/api/getMyhomeNotice';
 import { assessHousingNotice } from '@/entities/housing-notices/lib/assessHousingNotice';
+import { raisesIncomeForBirths } from '@/entities/housing-notices/lib/birthRelief';
 import { contractDepositPercent } from '@/entities/housing-notices/lib/contractDeposit';
 import { CoupleAccess, coupleAccess } from '@/entities/housing-notices/lib/coupleAccess';
 import { formatHousingPeriod } from '@/entities/housing-notices/lib/formatHousingFacts';
@@ -767,6 +768,7 @@ function tracksForViewer(
     asOf: assessedOn(notice, now),
     now,
     hasReliableDates: notice.pdfStatus !== MyhomePdfStatus.CORRECTION_PENDING,
+    raisesIncome: raisesIncomeForBirths(detail),
   });
 }
 

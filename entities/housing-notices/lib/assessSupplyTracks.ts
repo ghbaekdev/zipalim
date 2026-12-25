@@ -15,6 +15,7 @@ import {
   UNKNOWN,
   unknown,
 } from './assessmentResult.ts';
+import { withBirthRelief } from './birthRelief.ts';
 import { coverSmallHouseholds } from './coverSmallHouseholds.ts';
 import { koreanTime } from './housingApplicationPeriod.ts';
 import {
@@ -70,11 +71,13 @@ export function assessSupplyTracks(
   profile: HouseholdProfile,
   asOf: string,
   now: number | null,
+  /** 출생 자녀가 있으면 소득 기준을 올리는 공고인지. `raisesIncomeForBirths`의 결과 */
+  raisesIncome = false,
 ): TrackResult[] {
   // 유형으로 나누기 전의 표 전체를 보고 1·2인 금액을 채운다.
   const covered = { ...facts, income: coverSmallHouseholds(facts) };
   return tracks
-    .map((track) => assessTrack(covered, track, tracks, profile, asOf, now))
+    .map((track) => assessTrack(covered, track, tracks, profile, asOf, now, raisesIncome))
     .sort((a, b) => verdictOrder.indexOf(a.verdict) - verdictOrder.indexOf(b.verdict));
 }
 
@@ -85,6 +88,7 @@ function assessTrack(
   profile: HouseholdProfile,
   asOf: string,
   now: number | null,
+  raisesIncome: boolean,
 ): TrackResult {
   const met = meetsTrack(track, profile, asOf);
   // 유형에 적힌 순서가 먼저 뽑는 순서다.
@@ -109,10 +113,12 @@ function assessTrack(
         return [];
       case AssessmentKey.TARGET:
         return targetItem(item, track, met, trackFacts, profile, asOf);
-      case AssessmentKey.INCOME:
+      case AssessmentKey.INCOME: {
         if (listed.length > 0 && listed.every(isNone)) return [];
         if (mine) return [incomeItem({ ...trackFacts, income: mine.tiers }, profile, asOf) ?? item];
-        return [stages.length ? withoutStage(item) : item];
+        const judged = stages.length ? withoutStage(item) : item;
+        return [raisesIncome ? withBirthRelief(judged, trackFacts, profile, asOf) : judged];
+      }
       case AssessmentKey.TOTAL_ASSETS:
         return hasNoTotalLimit(trackFacts.assets) ? [] : [item];
       case AssessmentKey.SUBSCRIPTION:

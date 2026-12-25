@@ -52,3 +52,30 @@ test('정정 중이라 날짜가 옛 값일 수 있으면 접수일을 빼고 �
   }
   assert.equal(find(results, '신혼부부').verdict, 'fits');
 });
+
+test('출생 자녀로 소득 기준을 올리는 공고면 올린 한도 안의 소득을 확인하게 한다', () => {
+  const family = {
+    ...profile,
+    household_size: 3,
+    housing_conditions: {
+      ...profile.housing_conditions,
+      assessedHouseholdIncomeKrw: 10_000_000,
+      children: [{ bornOn: '2026-02' }],
+    },
+  };
+  const verdict = (raisesIncome) =>
+    find(
+      trackMatches({
+        ...sale1534,
+        profile: family,
+        asOf: '2026-12-25',
+        now: Date.parse('2026-12-25T12:00:00+09:00'),
+        hasReliableDates: true,
+        raisesIncome,
+      }),
+      '신혼부부',
+    ).verdict;
+  assert.equal(verdict(true), 'check');
+  assert.equal(verdict(false), 'blocked');
+  assert.equal(verdict(undefined), 'blocked');
+});

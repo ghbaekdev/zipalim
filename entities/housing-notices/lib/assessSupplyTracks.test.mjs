@@ -588,3 +588,62 @@ test('a missing account only blocks a sale', () => {
   const counted = { ...rent21693.tracks[2], subscription: { months: 6, payments: 6 } };
   assert.equal(one(counted, couple(none), rent21693.facts).verdict, 'blocked');
 });
+
+const relieved = (profile, list, notice = facts) =>
+  verdicts(assessSupplyTracks(notice, list, profile, asOf, now, true));
+const baby = (income, dualIncome, children = [{ bornOn: '2026-02' }], fields = {}) =>
+  couple(
+    { assessedHouseholdIncomeKrw: income, dualIncome, children },
+    { household_size: 3, ...fields },
+  );
+const compared = [newlywedTrack, newbornTrack, smallTrack];
+
+test('sale-1539: 출생 자녀로 올린 한도 안이면 소득만으로 신청할 수 없다고 하지 않는다', () => {
+  const names = compared.map(({ name }) => name);
+  const expect = (profile, ...expected) =>
+    assert.deepEqual(
+      names.map((name) => relieved(profile, compared)[name]),
+      expected,
+    );
+  // 외벌이 한도는 신혼부부 130%, 신생아 140%, 일반공급 100%이고 10%p가 오른다.
+  expect(baby(8_000_000, false), 'fits', 'fits', 'check');
+  expect(baby(10_000_000, false), 'check', 'fits', 'blocked');
+  expect(baby(11_000_000, false), 'blocked', 'check', 'blocked');
+  // 맞벌이는 200%에서 210%(15,820,902원)로 오른다.
+  expect(baby(15_500_000, true), 'check', 'check', 'check');
+  expect(baby(15_900_000, true), 'blocked', 'blocked', 'blocked');
+  // 2023년 3월 27일 이전에 태어난 자녀가 더 있으면 20%p가 오른다. 4인 120%는 10,562,642원
+  const two = [{ bornOn: '2026-02' }, { bornOn: '2020-05' }];
+  const family = (income) => baby(income, false, two, { household_size: 4 });
+  assert.equal(relieved(family(10_500_000), [smallTrack])[smallTrack.name], 'check');
+  assert.equal(relieved(family(10_600_000), [smallTrack])[smallTrack.name], 'blocked');
+});
+
+test('자녀가 없는 부부는 그대로이고, 임신 중이면 확인하게 한다', () => {
+  const single = { assessedHouseholdIncomeKrw: 10_000_000, dualIncome: false };
+  assert.equal(relieved(couple(single), [newlywedTrack])[newlywedTrack.name], 'blocked');
+  const pregnant = couple({ ...single, pregnant: true });
+  assert.equal(relieved(pregnant, [newlywedTrack])[newlywedTrack.name], 'check');
+});
+
+test('바뀐 소득 항목은 이유를 알리고, 완화를 넘기지 않으면 예전 결과 그대로다', () => {
+  const profile = baby(10_000_000, false);
+  const [result] = assessSupplyTracks(facts, [newlywedTrack], profile, asOf, now, true);
+  assert.equal(itemOf(result, 'income').status, '확인 필요');
+  assert.equal(
+    itemOf(result, 'income').reason,
+    '출산 가구는 소득 기준이 올라가요. 공고에서 확인해 주세요',
+  );
+  assert.equal(one(newlywedTrack, profile).verdict, 'blocked');
+  // 다른 조건이 맞지 않으면 소득을 확인해도 신청할 수 없다.
+  const owner = baby(10_000_000, false);
+  owner.housing_conditions.householdHomeOwnership = 'owned';
+  assert.equal(relieved(owner, [newlywedTrack])[newlywedTrack.name], 'blocked');
+});
+
+test('sale-1534: 외벌이 800만원과 1,000만원', () => {
+  const at = (income) => relieved(baby(income, false), sale1534.tracks, sale1534.facts);
+  const pick = (result) => ['신혼부부 특별공급', '일반공급'].map((name) => result[name]);
+  assert.deepEqual(pick(at(8_000_000)), ['fits', 'check']);
+  assert.deepEqual(pick(at(10_000_000)), ['check', 'blocked']);
+});
