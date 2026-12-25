@@ -18,7 +18,9 @@ export function viewerPriceTier(
 ): MyPriceTier | null {
   const mine = myPriceTier(tiers, profile);
   if (!mine || !profile) return null;
-  const { status, items } = assessHousingNotice(facts, profile, asOf);
+  // 희망 지역은 신청 자격이 아니라 빼고 비교한다.
+  const anywhere = { ...profile, desired_regions: [] };
+  const { status, items } = assessHousingNotice(facts, anywhere, asOf);
   if (status === INELIGIBLE) return null;
   const income = items.find(({ key }) => key === AssessmentKey.INCOME);
   return income?.status === UNKNOWN && !isWithinEveryCap(facts, mine) ? null : mine;

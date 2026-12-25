@@ -122,3 +122,28 @@ test('sh-314821: 소득이 맞아도 공고 전체가 부적합이면 정하지 
   const owner = { ...couple.housing_conditions, householdHomeOwnership: 'owned' };
   assert.equal(tierOf({ ...couple, housing_conditions: owner }), undefined);
 });
+
+test('sh-315491: 희망 지역만 다르면 우리 집의 금액을 알려준다', () => {
+  const regions = ['강서구', '구로구', '도봉구'].map((sigungu) => ({
+    sido: '서울특별시',
+    sigungu,
+  }));
+  const facts = { ...sh315491.facts, regions };
+  const tierOf = (conditions = {}) =>
+    viewerPriceTier(
+      sh315491.tiers,
+      facts,
+      {
+        desired_regions: ['경기도|하남시'],
+        marriage_status: 'married',
+        marriage_registered_on: '2024-05-01',
+        household_size: 2,
+        housing_conditions: { assessedHouseholdIncomeKrw: 6_200_000, ...conditions },
+      },
+      '2026-12-20',
+    )?.supplyType;
+  assert.equal(tierOf(), HIGH);
+  // 다른 조건이 맞지 않으면 희망 지역과 관계없이 정하지 않는다.
+  assert.equal(tierOf({ householdHomeOwnership: 'owned' }), undefined);
+  assert.equal(tierOf({ assessedHouseholdIncomeKrw: 20_000_000 }), undefined);
+});
