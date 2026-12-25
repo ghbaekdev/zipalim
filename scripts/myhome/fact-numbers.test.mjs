@@ -137,8 +137,16 @@ const brief = (fields) => ({
   support: [],
   ...fields,
 });
+const isCount = ({ where }) => / (비율|횟수)$/.test(where);
+/** 금액만. 비율과 횟수는 따로 본다. */
 const results = (fields, ...texts) =>
-  checkBriefNumbers(brief(fields), documents(...texts)).map(({ value, status }) => [value, status]);
+  checkBriefNumbers(brief(fields), documents(...texts))
+    .filter((result) => !isCount(result))
+    .map(({ value, status }) => [value, status]);
+const counts = (fields, ...texts) =>
+  checkBriefNumbers(brief(fields), documents(...texts))
+    .filter(isCount)
+    .map(({ value, status }) => [value, status]);
 const point = (text, page = 1) => ({ points: [{ label: '비용', text, source: cite(page) }] });
 const payment = (steps, source = cite(1)) => ({
   paymentPlans: [
@@ -287,6 +295,9 @@ test('checks the numbers of tiers, plans, deposit choices and support', () => {
       ['소득 구간 저소득 1인 초과', 2_669_354, 'found'],
       ['소득 구간 저소득 1인 이하', 3_519_763, 'missing'],
       ['납부 일반 분양 계약금', 7_750_000, 'found'],
+      ['납부 일반 분양 계약금 횟수', 1, 'unchecked'],
+      ['납부 일반 분양 관리비 예치금 횟수', 1, 'unchecked'],
+      ['보증금 30% 비율', 30, 'missing'],
       ['보증금 비율 청년 18A 30% 보증금', 55_700_000, 'found'],
       ['보증금 비율 청년 18A 30% 월세', 560_000, 'found'],
       ['지원 1 비율', 95, 'found'],
@@ -370,13 +381,105 @@ test('accepts a sum of listed amounts named in the same sentence', () => {
 
 test('a scanned document cannot be checked', () => {
   const text = point('보증금 793만원');
-  assert.deepEqual(results(text, '', ''), [[7_930_000, 'unreadable']]);
+  assert.deepEqual(results(text, '', ''), [[7_930_000, 'unchecked']]);
   // 근거로 적은 쪽만 그림이어도 같다.
-  assert.deepEqual(results(text, '', '입주자 모집공고'), [[7_930_000, 'unreadable']]);
+  assert.deepEqual(results(text, '', '입주자 모집공고'), [[7_930_000, 'unchecked']]);
   // 다른 쪽이 비어 있는 것은 이유가 되지 않는다.
   assert.deepEqual(results(text, '입주자 모집공고', ''), [[7_930_000, 'missing']]);
   const annex = { documentHash: 'b', pages: [{ number: 1, text: '' }] };
   const status = (main) => checkBriefNumbers(brief(text), [...documents(main), annex])[0].status;
-  assert.equal(status('입주자 모집공고'), 'unreadable');
+  assert.equal(status('입주자 모집공고'), 'unchecked');
   assert.equal(status('보증금 7,930,000'), 'found');
+});
+
+test('soco-6947: reads a table in millions of won', () => {
+  const page = `• 자산기준
+청 년 (예비)신혼부부 비 고
+30~39세 가구 기준 적용 소득 3분위 기준 적용
+251 345 단위 : 백만원`;
+  assert.deepEqual(results(point('총자산 2억 5,100만원 이하'), page), [[251_000_000, 'found']]);
+  assert.deepEqual(results(point('총자산 2억 5,200만원 이하'), page), [[252_000_000, 'missing']]);
+  // 쪽 번호나 호수 같은 작은 숫자까지 백만원으로 읽으면 아무 금액이나 맞게 된다.
+  assert.deepEqual(results(point('보증금 300만원'), page + '\n3호'), [[3_000_000, 'missing']]);
+  const asset = (text) =>
+    checkFactNumbers(
+      facts({
+        assets: [{ label: '청년', totalAssetsKrw: 251_000_000, carKrw: null, source: cite(1) }],
+      }),
+      documents(text),
+    )[0].status;
+  assert.equal(asset(page), 'found');
+  assert.equal(asset('251 345'), 'missing');
+});
+
+test('reads thousands and hundreds in front of 만', () => {
+  const values = (text) => results(point(text), '').map(([value]) => value);
+  assert.deepEqual(
+    values('3천5백만원, 1천5백만 원, 1억 2천5백만원, 3백만원, 8천5백원, 2천만원'),
+    [35_000_000, 15_000_000, 125_000_000, 3_000_000, 8_500, 20_000_000],
+  );
+  assert.deepEqual(
+    values('3천~5천만원, 3백~4천5백만원, 7천~2만원'),
+    [30_000_000, 50_000_000, 3_000_000, 45_000_000, 7_000, 20_000],
+  );
+  assert.deepEqual(results(point('3,500만원'), '보증금 3천5백만원'), [[35_000_000, 'found']]);
+});
+
+test('checks each deposit percentage once', () => {
+  const option = (percent, houseType) => ({
+    supplyType: '청년',
+    houseType,
+    percent,
+    depositKrw: 55_700_000,
+    monthlyRentKrw: 0,
+    source: cite(1),
+  });
+  assert.deepEqual(
+    counts(
+      { depositOptions: [option(30, 'A'), option(30, 'B'), option(45, 'A')] },
+      '기준 보증금 30% 보증금 40%',
+    ),
+    [
+      [30, 'found'],
+      [45, 'missing'],
+    ],
+  );
+});
+
+test('checks how many times a step is paid when the cited page counts it', () => {
+  // sale-1539
+  const numbered = [1, 2, 3, 4, 5, 6].map((number) => `${number}차 중도금`).join('\n');
+  const times = (steps, ...texts) => counts(payment(steps), ...texts).map(([, status]) => status);
+  for (const text of [numbered, '중도금 6회', '중도금(총 6회)', '중도금 1회 2회 3회 4회 5회 6회']) {
+    assert.deepEqual(times([['중도금', null, 6]], text), ['found'], text);
+    assert.deepEqual(times([['중도금', null, 4]], text), ['missing'], text);
+  }
+  // 여러 줄로 나눠 적었으면 더한 횟수를 본다.
+  const split = [
+    ['중도금 1~5회', null, 5],
+    ['중도금 6회', null, 1],
+  ];
+  assert.deepEqual(times(split, numbered), ['found', 'found']);
+});
+
+test('does not judge a count that the cited page leaves open', () => {
+  const unclear = (steps, ...texts) => {
+    const statuses = counts(payment(steps), ...texts).map(([, status]) => status);
+    assert.deepEqual([...new Set(statuses)], ['unchecked'], texts.join('/'));
+  };
+  unclear([['계약금', null, 1]], '계약금 10,000,000');
+  unclear([['관리비 예치금', null, 2]], '중도금 6회');
+  unclear([['중도금', null, 4]], '중도금을 6회 이상 연체하면 해지');
+  unclear([['중도금', null, 4]], '중도금 6회\n중도금 5회');
+  unclear([['중도금', null, 4]], '청약저축 납입 6회');
+  // 다음 쪽에 이어지는 번호
+  unclear([['중도금', null, 4]], '1차 중도금 2차 중도금', '3차 중도금 4차 중도금');
+  // 회차 하나만 적은 줄
+  unclear([['1차 중도금', null, 1]], '중도금 6회');
+  const plan = payment([['중도금', null, 4]]).paymentPlans[0];
+  assert.deepEqual(counts({ paymentPlans: [plan, plan] }, '중도금 6회'), [
+    [4, 'unchecked'],
+    [4, 'unchecked'],
+  ]);
+  assert.deepEqual(counts(payment([['중도금', null, null]]), '중도금 6회'), []);
 });

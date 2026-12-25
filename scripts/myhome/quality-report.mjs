@@ -38,13 +38,13 @@ async function checkDetail(client, notice, detail) {
     ...checkTableNumbers(detail.sections, documents),
     ...(detail.brief ? checkBriefNumbers(detail.brief, documents) : []),
   ];
-  // 스캔한 공고문처럼 글자가 없어 대조하지 못한 숫자는 틀린 것으로 세지 않는다.
-  const readable = numbers.filter(({ status }) => status !== 'unreadable');
-  const issues = readable.filter(({ status }) => status !== 'found');
+  // 요약의 숫자 가운데 원문에서 확인할 수 없는 것은 합계와 확인할 것에 넣지 않는다.
+  const checkable = numbers.filter(({ status }) => status !== 'unchecked');
+  const issues = checkable.filter(({ status }) => status !== 'found');
   const quality = {
     checkedAt: new Date().toISOString(),
-    total: readable.length,
-    unreadable: numbers.length - readable.length,
+    total: checkable.length,
+    unchecked: numbers.length - checkable.length,
     issues,
   };
   // 대조하는 사이 새로 게시된 상세에 예전 결과를 붙이지 않는다.
@@ -97,13 +97,13 @@ async function main() {
     const notice = notices.get(detail.notice_slug);
     if (!notice || !currentHousingDetail(notice, detail)) continue;
     try {
-      const { total, unreadable, issues } = await checkDetail(client, notice, detail);
+      const { total, unchecked, issues } = await checkDetail(client, notice, detail);
       const notes = issues.map(({ where, value, status, pages }) =>
         status === 'missing'
           ? `${where} ${value.toLocaleString('ko-KR')}: 원문에서 못 찾음`
           : `${where}: 근거 쪽이 아닌 ${pages.join(', ')}쪽에 있음`,
       );
-      if (unreadable) notes.push(`요약의 숫자 ${unreadable}개: 원문에 글자가 없어 확인 못 함`);
+      if (unchecked) notes.push(`요약의 숫자 ${unchecked}개: 원문에서 확인할 수 없음`);
       checked.push([notice.slug, `${total - issues.length}/${total}`, notes.join('; ') || '-']);
     } catch (error) {
       checked.push([notice.slug, '-', `대조 실패: ${error.message}`]);

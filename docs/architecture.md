@@ -116,6 +116,7 @@ app → views → widgets → features → entities → shared
 | 소득 구간별 금액·내 구간         | `entities/housing-notices/lib/myPriceTier.ts`, `viewerPriceTier.ts`                      |
 | 분양 납부 일정                   | `widgets/housing-notice-details/lib/paymentTimeline.ts`, `ui/PaymentPlanCard.tsx`        |
 | 보증금 비율 고르기               | `widgets/housing-notice-details/lib/depositChoices.ts`, `ui/DepositChoices.tsx`          |
+| 집을 고르는 방식 안내·지원 내용  | `widgets/housing-notice-details/lib/homeSelectionNote.ts`, `ui/SupportCard.tsx`          |
 | 청약홈 공고 → 정리된 상세 주소   | `entities/sale-notices/lib/saleNoticeHref.ts`, `housing-notices/api/getHousingBriefs.ts` |
 | 본문 위 탭·현재 섹션             | `shared/ui/PageTabs.tsx`, `shared/lib/useCurrentSection.ts`                              |
 | 로그인 전 조건(쿠키) 읽기·검증   | `entities/household-profiles/lib/guestConditions.ts`, `api/getViewerHouseholdProfile.ts` |

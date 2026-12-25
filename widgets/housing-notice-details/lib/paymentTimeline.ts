@@ -41,15 +41,21 @@ export function paymentTimeline({ steps }: PaymentPlan): PaymentRow[] {
 }
 
 /** 분양가에 들지 않는 돈 */
-const outsidePrice = /관리비|예치금|임대보증금|토지\s*임대료/;
+const outsidePrice = /관리비|예치금|보증금|임대료|발코니|취득세|인지세/;
+/** '잔금(관리비 예치금 별도)'처럼 그 금액에 들지 않는다고 적은 부분 */
+const leftOut =
+  /\([^)]*(별도|따로|제외|[미불]포함)[^)]*\)|,[^,()]*(별도|따로|제외|[미불]포함)[^,()]*$/g;
 
 /** 합계를 그 시점에 드는 돈 전부로 읽지 않게 하는 안내 */
 export function separateCostText({ steps }: PaymentPlan) {
-  const hasDeposit = steps.some(({ label }) => /관리비|예치금/.test(label));
-  const costs = ['발코니 확장비', '세금', ...(hasDeposit ? [] : ['관리비 예치금'])];
-  const what = steps.some(({ label }) => outsidePrice.test(label))
-    ? '계약부터 입주까지 내는'
-    : '분양가를 나눠 내는';
+  const labels = steps.map(({ label }) => label.replace(leftOut, ''));
+  const lists = (cost: RegExp) => labels.some((label) => cost.test(label));
+  const costs = [
+    ...(lists(/발코니/) ? [] : ['발코니 확장비']),
+    '세금',
+    ...(lists(/관리비|예치금/) ? [] : ['관리비 예치금']),
+  ];
+  const what = lists(outsidePrice) ? '계약부터 입주까지 내는' : '분양가를 나눠 내는';
   return `${what} 금액이에요. ${costs.join(', ')}은 따로 낼 수 있어요.`;
 }
 

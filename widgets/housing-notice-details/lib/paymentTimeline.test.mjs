@@ -168,13 +168,46 @@ test('분양가가 아닌 돈이 내역에 있으면 분양가를 나눠 낸다�
     separateCostText(plan(step('contract', '계약금', 10_000_000), step('moveIn', label, 1_000_000)))
       .split('. ')
       .at(0);
-  for (const label of ['관리비 예치금', '선수관리비', '임대보증금', '토지임대료', '토지 임대료'])
+  for (const label of [
+    '관리비 예치금',
+    '관리비 예치금(별도 안내)',
+    '선수관리비',
+    '임대보증금',
+    '보증금',
+    '토지임대료',
+    '토지 임대료',
+    '월 임대료',
+    '발코니 확장비',
+    '계약금(발코니 확장)',
+    '잔금(관리비 예치금 포함)',
+    '취득세',
+    '인지세',
+  ])
     assert.equal(first(label), '계약부터 입주까지 내는 금액이에요', label);
-  for (const label of ['잔금', '융자금(주택도시기금)'])
+  for (const label of [
+    '잔금',
+    '융자금(주택도시기금)',
+    '잔금(관리비 예치금 별도)',
+    '계약금(발코니 확장비, 세금 제외)',
+    '잔금, 관리비 예치금 별도',
+    '잔금(관리비 예치금 별도 납부)',
+  ])
     assert.equal(first(label), '분양가를 나눠 내는 금액이에요', label);
   assert.equal(
     separateCostText(shares),
     '계약부터 입주까지 내는 금액이에요. 발코니 확장비, 세금, 관리비 예치금은 따로 낼 수 있어요.',
+  );
+});
+
+test('내역에 있는 발코니 확장비는 따로 낸다고 하지 않는다', () => {
+  const costs = (label) =>
+    separateCostText(plan(step('moveIn', label, 1_000_000)))
+      .split('. ')
+      .at(1);
+  assert.equal(costs('발코니 확장비'), '세금, 관리비 예치금은 따로 낼 수 있어요.');
+  assert.equal(
+    costs('잔금(발코니 확장비, 관리비 예치금 별도)'),
+    '발코니 확장비, 세금, 관리비 예치금은 따로 낼 수 있어요.',
   );
 });
 
