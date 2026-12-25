@@ -87,7 +87,10 @@ export function agendaDays(notices: CalendarNotice[]): Map<string, AgendaDay> {
     entry.openCount = new Set(entry.opens.map(({ notice }) => notice.key)).size;
     entry.count = new Set(keys).size;
     const mine = new Set(entry.mine.map(({ notice }) => notice.key));
-    entry.opens = entry.opens.filter(({ notice }) => !mine.has(notice.key));
+    // 처음 시작하는 공고를 이미 시작한 공고의 유형별 일정보다 앞에 둔다.
+    entry.opens = entry.opens
+      .filter(({ notice }) => !mine.has(notice.key))
+      .toSorted((a, b) => Number(a.label !== null) - Number(b.label !== null));
     entry.closes = entry.closes.filter(({ notice }) => !mine.has(notice.key));
   }
   return new Map([...days].sort(([a], [b]) => a.localeCompare(b)));
