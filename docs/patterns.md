@@ -84,7 +84,9 @@ app/{route}/page.tsx                      — 같은 컴포넌트를 Suspense fa
 - 공고 상세(`/housing/[slug]`, `/housing/sales/[id]`)는 검색 로봇이 받는 첫 HTML에 본문이 있어야 하므로 로딩 화면을 두지 않고 `export const instant = false`로 기다린다. 상위인 `app/housing`에도 `loading.tsx`를 두지 않고, 목록의 로딩은 `page.tsx`의 Suspense fallback으로만 보여준다.
 - 신청이 끝났고 정리한 공고문도 없는 공고는 내용이 거의 없어 `noindex`로 내고 사이트맵에서 뺀다. 두 곳 모두 `isThinNotice`로 판단한다. 상세를 읽지 못했을 때는 빼지 않는다.
 - 마이홈 공고 상세(`/housing/[slug]`)는 머리 → 탭 → 요약 → 집 찾기·내 조건 → 질문별 묶음 순서다. 공고문 섹션은 `questionGroups`로 묶고, 접는 섹션도 `<details>`로 서버에서 그려 첫 HTML에 남긴다. `OpenHashTarget`이 `#detail-*` 주소로 들어온 접힌 섹션을 연다.
-- 조건에 따라 달라지는 부분(머리의 숫자와 내 조건 한 줄, 내 조건 카드, 집 찾기)만 `Suspense`에 둔다. 내 조건 카드와 집 찾기는 조건이 있으면 카드가, 없으면 집 찾기가 먼저라 하나의 `Suspense`(`MatchAndFinder`)로 묶는다. 내 조건 카드가 없으면 `hub-notice-body`가 오른쪽 칸을 만들지 않는다.
+- 공급 유형·소득 구간·납부 방식·보증금 비율처럼 고르는 버튼으로 바뀌는 내용은 모두 서버에서 그리고, 고르지 않은 것은 `hidden`으로 숨겨 첫 HTML에 남긴다.
+- 분양 목록·지도·캘린더는 공고문을 정리한 상세(`brief`)가 있으면 `/housing/[slug]`를, 없으면 `/housing/sales/[id]`를 연다. 마감 뒤 경쟁 정보가 나온 공고는 청약홈 화면을 연다. 주소는 `saleNoticeHrefs`가 정한다.
+- 조건에 따라 달라지는 부분(머리의 숫자와 내 조건 한 줄, 내 조건 카드, 집 찾기, 소득 구간별 금액)만 `Suspense`에 둔다. 내 조건 카드와 집 찾기는 조건이 있으면 카드가, 없으면 집 찾기가 먼저라 하나의 `Suspense`(`MatchAndFinder`)로 묶는다. 내 조건 카드가 없으면 `hub-notice-body`가 오른쪽 칸을 만들지 않는다.
 - 버튼이 요청을 기다리는 동안은 `<Button pending>`으로 스피너를 띄운다. 저장 뒤 `router.push`·`router.refresh`는 `useTransition`으로 감싸 이동이 끝날 때까지 pending을 유지한다.
 
 ## 입력 폼 패턴

@@ -111,6 +111,12 @@ app → views → widgets → features → entities → shared
 | 공고 상세 배치                   | `views/housing-notices/ui/HousingNoticeCatalogView.tsx`                                  |
 | 공고 상세의 질문별 묶음          | `widgets/housing-notice-details/lib/questionGroups.ts`                                   |
 | 공고 상태별 화면 구분            | `entities/housing-notices/lib/noticeState.ts`                                            |
+| 공급 유형별 판정·비교            | `entities/housing-notices/lib/assessSupplyTracks.ts`, `trackRequirements.ts`             |
+| 공급 유형 고르기·접수일          | `widgets/housing-notice-details/ui/TrackMatchCard.tsx`, `lib/trackSchedule.ts`           |
+| 소득 구간별 금액·내 구간         | `entities/housing-notices/lib/myPriceTier.ts`, `viewerPriceTier.ts`                      |
+| 분양 납부 일정                   | `widgets/housing-notice-details/lib/paymentTimeline.ts`, `ui/PaymentPlanCard.tsx`        |
+| 보증금 비율 고르기               | `widgets/housing-notice-details/lib/depositChoices.ts`, `ui/DepositChoices.tsx`          |
+| 청약홈 공고 → 정리된 상세 주소   | `entities/sale-notices/lib/saleNoticeHref.ts`, `housing-notices/api/getHousingBriefs.ts` |
 | 본문 위 탭·현재 섹션             | `shared/ui/PageTabs.tsx`, `shared/lib/useCurrentSection.ts`                              |
 | 로그인 전 조건(쿠키) 읽기·검증   | `entities/household-profiles/lib/guestConditions.ts`, `api/getViewerHouseholdProfile.ts` |
 | 임대 목록 공고·저장 slug 변환    | `entities/housing-notices/lib/listRentalNotices.ts`, `toCurrentSavedSlugs.ts`            |
