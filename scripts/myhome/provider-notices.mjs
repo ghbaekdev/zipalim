@@ -1,6 +1,7 @@
 import { load } from 'cheerio';
 
 import { documentProvider } from './provider-documents.mjs';
+import { noticeListRequest } from './relay.mjs';
 
 const SH_BOARD = 'https://housing.seoul.go.kr/site/main/sh/';
 const SH_HOMEPAGE = 'https://www.i-sh.co.kr/app/lay2/program/S48T1581C563/www/brd/m_247/list.do';
@@ -441,14 +442,14 @@ export async function fetchLhNotices(key, from, to) {
       for (let page = 1; page <= 40; page++) {
         const url = new URL(LH_API);
         url.search = new URLSearchParams({
-          serviceKey: key,
           PG_SZ: String(size),
           PAGE: String(page),
           UPP_AIS_TP_CD: type,
           PAN_ST_DT: from.replaceAll('-', ''),
           PAN_ED_DT: to.replaceAll('-', ''),
         });
-        const response = await fetchPage(url);
+        const request = noticeListRequest(url, key);
+        const response = await fetchPage(request.url, request.headers);
         if (!response.ok) throw new Error(`LH API HTTP ${response.status}`);
         const body = await response.json();
         const result = Array.isArray(body) && body.find((entry) => entry?.resHeader);

@@ -1,5 +1,7 @@
 import { load } from 'cheerio';
 
+import { relayRequest } from './relay.mjs';
+
 const documentOrigins = {
   lh: ['https://apply.lh.or.kr'],
   sh: ['https://www.i-sh.co.kr', 'https://i-sh.co.kr'],
@@ -34,15 +36,6 @@ function allowedAddress(url, provider, attachment) {
       (attachment && provider === 'gh' && url.origin === 'https://apply-cdn.gh.or.kr') ||
       Boolean(attachment && converted && url.href.startsWith(converted)))
   );
-}
-
-/** 마이홈은 해외 서버(GitHub Actions)에서 열리지 않아 서울 리전의 사이트가 대신 받는다. */
-function relayRequest(address) {
-  const token = process.env.HOUSING_MUSE_TOKEN?.trim();
-  if (!token) throw new Error('마이홈을 대신 받으려면 HOUSING_MUSE_TOKEN이 필요합니다.');
-  const url = new URL(process.env.MYHOME_RELAY_URL);
-  url.searchParams.set('url', address.href);
-  return { url, headers: { authorization: `Bearer ${token}` } };
 }
 
 export async function fetchDocument(value, provider, referer, method = 'GET') {
