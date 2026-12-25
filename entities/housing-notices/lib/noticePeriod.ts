@@ -10,6 +10,7 @@ import {
   koreanTime,
 } from './housingApplicationPeriod.ts';
 import { isRollingNotice, NoticeState } from './noticeState.ts';
+import type { RollingSource } from './noticeState.ts';
 
 const ROLLING_BADGE = '선착순';
 
@@ -85,7 +86,7 @@ export const nextOpening = (tracks: TrackDates[], now: number) =>
 const NEXT_OPENING = '다음 접수';
 
 /** 하나면 그 이름, 여럿이면 모두가 드는 공급의 이름. 없으면 undefined */
-const groupName = (names: string[]) =>
+export const groupName = (names: string[]) =>
   names.length === 1
     ? names[0]
     : ['특별공급', '일반공급'].find((group) => names.every((name) => name.includes(group)));
@@ -105,7 +106,7 @@ export type NoticePeriod = {
 /** 공고 머리의 신청 기간 문구와 배지. 공급 유형을 넘기면 배지는 남은 유형의 접수일을 따른다. */
 export function noticePeriod(
   notice: MyhomeCatalogItem,
-  detail: HousingDetail | null | undefined,
+  detail: RollingSource | null | undefined,
   now: number,
   supplyTracks: TrackDates[] = [],
 ): NoticePeriod {

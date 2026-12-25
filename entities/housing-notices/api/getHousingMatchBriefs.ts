@@ -8,10 +8,12 @@ import { noticeBrief } from '../lib/noticeBrief';
 import { HousingCacheTag } from '../model/cacheTags';
 import type { HousingBrief, SupplyTrack } from '../model/housingDetail';
 
-/** 상세와 같은 조건 결과를 내는 데 필요한 요약의 값 */
+/** 지도와 캘린더가 상세와 같은 결과·일정을 보여주는 데 필요한 요약의 값 */
 export type HousingMatchBriefRow = {
   notice_slug: string;
   document_version: string;
+  /** AI 요약의 첫 문장 */
+  lead: string;
   supplyTracks: SupplyTrack[];
   /** 직접 확인할 조건이 있는지 */
   hasSelfChecks: boolean;
@@ -45,7 +47,12 @@ async function readSharedMatchBriefs(): Promise<HousingMatchBriefRow[]> {
     const brief = noticeBrief({ brief: stored ?? undefined });
     if (!brief) return [];
     return [
-      { ...row, supplyTracks: brief.supplyTracks, hasSelfChecks: brief.selfChecks.length > 0 },
+      {
+        ...row,
+        lead: brief.lead,
+        supplyTracks: brief.supplyTracks,
+        hasSelfChecks: brief.selfChecks.length > 0,
+      },
     ];
   });
 }

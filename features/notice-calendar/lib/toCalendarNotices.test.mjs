@@ -331,3 +331,34 @@ test('접수가 끝나지 않은 공고는 여는 상세의 조건 결과를 갖
   );
   assert.equal(toCalendarNotices(input({ catalog: [rental] }))[0].match, null);
 });
+
+test('선착순은 시작일부터 접수 중으로 보고, 게시 기한이 지나면 끝난 공고로 본다', () => {
+  const rolling = { ...rental, startsOn: '2026-12-01', endsOn: '2027-06-30' };
+  const ended = { ...rolling, slug: 'rent-ended', endsOn: '2026-12-10' };
+  const notices = toCalendarNotices(
+    input({
+      catalog: [rolling, ended],
+      facts: [rolling, ended].map((notice) => ({
+        ...factsRow(notice, facts()),
+        mentionsRolling: true,
+      })),
+    }),
+  );
+  assert.deepEqual(
+    notices.map(({ key, rolling: isRolling, status }) => [key, isRolling, status]),
+    [
+      ['rent-1', true, '접수 중'],
+      ['rent-ended', false, '접수 종료'],
+    ],
+  );
+});
+
+test('정리하지 않은 청약홈 공고도 남은 날과 분양가를 적는다', () => {
+  const sale = {
+    ...applyhome,
+    houseTypes: [{ name: '084.9A', topPriceManwon: 40000, generalUnits: 1, specialUnits: 0 }],
+  };
+  const [notice] = toCalendarNotices(input({ sales: [sale] }));
+  assert.deepEqual(notice.countdown, { text: 'D-1', urgent: true });
+  assert.equal(notice.price, '분양가 4억원부터');
+});

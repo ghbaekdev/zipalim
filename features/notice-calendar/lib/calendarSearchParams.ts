@@ -1,5 +1,6 @@
 import { MatchTone } from '../../../entities/housing-notices/model/noticeMatch.ts';
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
+import { DAY_MS } from '../../../shared/lib/calendarDate.ts';
 import { saleProvinces } from '../../sale-filters/lib/saleSearchParams.ts';
 import type { CalendarNotice } from '../model/types.ts';
 
@@ -83,6 +84,11 @@ export function calendarHref(view: CalendarView, today: string) {
 export function shiftMonth(month: string, amount: number) {
   const [year, number] = month.split('-').map(Number);
   return new Date(Date.UTC(year, number - 1 + amount, 1)).toISOString().slice(0, 7);
+}
+
+/** YYYY-MM-DD에 날을 더한다 */
+export function shiftDate(date: string, amount: number) {
+  return new Date(Date.parse(date) + amount * DAY_MS).toISOString().slice(0, 10);
 }
 
 export function moveToMonth(view: CalendarView, month: string, today: string): CalendarView {

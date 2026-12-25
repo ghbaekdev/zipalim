@@ -1,8 +1,7 @@
 import PageHeading from '@/shared/ui/PageHeading';
 import Skeleton from '@/shared/ui/Skeleton';
 
-const days = Array.from({ length: 35 }, (_, index) => index);
-const rows = Array.from({ length: 5 }, (_, index) => index);
+const rows = Array.from({ length: 4 }, (_, index) => index);
 
 export default function NoticeCalendarLoading() {
   return (
@@ -17,33 +16,17 @@ export default function NoticeCalendarLoading() {
           <div className="flex flex-wrap gap-2">
             <Skeleton className="h-11.5 w-40 rounded-[0.875rem]" />
             <Skeleton className="h-11.5 w-18 rounded-xl bg-white" />
-            <Skeleton className="h-11.5 w-30 rounded-xl bg-white" />
-            <Skeleton className="h-11.5 w-41 rounded-xl bg-white" />
+            <Skeleton className="h-11.5 w-26 rounded-xl bg-white" />
+            <Skeleton className="h-11.5 w-18 rounded-xl bg-white" />
           </div>
-          <div className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_23rem]">
-            <div className="hub-card p-3 sm:p-6">
-              <div className="mb-2 flex h-11 items-center">
-                <Skeleton className="h-6 w-32" />
-              </div>
-              <div className="grid grid-cols-7 overflow-hidden">
-                <div className="bg-hub-filter-surface col-span-7 h-7 rounded-[0.625rem] lg:h-8" />
-                {days.map((day) => (
-                  <div
-                    key={day}
-                    className="border-hub-canvas flex min-h-18 flex-col items-center gap-2 border-b py-1 lg:min-h-64 lg:items-start lg:px-1 lg:pt-1.5"
-                  >
-                    <Skeleton className="size-7 rounded-full" />
-                    <Skeleton className="h-3 w-8 lg:w-3/4" />
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="hub-card grid content-start gap-5 p-5 sm:p-7">
-              <Skeleton className="h-7 w-40" />
+          <div className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_21.5rem] lg:gap-6">
+            <Skeleton className="h-36 rounded-2xl bg-white lg:order-last lg:h-96" />
+            <div className="hub-card grid content-start gap-7 p-5 sm:px-6">
               {rows.map((row) => (
                 <div key={row} className="grid gap-2">
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-3 w-2/3" />
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-5 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
                 </div>
               ))}
             </div>

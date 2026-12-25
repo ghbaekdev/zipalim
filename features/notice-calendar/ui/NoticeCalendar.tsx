@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { startTransition, useOptimistic, useState } from 'react';
+import { startTransition, useOptimistic, useRef } from 'react';
 
 import {
   conditionsEntryPath,
@@ -10,25 +10,26 @@ import {
 import ConditionsInvite from '@/features/household-profiles/ui/ConditionsInvite';
 
 import { loginPath } from '@/shared/lib/auth/loginPath';
-import { cn } from '@/shared/lib/cn';
 
-import { calendarDays, calendarMonthRange, isMonthFilteredOut } from '../lib/calendarDays';
+import { agendaDays } from '../lib/calendarAgenda';
+import { calendarMonthRange } from '../lib/calendarDays';
 import {
   calendarHref,
   calendarSearchParams,
   clearCalendarFilters,
   filterCalendarNotices,
+  hasCalendarFilter,
   moveToMonth,
+  shiftDate,
   toCalendarSearch,
   usableCalendarView,
 } from '../lib/calendarSearchParams';
 import type { CalendarView } from '../lib/calendarSearchParams';
 import type { CalendarNotice } from '../model/types';
-import CalendarDayList from './CalendarDayList';
-import CalendarDayPanel from './CalendarDayPanel';
-import CalendarDaySheet from './CalendarDaySheet';
+import CalendarAgenda from './CalendarAgenda';
 import CalendarFilters from './CalendarFilters';
-import CalendarMonth from './CalendarMonth';
+import CalendarPicker from './CalendarPicker';
+import SavedSchedule from './SavedSchedule';
 
 type Props = {
   notices: CalendarNotice[];
@@ -44,6 +45,8 @@ type Props = {
 
 /** 넓은 화면의 캘린더는 스크롤이 거의 없으니 잠시 둘러본 뒤에도 조건 입력을 권한다. */
 const INVITE_AFTER_MS = 10_000;
+/** 좁은 화면의 날짜 띠에 놓는 날 수 */
+const STRIP_DAYS = 7;
 
 export default function NoticeCalendar({
   notices,
@@ -54,7 +57,9 @@ export default function NoticeCalendar({
   savedFailed,
 }: Props) {
   const router = useRouter();
-  const range = calendarMonthRange(notices, today);
+  const months = calendarMonthRange(notices, today);
+  const lastStripMonth = shiftDate(today, STRIP_DAYS - 1).slice(0, 7);
+  const range = { ...months, to: months.to > lastStripMonth ? months.to : lastStripMonth };
   const savedVisible = signedIn && !savedFailed;
   const urlView = usableCalendarView(calendarSearchParams(useSearchParams(), today), {
     range,
@@ -64,17 +69,28 @@ export default function NoticeCalendar({
   });
   // 주소가 바뀌기를 기다리지 않고 먼저 그린다. 방향키로 달을 넘길 때 초점이 새 달의 날짜로 이어진다.
   const [view, setView] = useOptimistic(urlView);
-  // 좁은 화면에서는 목록이 달력 아래로 밀려 안 보인다. 날짜를 누르면 시트로 올린다.
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // 고른 날이 이번 7일 밖이면 띠를 그날부터 시작한다.
+  const stripFrom =
+    view.date >= today && view.date <= shiftDate(today, STRIP_DAYS - 1) ? today : view.date;
+  const strip = Array.from({ length: STRIP_DAYS }, (_, index) => shiftDate(stripFrom, index));
+  const list = useRef<HTMLDivElement>(null);
   const visibleNotices = filterCalendarNotices(notices, view);
-  const days = calendarDays(visibleNotices);
-  const monthFilteredOut = isMonthFilteredOut(calendarDays(notices), days, view.month);
+  const days = agendaDays(visibleNotices);
 
   function changeView(next: CalendarView) {
     startTransition(() => {
       setView(next);
       router.replace(calendarHref(next, today), { scroll: false });
     });
+  }
+
+  function changeDate(date: string) {
+    changeView({ ...view, month: date.slice(0, 7), date });
+    // 펼친 달력에 밀려 목록이 화면 아래에 있으면 목록으로 내려간다.
+    if (list.current && list.current.getBoundingClientRect().top > window.innerHeight * 0.7) {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      list.current.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+    }
   }
 
   function resetFilters() {
@@ -104,46 +120,41 @@ export default function NoticeCalendar({
         onChange={changeView}
         onReset={resetFilters}
       />
-      <div className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_23rem]">
-        <CalendarMonth
-          notices={visibleNotices}
-          days={days}
-          month={view.month}
-          date={view.date}
-          range={range}
-          today={today}
-          savedVisible={savedVisible}
-          onMonthChange={(month) => changeView(moveToMonth(view, month, today))}
-          onDateChange={(date) => {
-            setSheetOpen(true);
-            changeView({ ...view, month: date.slice(0, 7), date });
-          }}
-        />
-        {/* 시트가 같은 날을 보여 주는 동안 좁은 화면에서는 아래 목록을 감춘다. 자리는 남겨 화면이 올라갈 수 있게 한다. */}
-        <div className={cn('min-w-0 lg:contents', sheetOpen && 'max-lg:invisible')}>
-          <CalendarDayPanel
-            day={days.get(view.date)}
+      <div className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_21.5rem] lg:gap-6">
+        <div className="contents lg:sticky lg:top-4 lg:order-last lg:grid lg:gap-3 lg:self-start">
+          <CalendarPicker
+            days={days}
+            strip={strip}
+            month={view.month}
+            date={view.date}
+            range={range}
+            today={today}
+            onMonthChange={(month) => changeView(moveToMonth(view, month, today))}
+            onDateChange={changeDate}
+          />
+          <div className="max-lg:order-last">
+            <SavedSchedule
+              notices={notices}
+              today={today}
+              loginHref={signedIn ? null : loginPath(calendarHref(view, today))}
+              savedFailed={savedFailed}
+            />
+          </div>
+        </div>
+        <div ref={list} className="min-w-0 scroll-mt-4">
+          <CalendarAgenda
+            // 날을 바꾸면 펼친 것과 더 본 것을 처음으로 돌린다.
+            key={view.date}
+            notices={visibleNotices}
+            days={days}
             date={view.date}
             today={today}
-            loginHref={signedIn ? null : loginPath(calendarHref(view, today))}
-            savedFailed={savedFailed}
-            monthFilteredOut={monthFilteredOut}
+            filtered={hasCalendarFilter(view)}
+            onToday={() => changeDate(today)}
             onReset={resetFilters}
           />
         </div>
       </div>
-      <CalendarDaySheet
-        open={sheetOpen}
-        date={view.date}
-        day={days.get(view.date)}
-        onClose={() => setSheetOpen(false)}
-      >
-        <CalendarDayList
-          day={days.get(view.date)}
-          monthFilteredOut={monthFilteredOut}
-          onReset={resetFilters}
-        />
-      </CalendarDaySheet>
     </div>
   );
 }

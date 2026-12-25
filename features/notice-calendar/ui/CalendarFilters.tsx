@@ -53,7 +53,7 @@ export default function CalendarFilters({
   const savedLabel = (
     <>
       <Star aria-hidden="true" className="size-3.5 fill-current" />
-      관심 공고만
+      관심 공고
     </>
   );
 
@@ -125,7 +125,7 @@ export default function CalendarFilters({
           onClick={() => onChange({ ...view, conditions: !view.conditions })}
           className={cn(toggleClass, activeToggleClass)}
         >
-          내 조건에 맞는 공고만
+          내 조건
         </Button>
       ) : (
         <Link
@@ -133,7 +133,7 @@ export default function CalendarFilters({
           prefetch={false}
           className={cn(toggleClass, activeToggleClass)}
         >
-          내 조건에 맞는 공고만
+          내 조건
         </Link>
       )}
       {hasCalendarFilter(view) && <FilterResetButton onClick={onReset} />}

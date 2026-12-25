@@ -17,6 +17,7 @@ import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDeta
 import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLocations';
 import { getHousingMatchBriefs } from '@/entities/housing-notices/api/getHousingMatchBriefs';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
+import { noticeDigests } from '@/entities/housing-notices/lib/noticeDigests';
 import { toCurrentSavedSlugs } from '@/entities/housing-notices/lib/toCurrentSavedSlugs';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
 import { getSavedHousingNotices } from '@/entities/saved-housing-notices/api/getSavedHousingNotices';
@@ -88,6 +89,13 @@ async function NoticeCalendar() {
       facts: details,
       briefs: matchBriefs,
       household: household ?? null,
+      now,
+    }),
+    digests: noticeDigests({
+      catalog: catalog.notices,
+      facts: details,
+      briefs: matchBriefs,
+      locations,
       now,
     }),
     savedSlugs,

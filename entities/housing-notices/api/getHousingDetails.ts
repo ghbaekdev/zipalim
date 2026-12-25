@@ -4,6 +4,7 @@ import 'server-only';
 import { missingTable } from '@/shared/lib/supabase/missingTable';
 import { createServerSupabase } from '@/shared/lib/supabase/serverClient';
 
+import { mentionsRolling } from '../lib/noticeState';
 import { withBirthNote } from '../lib/withBirthNote';
 import { HousingCacheTag } from '../model/cacheTags';
 import type { HousingDetail, HousingFacts } from '../model/housingDetail';
@@ -15,6 +16,8 @@ export type HousingDetailRow = {
   document_version: string;
   schema_version?: number;
   facts: HousingFacts;
+  /** 본문의 일정이나 신청 방법에 선착순이 적혀 있는지 */
+  mentionsRolling?: boolean;
   /** Muse 경로(fresh)에서만 읽는다. 비운 위치를 다시 정리할지 판단한다. */
   first_location?: unknown;
   unresolved?: unknown;
@@ -76,5 +79,6 @@ async function readDetails(forQueue = false) {
   return (data ?? []).map(({ sections, ...row }) => ({
     ...row,
     facts: withBirthNote({ facts: row.facts, sections: sections ?? [] }),
+    mentionsRolling: mentionsRolling(sections ?? []),
   }));
 }

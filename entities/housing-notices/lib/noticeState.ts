@@ -42,16 +42,27 @@ const ROLLING_SECTIONS: HousingSectionId[] = [
   HousingSectionId.HOW_TO_APPLY,
 ];
 
+/** 본문의 일정이나 신청 방법에 선착순이 적혀 있는지 */
+export function mentionsRolling(sections: HousingDetail['sections']) {
+  return JSON.stringify(sections.filter(({ id }) => ROLLING_SECTIONS.includes(id))).includes(
+    ROLLING_WORD,
+  );
+}
+
+/** 본문이 있는 상세나, 본문 대신 `mentionsRolling`의 결과만 남긴 목록의 값 */
+export type RollingSource = Pick<HousingDetail, 'facts'> &
+  (Pick<HousingDetail, 'sections'> | { mentionsRolling: boolean });
+
 /** 마감일 없이 선착순으로 받는 공고. 공고문을 정리한 상세가 있어야 확인할 수 있다. */
-export function isRollingNotice(notice: MyhomeCatalogItem, detail?: HousingDetail | null) {
+export function isRollingNotice(notice: MyhomeCatalogItem, detail?: RollingSource | null) {
   if (!detail || !lacksDeadline(detail.facts)) return false;
-  const sections = detail.sections.filter(({ id }) => ROLLING_SECTIONS.includes(id));
-  return JSON.stringify([notice.title, notice.supplyType, sections]).includes(ROLLING_WORD);
+  if (`${notice.title} ${notice.supplyType}`.includes(ROLLING_WORD)) return true;
+  return 'sections' in detail ? mentionsRolling(detail.sections) : detail.mentionsRolling;
 }
 
 function isLikelyClosed(
   notice: MyhomeCatalogItem,
-  detail: HousingDetail | null | undefined,
+  detail: RollingSource | null | undefined,
   now: number,
 ) {
   const { opensAt, closesAt } = housingApplicationDates(notice, detail?.facts);
@@ -70,7 +81,7 @@ export function noticeState({
   now,
 }: {
   notice: MyhomeCatalogItem;
-  detail: HousingDetail | null | undefined;
+  detail: RollingSource | null | undefined;
   loadFailed: boolean;
   now: number;
 }): NoticeState {
