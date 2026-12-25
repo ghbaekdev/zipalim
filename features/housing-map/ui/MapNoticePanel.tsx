@@ -14,6 +14,7 @@ import {
   formatNoticePeriod,
   noticeTiming,
   placeUnitCount,
+  recruitText,
 } from '../lib/describeMapNotice';
 import { splitStationName } from '../lib/stationLabel';
 import type { MapNotice, MapUnit } from '../model/types';
@@ -84,11 +85,8 @@ export default function MapNoticePanel({
   const shownTypes = supplyType === ALL_TYPES ? types : [supplyType];
   const timing = noticeTiming(notice, today);
   const period = formatNoticePeriod(notice.opensOn, notice.closesOn);
-  const facts = [
-    period,
-    notice.recruitUnits !== null && `모집 ${notice.recruitUnits}${rent ? '호' : '세대'}`,
-    notice.supplier,
-  ].filter(Boolean);
+  const recruit = recruitText(notice);
+  const facts = [period, recruit && `모집 ${recruit}`, notice.supplier].filter(Boolean);
 
   return (
     <article aria-labelledby={MAP_NOTICE_TITLE_ID} className="flex min-h-0 flex-1 flex-col">

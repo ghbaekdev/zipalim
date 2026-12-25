@@ -55,3 +55,15 @@ test('ownStation is the station of that place, and only when its position is exa
   assert.equal(ownStation(place(station, { position: null })), null);
   assert.equal(ownStation(place(null)), null);
 });
+
+test('a notice with several places says which one the station is near', () => {
+  const near = {
+    ...place({ name: '회기역 1호선', distanceM: 100 }),
+    name: '가 단지',
+    address: 'A',
+  };
+  const far = { ...place({ name: '신길역 1호선', distanceM: 900 }), name: '나 단지', address: 'B' };
+  assert.equal(nearestStation([far, near]).placeName, '가 단지');
+  assert.equal(nearestStation([near]).placeName, undefined);
+  assert.equal(nearestStation([near, { ...near, name: '다른 이름' }]).placeName, undefined);
+});

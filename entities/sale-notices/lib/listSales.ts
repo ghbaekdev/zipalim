@@ -105,11 +105,25 @@ function fromApplyhome(
     newlywed: newlywedSupply(notice),
     hasNewlywedUnits: hasNewlywedSupply(notice),
     schedule: [
-      ...(notice.special ? [`특별공급 ${formatMonthDay(notice.special.startsOn)}`] : []),
-      ...(firstRank ? [`1순위 ${formatMonthDay(firstRank)}`] : []),
+      ...(trackSchedule(brief?.tracks ?? []) ?? [
+        ...(notice.special ? [`특별공급 ${formatMonthDay(notice.special.startsOn)}`] : []),
+        ...(firstRank ? [`1순위 ${formatMonthDay(firstRank)}`] : []),
+      ]),
       ...(notice.winnersOn ? [`발표 ${formatMonthDay(notice.winnersOn)}`] : []),
     ],
   };
+}
+
+/** 공고문의 특별공급·일반공급 접수 시작일. 둘 다 알 때만 청약홈 일정 대신 쓴다. */
+function trackSchedule(tracks: NonNullable<HousingBriefRow['tracks']>) {
+  const starts = ['특별공급', '일반공급'].map((group) => {
+    const dates = tracks.flatMap(({ name, opensAt }) => (name.includes(group) ? [opensAt] : []));
+    const known = dates.filter((date) => date !== null).sort();
+    return known.length && known.length === dates.length
+      ? `${group} ${formatMonthDay(known[0].slice(0, 10))}`
+      : null;
+  });
+  return starts.every((text) => text !== null) ? starts : undefined;
 }
 
 /** 공고문 정리 내용은 읽지 않고 기관 목록의 값만 쓴다. */

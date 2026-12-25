@@ -42,3 +42,13 @@ test('provinces are shortened for display', () => {
   const names = ['서울특별시', '경기도', '강원특별자치도', '충청남도', '세종특별자치시'];
   assert.deepEqual(names.map(shortProvince), ['서울', '경기', '강원', '충남', '세종']);
 });
+
+test('a district found in one province alone matches without its province', () => {
+  // 서울 공고(rent-21692)의 연접지역
+  const near = ['서울특별시', '의정부시', '하남시', '성남시'];
+  const seoul = ['서울특별시'];
+  assert.equal(matchResidence(near, home('경기도', '하남시'), seoul), 'match');
+  assert.equal(matchResidence(near, home('경기도', '수원시'), seoul), 'differs');
+  assert.equal(matchResidence(near, home('경기도'), seoul), 'missing');
+  assert.equal(matchResidence(['광주시'], home('경기도', '광주시'), seoul), 'differs');
+});

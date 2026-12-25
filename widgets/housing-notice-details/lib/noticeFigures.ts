@@ -166,7 +166,12 @@ function sumUnits(tracks: TrackUnits[]) {
 
 function recruitText(facts: HousingFacts, places: NoticePlace[]) {
   const count = recruitCount(facts, places);
-  const total = count === null ? null : unitsText(count, facts.tenure);
+  const homes = totalUnits(places, facts.recruitUnits);
+  // 임대 공고의 모집 수에는 예비자가 들어 있어, 공급하는 집보다 많으면 밝힌다.
+  const hasReserves =
+    facts.tenure !== HousingTenure.SALE && count !== null && homes !== null && homes < count;
+  const total =
+    count === null ? null : `${unitsText(count, facts.tenure)}${hasReserves ? '(예비 포함)' : ''}`;
   if (places.length < MANY_PLACES) return total;
   return [`${places.length}개 단지`, total].filter(Boolean).join(' · ');
 }

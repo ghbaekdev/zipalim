@@ -266,3 +266,23 @@ test('a sale with an organized detail shows the price and the next opening of th
   assert.equal(next, undefined);
   assert.notEqual(price, 46762);
 });
+
+test('the schedule follows the tracks when the notice states both supplies', () => {
+  const notice = item('lh-1', { pdfUrl: 'https://example.test/a.pdf', pdfHash: 'a'.repeat(64) });
+  const schedule = (tracks) =>
+    list({
+      snapshot: snapshot(sale({ catalogSlugs: ['lh-1'] })),
+      catalog: [notice],
+      briefs: [{ notice_slug: 'lh-1', document_version: housingDocumentVersion(notice), tracks }],
+    })[0].schedule;
+  const special = { name: '신혼부부 특별공급', opensAt: '2027-01-04T10:00', closesAt: null };
+  const general = { name: '일반공급', opensAt: '2027-01-05T10:00', closesAt: null };
+  const early = { name: '사전청약 당첨자', opensAt: '2026-12-21T10:00', closesAt: null };
+  assert.deepEqual(schedule([early, general, special]).slice(0, 2), [
+    '특별공급 01.04',
+    '일반공급 01.05',
+  ]);
+  const applyhome = schedule(null);
+  assert.deepEqual(schedule([special]), applyhome);
+  assert.deepEqual(schedule([special, { ...general, opensAt: null }]), applyhome);
+});

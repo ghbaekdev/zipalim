@@ -38,6 +38,20 @@ export function placeUnitCount(place: MapPlace): number | null {
   return counts.length ? counts.reduce((sum, count) => sum + count, 0) : null;
 }
 
+/** '6호', 모집 수가 공급하는 집보다 많으면 '6호(예비 포함)'. 모르면 null */
+export function recruitText({
+  kind,
+  recruitUnits,
+  places,
+}: Pick<MapNotice, 'kind' | 'recruitUnits' | 'places'>) {
+  if (recruitUnits === null) return null;
+  if (kind !== MyhomeKind.RENT) return `${recruitUnits}세대`;
+  const counts = places.flatMap(({ units }) => units.map(({ count }) => count));
+  const isKnown = counts.length > 0 && counts.every((count) => count !== null);
+  const homes = counts.reduce<number>((sum, count) => sum + (count ?? 0), 0);
+  return `${recruitUnits}호${isKnown && homes < recruitUnits ? '(예비 포함)' : ''}`;
+}
+
 /** 목록 줄의 요약 두 줄. 둘째 줄을 만들 값이 없으면 빈 문자열이다. */
 export function describeMapNotice(notice: MapNotice): [string, string] {
   const units = notice.places.flatMap((place) => place.units);
@@ -46,8 +60,7 @@ export function describeMapNotice(notice: MapNotice): [string, string] {
   const location = first
     ? `${placeArea(first.address)}${notice.places.length > 1 ? ` 외 ${notice.places.length - 1}곳` : ''}`
     : null;
-  const recruit =
-    notice.recruitUnits === null ? null : `${notice.recruitUnits}${rent ? '호' : '세대'}`;
+  const recruit = recruitText(notice);
   const areas = range(
     units.map(({ exclusiveAreaM2 }) => exclusiveAreaM2),
     area,

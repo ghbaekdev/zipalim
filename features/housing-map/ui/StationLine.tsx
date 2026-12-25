@@ -39,6 +39,7 @@ export default function StationLine({ station, compact = false, className }: Pro
         </span>
       )}
       <span className="text-hub-muted shrink-0">직선 {formatDistance(station.distanceM)}</span>
+      {station.placeName && <span className="text-hub-muted truncate">· {station.placeName}</span>}
     </span>
   );
 }

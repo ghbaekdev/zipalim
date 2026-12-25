@@ -9,6 +9,7 @@ import {
   noticeTiming,
   placeArea,
   placeUnitCount,
+  recruitText,
 } from './describeMapNotice.ts';
 
 const unit = (values) => ({
@@ -139,4 +140,20 @@ test('noticeTiming shows the closing date of a closed notice without urgency', (
     { text: '12. 3. 마감', urgent: false },
   );
   assert.equal(noticeTiming({ status: '접수 종료', opensOn: null, closesOn: null }, today), null);
+});
+
+test('recruitText says when a rental counts its reserves', () => {
+  const recruit = (count, fields = {}) =>
+    recruitText({
+      kind: '임대',
+      recruitUnits: 6,
+      places: [place('A', [unit({ count })])],
+      ...fields,
+    });
+  assert.equal(recruit(2), '6호(예비 포함)');
+  assert.equal(recruit(6), '6호');
+  assert.equal(recruit(null), '6호');
+  assert.equal(recruit(2, { places: [] }), '6호');
+  assert.equal(recruit(2, { kind: '분양' }), '6세대');
+  assert.equal(recruit(2, { recruitUnits: null }), null);
 });

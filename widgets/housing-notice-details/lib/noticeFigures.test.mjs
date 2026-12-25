@@ -206,8 +206,8 @@ test('내 구간이 정해지면 그 구간의 금액만 쓰고, 모르면 공�
 
 const supply = (name, units) => ({ name, units });
 const saleHome = [place([unit({ depositKrw: null, monthlyRentKrw: null })])];
-const recruit = (recruitUnits, tracks, tenure = '분양') =>
-  noticeFigures(facts({ tenure, recruitUnits }), saleHome, undefined, tracks)
+const recruit = (recruitUnits, tracks, tenure = '분양', homes = saleHome) =>
+  noticeFigures(facts({ tenure, recruitUnits }), homes, undefined, tracks)
     .slice(1)
     .map(({ label, value }) => `${label} ${value}`);
 
@@ -241,9 +241,9 @@ test('합이 맞지 않거나 모르는 세대수가 있으면 모집은 합계�
   ]);
   assert.deepEqual(recruit(83, [supply('특별공급', 83)]), ['모집 83세대']);
   // 유형마다 같은 합계를 되풀이한 임대(rent-21693)
-  assert.deepEqual(recruit(228, [supply('대학생 계층', 184), supply('청년 계층', 184)], '월세'), [
-    '모집 228호',
-  ]);
+  const repeated = [supply('대학생 계층', 184), supply('청년 계층', 184)];
+  const homes = [place([unit({ count: 228, depositKrw: null, monthlyRentKrw: null })])];
+  assert.deepEqual(recruit(228, repeated, '월세', homes), ['모집 228호']);
 });
 
 const terms = (brief, detail = { recruitUnits: 7000, tenure: '전세' }, homes = []) =>
@@ -314,4 +314,14 @@ test('보증금 비율을 고르는 공고는 머리 금액이 어느 비율인�
     '보증금 1억 9,960만원',
     '월세 79만 8,400원',
   ]);
+});
+
+test('임대의 모집 수가 집 수보다 많으면 예비 포함이라고 밝힌다', () => {
+  // lh-2015122300021213: 2호를 공급하고 3배수를 모집한다.
+  const homes = [place([unit({ count: 1 }), unit({ count: 1, houseType: 'B' })])];
+  const recruit = (fields, places = homes) => texts(facts(fields), places).at(-1);
+  assert.equal(recruit({ recruitUnits: 6 }), '모집 6호(예비 포함)');
+  assert.equal(recruit({ recruitUnits: 2 }), '모집 2호');
+  assert.equal(recruit({ recruitUnits: 6 }, [place([unit({ count: null })])]), '모집 6호');
+  assert.equal(recruit({ recruitUnits: 6, tenure: '분양' }), '모집 6세대');
 });
