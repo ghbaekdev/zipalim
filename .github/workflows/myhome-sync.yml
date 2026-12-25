@@ -44,6 +44,8 @@ jobs:
       # HWP로만 올라온 공고문을 PDF로 바꾸는 데 쓴다. 설치가 실패하면 그 공고만 원문 없이 남는다.
       - name: Install LibreOffice with the HWP import extension
         continue-on-error: true
+        # 패키지 서버가 응답하지 않으면 40분을 모두 쓴다. 평소에는 1분 안에 끝난다.
+        timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
