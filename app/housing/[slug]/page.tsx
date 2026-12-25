@@ -8,13 +8,14 @@ import HousingNoticeCatalogView from '@/views/housing-notices/ui/HousingNoticeCa
 
 import HousingBenefitResults from '@/widgets/benefit-results/ui/HousingBenefitResults';
 import LocationPreview from '@/widgets/housing-map-panels/ui/LocationPreview';
-import { areaPrices } from '@/widgets/housing-notice-details/lib/areaPrices';
 import { assessmentSources } from '@/widgets/housing-notice-details/lib/assessmentSources';
 import { listsHomes } from '@/widgets/housing-notice-details/lib/homeSelectionNote';
 import {
   homeUnit,
   noticeFigures as toNoticeFigures,
 } from '@/widgets/housing-notice-details/lib/noticeFigures';
+import { tierPriceTables } from '@/widgets/housing-notice-details/lib/tierPriceTables';
+import type { TierPriceTable } from '@/widgets/housing-notice-details/lib/tierPriceTables';
 import CloseNoticeBody from '@/widgets/housing-notice-details/ui/CloseNoticeBody';
 import FigureList from '@/widgets/housing-notice-details/ui/FigureList';
 import HousingAssessmentPanel from '@/widgets/housing-notice-details/ui/HousingAssessmentPanel';
@@ -86,11 +87,12 @@ import { housingDocuments } from '@/entities/housing-notices/lib/housingDocument
 import { housingNoticeJsonLd } from '@/entities/housing-notices/lib/housingNoticeJsonLd';
 import { isHousingDetailTarget } from '@/entities/housing-notices/lib/isHousingDetailTarget';
 import { mergeTieredUnits, placesInTier } from '@/entities/housing-notices/lib/mergeTieredUnits';
-import { myPriceTier, switchablePriceTiers } from '@/entities/housing-notices/lib/myPriceTier';
+import { switchablePriceTiers } from '@/entities/housing-notices/lib/myPriceTier';
 import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
 import { endedPeriod, noticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { isEnded, NoticeState, noticeState } from '@/entities/housing-notices/lib/noticeState';
 import { upcomingSteps } from '@/entities/housing-notices/lib/scheduleSteps';
+import { viewerPriceTier } from '@/entities/housing-notices/lib/viewerPriceTier';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import {
   HousingBlockType,
@@ -98,7 +100,7 @@ import {
   HousingTenure,
 } from '@/entities/housing-notices/model/housingDetail';
 import type { HousingDetail, HousingFacts } from '@/entities/housing-notices/model/housingDetail';
-import { AssessmentKey, AssessmentStatus } from '@/entities/housing-notices/model/housingNotice';
+import { AssessmentKey } from '@/entities/housing-notices/model/housingNotice';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import { MyhomeKind } from '@/entities/housing-notices/model/types';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
@@ -171,7 +173,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         ? endedPeriod(notice, detail, state)
         : noticePeriod(notice, detail, now);
   const hasFinder = detail !== undefined && !isEnded(state) && isHomeFinderTarget(detail);
-  const tierTables = detail && tierPriceTables(detail);
+  const tierTables = detail && tierPriceTables(detail, priceTiersOf(detail));
   const singlesOnly = comparable && detail?.facts.marriage?.unmarriedRequired === true;
   const share = {
     title: notice.title,
@@ -300,7 +302,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         }
         tierPrices={
           tierTables && (
-            <Suspense fallback={<TierPriceList {...tierTables} mine={null} />}>
+            <Suspense fallback={<NoticeTierList detail={detail} tables={tierTables} mine={null} />}>
               <NoticeTierPrices
                 notice={notice}
                 detail={detail}
@@ -700,37 +702,28 @@ const priceTiersOf = cache((detail: HousingDetail) =>
     : switchablePriceTiers(noticeBrief(detail)?.priceTiers ?? [], placesOf(detail)),
 );
 
-/** 보는 사람의 소득으로 정한 구간. 신청 자격의 소득 상한을 넘으면 그 구간의 집도 신청할 수 없어 고르지 않는다. */
-function viewerTier(input: AssessmentInput & { detail: HousingDetail }, profile: HouseholdProfile) {
-  const mine = myPriceTier(priceTiersOf(input.detail), profile);
-  const income =
-    mine && assessForViewer(input, profile).items.find(({ key }) => key === AssessmentKey.INCOME);
-  return income?.status === AssessmentStatus.INELIGIBLE ? null : mine;
-}
+/** 보는 사람의 소득으로 정한 구간. 머리의 숫자, 내 조건 카드, 집 목록이 함께 쓴다. */
+const viewerTier = (
+  { notice, detail, now }: Pick<NoticeFiguresProps, 'notice' | 'detail' | 'now'>,
+  profile: HouseholdProfile | null,
+) => viewerPriceTier(priceTiersOf(detail), detail.facts, profile, assessedOn(notice, now));
 
-/** 집 찾기가 없는 공고의 구간별 금액. 구간을 고르지 않는 공고면 null */
-function tierPriceTables(detail: HousingDetail) {
-  const tiers = priceTiersOf(detail);
-  if (!tiers.length) return null;
-  const tables = [null, ...tiers.map(({ supplyType }) => supplyType)].flatMap((supplyType) => {
-    const places =
-      supplyType === null ? placesOf(detail) : placesInTier(detail.locations ?? [], supplyType);
-    const prices = areaPrices(detail, places);
-    return prices ? [{ supplyType, prices }] : [];
-  });
-  // 금액을 하나도 모르는 구간이 있으면 고르게 하지 않는다.
-  if (tables.length <= tiers.length) return null;
-  return { tiers, tables, unit: homeUnit(detail.facts.tenure) };
-}
+type NoticeTierPricesProps = NoticeFiguresProps & { tables: TierPriceTable[] };
 
-type NoticeTierPricesProps = NoticeFiguresProps & {
-  tables: NonNullable<ReturnType<typeof tierPriceTables>>;
-};
+type NoticeTierListProps = Pick<NoticeTierPricesProps, 'detail' | 'tables'> &
+  Pick<React.ComponentProps<typeof TierPriceList>, 'mine'>;
+
+function NoticeTierList({ detail, ...prices }: NoticeTierListProps) {
+  return (
+    <TierPriceList tiers={priceTiersOf(detail)} unit={homeUnit(detail.facts.tenure)} {...prices} />
+  );
+}
 
 async function NoticeTierPrices({ comparable, tables, ...input }: NoticeTierPricesProps) {
+  const { detail } = input;
   const { profile } = await getViewer();
-  const mine = comparable && profile ? viewerTier(input, profile) : null;
-  return <TierPriceList key={mine?.supplyType} {...tables} mine={mine} />;
+  const mine = comparable ? viewerTier(input, profile ?? null) : null;
+  return <NoticeTierList key={mine?.supplyType} detail={detail} tables={tables} mine={mine} />;
 }
 
 /** 주소 사전을 읽지 못하면 가까운 역만 뺀다. */
@@ -769,7 +762,7 @@ async function NoticeFigures({ comparable, ...input }: NoticeFiguresProps) {
     return <FigureList figures={figures} />;
   // 집 목록에 쓸 주소 사전을 조건과 함께 읽기 시작한다.
   const [{ profile }] = await Promise.all([getViewer(), hasFinder && getFinderAddresses()]);
-  const tier = profile ? viewerTier(input, profile) : null;
+  const tier = viewerTier(input, profile ?? null);
   const mine = tier
     ? toNoticeFigures(detail.facts, placesInTier(detail.locations ?? [], tier.supplyType), null)
     : hasFinder && (await viewerGroupFigures(input, profile ?? null));
@@ -827,7 +820,7 @@ async function NoticeHomeFinder({ profile, ...input }: NoticeHomeFinderProps) {
     profile &&
     assessForViewer(input, profile).items.find(({ key }) => key === AssessmentKey.INCOME);
   const mineId = group?.id ?? null;
-  const mineTier = profile && viewerTier(input, profile);
+  const mineTier = viewerTier(input, profile);
   return (
     <Finder
       // 조건을 고치고 돌아오면 처음 고른 유형과 금액부터 다시 보여준다.
@@ -892,9 +885,7 @@ async function NoticeAssessment({
       }
       documents={documents}
       selfChecks={selfChecksOf(detail)}
-      priceTierLabel={
-        (detail && profile && viewerTier({ notice, detail, now }, profile)?.label) || null
-      }
+      priceTierLabel={(detail && viewerTier({ notice, detail, now }, profile)?.label) ?? null}
       noticeHref={documents[0]?.url ?? notice.resolvedOfficialUrl ?? notice.officialUrl}
       alertControl={
         <Suspense fallback={<Skeleton className="h-13 max-w-sm rounded-[0.875rem] bg-white/35" />}>
