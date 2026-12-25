@@ -647,3 +647,16 @@ test('sale-1534: 외벌이 800만원과 1,000만원', () => {
   assert.deepEqual(pick(at(8_000_000)), ['fits', 'check']);
   assert.deepEqual(pick(at(10_000_000)), ['check', 'blocked']);
 });
+
+test('rent-21698: 외벌이 출산 가구는 올린 한도 안이면 확인하고, 맞벌이는 적힌 구간을 쓴다', () => {
+  const [track] = rent21698.tracks;
+  const at = (...input) => relieved(baby(...input), [track], rent21698.facts)[track.name];
+  assert.equal(at(9_000_000, false), 'check');
+  assert.equal(at(9_500_000, false), 'check');
+  assert.equal(at(9_900_000, false), 'blocked');
+  const two = [{ bornOn: '2026-02' }, { bornOn: '2024-06' }];
+  assert.equal(at(10_500_000, false, two, { household_size: 4 }), 'check');
+  assert.equal(at(9_000_000, false, []), 'blocked');
+  assert.equal(at(11_400_000, true), 'check');
+  assert.equal(at(11_500_000, true), 'blocked');
+});

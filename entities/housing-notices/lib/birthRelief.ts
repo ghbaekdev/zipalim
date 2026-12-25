@@ -4,6 +4,7 @@ import { HousingBlockType } from '../model/housingDetail.ts';
 import type { AssessmentItem } from '../model/housingNotice';
 import { assessIncome } from './assessIncome.ts';
 import { INELIGIBLE, unknown } from './assessmentResult.ts';
+import { mayCoverMyIncomes } from './incomeTierLabel.ts';
 import { countBornAfter } from './trackRequirements.ts';
 
 const BIRTH = /출생|출산/;
@@ -70,9 +71,21 @@ function fullAmount(income: HousingFacts['income'], size: number) {
   return amounts.length ? Math.min(...amounts) : null;
 }
 
+/** 출생 자녀로 올린 구간 가운데 우리 가구에 적용될 수 있는 것이 표에 있는지 */
+function hasBirthTier(income: HousingFacts['income'], size: number, profile: HouseholdProfile) {
+  // 자녀가 있으면 적어도 2인이라 1인 금액은 적혀 있지 않다.
+  const people = Math.max(size, 2);
+  return income.some(
+    ({ label, monthlyLimitKrwByHouseholdSize: limits }) =>
+      BIRTH.test(label) &&
+      mayCoverMyIncomes(label, people, profile) &&
+      (!limits || limits[people] !== undefined),
+  );
+}
+
 /**
  * 출생 자녀로 올린 한도 안일 수 있으면 소득 부적합을 확인 필요로 바꾼다. 적합이라고 하지는 않는다.
- * `facts.income`은 한 유형의 구간이다. 올린 구간이 이미 적혀 있으면 그대로 둔다.
+ * `facts.income`은 한 유형의 구간이다. 우리 가구의 올린 구간이 이미 적혀 있으면 그대로 둔다.
  */
 export function withBirthRelief(
   item: AssessmentItem,
@@ -83,11 +96,11 @@ export function withBirthRelief(
   const { household_size: size, housing_conditions: conditions } = profile;
   const income = conditions?.assessedHouseholdIncomeKrw ?? null;
   if (item.status !== INELIGIBLE || income === null || size === null) return item;
-  if (facts.income.some(({ label }) => BIRTH.test(label))) return item;
   const percent = reliefPercent(conditions);
   if (!percent) return item;
   // 태아는 가구원으로도 센다.
   const sizes = conditions?.pregnant === false ? [size] : [size, size + 1];
+  if (sizes.some((people) => hasBirthTier(facts.income, people, profile))) return item;
   const mayFit = sizes.some((household_size) => {
     const counted = {
       ...profile,

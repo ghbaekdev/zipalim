@@ -183,3 +183,52 @@ test('100% 금액을 구할 수 없으면 확인하게 한다', () => {
   assert.equal(isRelieved(20_000_000, {}, 3, facts(undefined, null)), true);
   assert.equal(isRelieved(20_000_000), false);
 });
+
+// rent-21698. 올린 구간은 맞벌이에만 있고, 외벌이의 상한은 110%다.
+const RENT_21698 = [
+  ['100% 이하', 100, { 3: 8_168_429, 4: 8_802_202 }],
+  ['110% 이하(2인 가구 등)', 110, { 2: 6_452_897, 3: 8_985_272, 4: 9_682_422 }],
+  ['맞벌이 120% 이하', 120, { 2: 7_039_524, 3: 9_802_115, 4: 10_562_642 }],
+  ['맞벌이 130% 이하(2인 가구 등)', 130, { 2: 7_626_151, 3: 10_618_958, 4: 11_442_863 }],
+  ['맞벌이 출산자녀 가산 140% 이하', 140, { 3: 11_435_801, 4: 12_323_083 }],
+];
+const dualOnly = {
+  ...facts(),
+  income: RENT_21698.map(([label, percent, monthlyLimitKrwByHouseholdSize]) => ({
+    label,
+    percent,
+    basis: '도시근로자 월평균소득',
+    monthlyLimitKrwByHouseholdSize,
+    source,
+  })),
+};
+
+test('rent-21698: 올린 구간이 맞벌이에만 있으면 외벌이에도 가산을 더해 본다', () => {
+  const two = { children: [{ bornOn: '2026-02' }, { bornOn: '2024-06' }] };
+  assert.equal(isRelieved(9_000_000, {}, 3, dualOnly), true);
+  assert.equal(isRelieved(9_500_000, {}, 3, dualOnly), true);
+  assert.equal(isRelieved(9_802_115, {}, 3, dualOnly), true);
+  assert.equal(isRelieved(9_802_116, {}, 3, dualOnly), false);
+  // 공고문의 4인 외벌이 120%는 10,562,642원
+  assert.equal(isRelieved(10_562_642, two, 4, dualOnly), true);
+  assert.equal(isRelieved(9_000_000, { children: [] }, 3, dualOnly), false);
+  assert.equal(isRelieved(9_000_000, { children: [{ bornOn: '2020-05' }] }, 3, dualOnly), false);
+});
+
+test('rent-21698: 맞벌이는 표에 적힌 올린 구간까지만 본다', () => {
+  const dual = { dualIncome: true };
+  assert.equal(isRelieved(11_500_000, dual, 3, dualOnly), false);
+  assert.equal(isRelieved(11_500_000, { ...dual, pregnant: null }, 3, dualOnly), false);
+  // 맞벌이인지 모르면 맞벌이 구간도 우리 구간일 수 있다.
+  assert.equal(isRelieved(11_500_000, { dualIncome: null }, 3, dualOnly), false);
+});
+
+test('혼자 살면 자녀를 답하지 않아도 2인부터 적힌 올린 구간을 우리 구간으로 본다', () => {
+  // sh-315155 60㎡ 이하
+  const listed = facts(['105% 이하'], 105);
+  listed.income[0].monthlyLimitKrwByHouseholdSize = { 1: 4_004_031, 2: 6_159_584 };
+  const [born] = facts(['115% 이하(2023년 3월 28일 이후 출생 자녀 1명)'], 115).income;
+  listed.income.push({ ...born, monthlyLimitKrwByHouseholdSize: { 2: 6_746_211 } });
+  const alone = { children: null, dualIncome: null };
+  assert.equal(isRelieved(4_200_000, alone, 1, listed), false);
+});

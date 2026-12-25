@@ -29,7 +29,7 @@ import {
   isMadeForOtherSize,
   isMySizeTier,
   isNonDualTier,
-  mayCoverOneIncome,
+  mayCoverMyIncomes,
   mayHideCondition,
   namesMySize,
   replaces,
@@ -208,13 +208,8 @@ function judgeIncome(
 
 /** 가구원 수에 맞는 구간별 한도. 외벌이면 맞벌이 구간을, 맞벌이면 맞벌이가 아닌 구간을 뺀다. */
 function incomeLimits(tiers: IncomeTier[], size: number, profile: HouseholdProfile) {
-  const dualIncome = profile.housing_conditions?.dualIncome;
   const possible = tiers
-    .filter(
-      ({ label }) =>
-        !(dualIncome === false && isDualTier(label) && !mayCoverOneIncome(label, size, profile)) &&
-        !(dualIncome && isNonDualTier(label)),
-    )
+    .filter(({ label }) => mayCoverMyIncomes(label, size, profile))
     .map((tier) => ({
       ...tier,
       limit: tier.monthlyLimitKrwByHouseholdSize?.[size],
