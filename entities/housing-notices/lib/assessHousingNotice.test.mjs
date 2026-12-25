@@ -2024,3 +2024,41 @@ test('a sale table that starts at three people covers smaller households', () =>
     9_040_516,
   );
 });
+
+test('a limit for a household of two does not prove that a larger household fits', () => {
+  // rent-21698. 3인부터는 2023. 3. 28. 이후 태어난 자녀가 있을 때만 가산한 금액을 쓴다.
+  const facts = {
+    ...lh,
+    income: [
+      tier('100% 이하', { 3: 8168429, 4: 8802202 }),
+      tier('110% 이하(2인 가구 등)', { 2: 6452897, 3: 8985272, 4: 9682422 }, 110),
+      tier('맞벌이 120% 이하', { 2: 7039524, 3: 9802115, 4: 10562642 }, 120),
+      tier('맞벌이 130% 이하(2인 가구 등)', { 2: 7626151, 3: 10618958, 4: 11442863 }, 130),
+      tier('맞벌이 출산자녀 가산 140% 이하', { 3: 11435801, 4: 12323083 }, 140),
+    ],
+  };
+  const income = (household_size, dualIncome, assessedHouseholdIncomeKrw, children = []) => {
+    const { items } = assessHousingNotice(
+      facts,
+      {
+        desired_regions: [],
+        marriage_status: 'married',
+        marriage_registered_on: '2023-12-01',
+        household_size,
+        housing_conditions: { dualIncome, assessedHouseholdIncomeKrw, children, pregnant: false },
+      },
+      asOf,
+    );
+    const { status, comparison } = items.find(({ key }) => key === 'income');
+    return [status, comparison?.limit];
+  };
+  for (const children of [[], [{ bornOn: '2021-05-01' }]]) {
+    assert.deepEqual(income(3, true, 10_400_000, children), ['확인 필요', undefined]);
+    assert.deepEqual(income(3, false, 8_800_000, children), ['확인 필요', undefined]);
+  }
+  assert.deepEqual(income(3, true, 9_800_000), ['적합', 9_802_115]);
+  assert.deepEqual(income(3, false, 8_100_000), ['적합', 8_168_429]);
+  assert.deepEqual(income(2, true, 7_600_000), ['적합', 7_626_151]);
+  assert.deepEqual(income(2, false, 6_400_000), ['적합', 6_452_897]);
+  assert.deepEqual(income(3, true, 11_500_000), ['부적합', 11_435_801]);
+});
