@@ -36,7 +36,9 @@ export type TrackVerdict = (typeof TrackVerdict)[keyof typeof TrackVerdict];
 
 export type TrackResult = {
   track: SupplyTrack;
+  /** 접수가 끝났어도 내 가구가 해당하지 않으면 CLOSED가 아니라 OTHER다. */
   verdict: TrackVerdict;
+  isClosed: boolean;
   items: AssessmentItem[];
   /** 내가 드는 가장 앞 단계의 이름과, 단계마다 내 가구의 한도 */
   stages: { label: string; limitKrw: number | null; mine: boolean }[];
@@ -58,13 +60,16 @@ export const isNone = ({ label }: { label: string }) => label.startsWith('기준
 /** 총자산이 아니라 부동산 금액만 보는 구간 */
 export const isProperty = ({ label }: { label: string }) => label.includes('부동산');
 
-/** 공급 유형마다 그 유형의 기준만으로 비교한다. 애매하면 신청할 수 있다고 하지 않는다. */
+/**
+ * 공급 유형마다 그 유형의 기준만으로 비교한다. 애매하면 신청할 수 있다고 하지 않는다.
+ * 정정 중이라 접수일이 옛 값일 수 있으면 `now`를 null로 넘겨 끝났는지 따지지 않는다.
+ */
 export function assessSupplyTracks(
   facts: HousingFacts,
   tracks: SupplyTrack[],
   profile: HouseholdProfile,
   asOf: string,
-  now: number,
+  now: number | null,
 ): TrackResult[] {
   // 유형으로 나누기 전의 표 전체를 보고 1·2인 금액을 채운다.
   const covered = { ...facts, income: coverSmallHouseholds(facts) };
@@ -79,7 +84,7 @@ function assessTrack(
   tracks: SupplyTrack[],
   profile: HouseholdProfile,
   asOf: string,
-  now: number,
+  now: number | null,
 ): TrackResult {
   const met = meetsTrack(track, profile, asOf);
   // 유형에 적힌 순서가 먼저 뽑는 순서다.
@@ -91,7 +96,9 @@ function assessTrack(
     ...facts,
     income,
     assets: assetsOf(facts, track, tracks, profile),
-    marriage: marriageRule(track, profile, asOf),
+    marriage: facts.marriage?.unmarriedRequired
+      ? { ...facts.marriage, maxYears: null }
+      : marriageRule(track, profile, asOf),
     subscriptionAccount: subscriptionRule(track),
   };
   const stages = judgeStages(trackFacts, profile, asOf);
@@ -111,31 +118,32 @@ function assessTrack(
       case AssessmentKey.SUBSCRIPTION:
         return [subscriptionItem(item, track, facts)];
       case AssessmentKey.MARRIAGE:
-        return [marriageItem(item, track, met)];
+        return [trackFacts.marriage?.unmarriedRequired ? item : marriageItem(item, track, met)];
       default:
         return [item];
     }
   });
+  const closesAt = koreanTime(track.closesAt ?? facts.application.closesAt, '23:59:59');
+  const isClosed = now !== null && closesAt !== null && now > closesAt;
   return {
     track,
-    verdict: verdictOf(facts, track, met, items, profile, asOf, now),
+    verdict: verdictOf(track, met, items, profile, asOf, isClosed),
+    isClosed,
     items,
     stages: stages.map(({ label, limitKrw, mine: isMine }) => ({ label, limitKrw, mine: isMine })),
   };
 }
 
 function verdictOf(
-  facts: HousingFacts,
   track: SupplyTrack,
   met: boolean | null,
   items: AssessmentItem[],
   profile: HouseholdProfile,
   asOf: string,
-  now: number,
+  isClosed: boolean,
 ): TrackVerdict {
-  const closesAt = koreanTime(track.closesAt ?? facts.application.closesAt, '23:59:59');
-  if (closesAt !== null && now > closesAt) return TrackVerdict.CLOSED;
   if (met === false) return TrackVerdict.OTHER;
+  if (isClosed) return TrackVerdict.CLOSED;
   if (items.some(({ status }) => status === INELIGIBLE)) return TrackVerdict.BLOCKED;
   const isOpen =
     met === null ||

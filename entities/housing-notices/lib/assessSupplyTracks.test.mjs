@@ -296,10 +296,45 @@ test('a saved income is not needed to show the limits', () => {
   assert.deepEqual(result.stages[0], { label: '우선공급', limitKrw: 9_040_516, mine: false });
 });
 
-test('a closed track is closed whatever my conditions are', () => {
-  const results = verdicts(assess(couple(), tracks, Date.parse('2026-12-28T18:00:00+09:00')));
-  for (const [name, verdict] of Object.entries(results))
-    assert.equal(verdict === 'closed', name.includes('특별공급'), name);
+test('a closed track that was never mine stays with the other tracks', () => {
+  const results = assess(couple(), tracks, Date.parse('2026-12-28T18:00:00+09:00'));
+  const closed = results.filter(({ verdict }) => verdict === 'closed');
+  assert.deepEqual(
+    closed.map(({ track: { name } }) => name),
+    ['생애최초 특별공급', '신혼부부 특별공급'],
+  );
+  for (const {
+    track: { name },
+    isClosed,
+  } of results)
+    assert.equal(isClosed, name.includes('특별공급'), name);
+  assert.equal(results.filter(({ verdict }) => verdict === 'other').length, 6);
+});
+
+test('no track is called closed when the dates cannot be trusted', () => {
+  const results = assess(couple(), tracks, null);
+  assert.equal(
+    results.some(({ isClosed }) => isClosed),
+    false,
+  );
+  assert.deepEqual(verdicts(results), verdicts(assess(couple())));
+});
+
+test('an unmarried-only notice keeps that rule in every track', () => {
+  const singles = {
+    ...facts,
+    marriage: { maxYears: null, includesEngaged: null, unmarriedRequired: true },
+  };
+  const single = youth();
+  assert.equal(one(largeTrack, single, singles).verdict, 'fits');
+  for (const item of [largeTrack, { ...largeTrack, maxMarriageYears: 7 }]) {
+    const prospective = one(item, { ...single, marriage_status: 'prospective' }, singles);
+    assert.equal(prospective.verdict, 'check');
+    assert.equal(itemOf(prospective, 'marriage').status, '확인 필요');
+    const married = one(item, couple(), singles);
+    assert.equal(married.verdict, 'blocked');
+    assert.equal(itemOf(married, 'marriage').reason, '미혼만 신청할 수 있어요');
+  }
 });
 
 test('children decide the newborn track', () => {
@@ -436,7 +471,7 @@ test('published tracks keep their verdicts for a childless couple', () => {
     '신혼부부 특별공급': 'fits',
     일반공급: 'fits',
     '생애최초 특별공급': 'check',
-    '사전청약 당첨자': 'closed',
+    '사전청약 당첨자': 'other',
     '신생아 특별공급': 'other',
   });
   assert.deepEqual(real(rent21693, couple({}, seoul)), {

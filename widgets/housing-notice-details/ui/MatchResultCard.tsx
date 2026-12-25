@@ -7,11 +7,7 @@ import { conditionStepOf } from '@/features/household-profiles/lib/conditionStep
 
 import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
 import { housingSourceLink } from '@/entities/housing-notices/lib/housingSourceLink';
-import type {
-  HousingBrief,
-  HousingSource,
-  HousingTenure,
-} from '@/entities/housing-notices/model/housingDetail';
+import type { HousingBrief, HousingSource } from '@/entities/housing-notices/model/housingDetail';
 import { AssessmentStatus } from '@/entities/housing-notices/model/housingNotice';
 import type {
   AssessmentItem,
@@ -40,8 +36,6 @@ type Props = {
   assessment: HousingAssessment;
   /** 공급 유형마다 비교한 결과. 있으면 공고 전체의 결론과 항목을 대신한다. */
   tracks: TrackMatch[];
-  /** 상세가 없으면 비운다. */
-  tenure: HousingTenure | undefined;
   upcoming: boolean;
   supplier: string;
   conditionPath: string;
@@ -77,7 +71,6 @@ const segmentClass = {
 export default function MatchResultCard({
   assessment,
   tracks,
-  tenure,
   upcoming,
   supplier,
   conditionPath,
@@ -158,7 +151,7 @@ export default function MatchResultCard({
             ))}
           </ul>
         )}
-        {hasTracks && <TrackMatchCard tracks={tracks} tenure={tenure} documents={documents} />}
+        {hasTracks && <TrackMatchCard tracks={tracks} documents={documents} />}
         {tone !== MatchTone.BLOCKED && (
           <SelfCheckList
             title={hasTracks ? '공고 전체에서 확인할 조건' : undefined}

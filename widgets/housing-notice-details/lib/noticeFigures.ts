@@ -71,8 +71,7 @@ export function noticeFigures(
 }
 
 /** 집을 세는 말. 분양은 '세대', 임대는 '호' */
-export const homeUnit = (tenure: HousingTenure | undefined) =>
-  tenure === HousingTenure.SALE ? '세대' : '호';
+export const homeUnit = (tenure: HousingTenure) => (tenure === HousingTenure.SALE ? '세대' : '호');
 
 const recruitCount = ({ recruitUnits }: HousingFacts, places: NoticePlace[]) =>
   recruitUnits ?? totalUnits(places, recruitUnits);

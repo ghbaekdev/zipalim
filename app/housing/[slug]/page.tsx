@@ -16,8 +16,8 @@ import {
 } from '@/widgets/housing-notice-details/lib/noticeFigures';
 import { tierPriceTables } from '@/widgets/housing-notice-details/lib/tierPriceTables';
 import type { TierPriceTable } from '@/widgets/housing-notice-details/lib/tierPriceTables';
+import { trackMatches } from '@/widgets/housing-notice-details/lib/trackMatches';
 import { trackSchedule } from '@/widgets/housing-notice-details/lib/trackSchedule';
-import { trackChecks } from '@/widgets/housing-notice-details/lib/trackTexts';
 import type { TrackMatch } from '@/widgets/housing-notice-details/lib/trackTexts';
 import CloseNoticeBody from '@/widgets/housing-notice-details/ui/CloseNoticeBody';
 import FigureList from '@/widgets/housing-notice-details/ui/FigureList';
@@ -83,7 +83,6 @@ import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLo
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getMyhomeNotice } from '@/entities/housing-notices/api/getMyhomeNotice';
 import { assessHousingNotice } from '@/entities/housing-notices/lib/assessHousingNotice';
-import { assessSupplyTracks } from '@/entities/housing-notices/lib/assessSupplyTracks';
 import { CoupleAccess, coupleAccess } from '@/entities/housing-notices/lib/coupleAccess';
 import { formatHousingPeriod } from '@/entities/housing-notices/lib/formatHousingFacts';
 import { housingApplicationStatus } from '@/entities/housing-notices/lib/housingApplicationPeriod';
@@ -97,7 +96,6 @@ import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
 import { endedPeriod, noticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { isEnded, NoticeState, noticeState } from '@/entities/housing-notices/lib/noticeState';
 import { upcomingSteps } from '@/entities/housing-notices/lib/scheduleSteps';
-import { openSelfChecks } from '@/entities/housing-notices/lib/trackRequirements';
 import { viewerPriceTier } from '@/entities/housing-notices/lib/viewerPriceTier';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import {
@@ -107,6 +105,7 @@ import {
 } from '@/entities/housing-notices/model/housingDetail';
 import type { HousingDetail, HousingFacts } from '@/entities/housing-notices/model/housingDetail';
 import { AssessmentKey } from '@/entities/housing-notices/model/housingNotice';
+import { MyhomePdfStatus } from '@/entities/housing-notices/model/myhomeCatalog';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import { MyhomeKind } from '@/entities/housing-notices/model/types';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
@@ -687,15 +686,13 @@ function tracksForViewer(
   profile: HouseholdProfile | null,
 ): TrackMatch[] {
   if (!detail || !profile) return [];
-  const { facts } = detail;
-  const tracks = supplyTracksOf(detail);
-  const asOf = assessedOn(notice, now);
-  return assessSupplyTracks(facts, tracks, profile, asOf, now).map((result) => {
-    const open = openSelfChecks(result.track, result.items, profile, asOf);
-    return {
-      ...keepAskableConditions(result, profile),
-      checks: trackChecks(result.track, open, facts, tracks),
-    };
+  return trackMatches({
+    facts: detail.facts,
+    tracks: supplyTracksOf(detail),
+    profile,
+    asOf: assessedOn(notice, now),
+    now,
+    hasReliableDates: notice.pdfStatus !== MyhomePdfStatus.CORRECTION_PENDING,
   });
 }
 
@@ -910,7 +907,6 @@ async function NoticeAssessment({
     <HousingAssessmentPanel
       assessment={profile && assessForViewer({ notice, detail, now }, profile)}
       tracks={tracksForViewer({ notice, detail, now }, profile)}
-      tenure={detail?.facts.tenure}
       hasDetail={Boolean(detail)}
       checkOfficial={checkOfficial}
       upcoming={upcoming}

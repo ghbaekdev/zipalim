@@ -23,7 +23,7 @@ export function trackSummary(
 ): Pick<MatchSummary, 'tone' | 'title' | 'description' | 'headline'> {
   const fits = withVerdict(results, TrackVerdict.FITS);
   const checks = withVerdict(results, TrackVerdict.CHECK);
-  const closed = withVerdict(results, TrackVerdict.CLOSED);
+  const closed = results.filter(({ isClosed }) => isClosed);
 
   if (fits.length) {
     const remains =

@@ -9,6 +9,7 @@ const { FITS, CHECK, OTHER, BLOCKED, CLOSED } = TrackVerdict;
 const result = (verdict, { name = '일반공급', items = [], assetLabels = [] } = {}) => ({
   track: { name, assetLabels, selfChecks: [], requiresAny: [] },
   verdict,
+  isClosed: verdict === CLOSED,
   items,
   stages: [],
 });
@@ -63,6 +64,14 @@ test('모두 끝났으면 접수가 끝났다고 한다', () => {
   const summary = trackSummary([result(CLOSED), result(CLOSED)]);
   assert.equal(summary.tone, MatchTone.BLOCKED);
   assert.equal(summary.title, '접수가 끝난 유형만 남았어요');
+});
+
+test('맞지 않던 유형까지 모두 끝나도 접수가 끝났다고 한다', () => {
+  const summary = trackSummary([result(CLOSED), { ...result(OTHER), isClosed: true }]);
+  assert.equal(summary.title, '접수가 끝난 유형만 남았어요');
+  const left = trackSummary([{ ...result(OTHER), isClosed: true }, result(OTHER)]);
+  assert.equal(left.title, '맞는 공급 유형이 없어요');
+  assert.match(left.description, /접수가 남은 유형/);
 });
 
 test('버튼은 결론에 맞는 하나만 고른다', () => {

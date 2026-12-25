@@ -86,7 +86,7 @@ test('소득과 총자산을 보지 않는 유형은 기준이 없다고 적는�
   const car = { incomeLabels: none, assetLabels: [...none, '일반공급 자동차'] };
   assert.equal(
     noLimitText(result(FITS, [item('자동차', '적합', 'car')], car)),
-    '소득·자산 기준 없음',
+    '소득·총자산 기준 없음',
   );
   assert.equal(
     noLimitText(result(FITS, [], { incomeLabels: none, assetLabels: [BASE] })),
@@ -100,6 +100,12 @@ test('소득과 총자산을 보지 않는 유형은 기준이 없다고 적는�
   );
   // 적지 않은 것은 기준이 없는 것과 다르다.
   assert.equal(noLimitText(result(CHECK)), null);
+});
+
+test('자동차 기준도 없으면 자산 기준이 없다고 적는다', () => {
+  const none = ['기준 없음(일반공급)'];
+  const fields = { incomeLabels: none, assetLabels: none };
+  assert.equal(noLimitText(result(FITS, [], fields)), '소득·자산 기준 없음');
 });
 
 test('다른 유형에는 직접 확인할 조건이 없어도 필요한 조건을 적는다', () => {

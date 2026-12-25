@@ -15,7 +15,11 @@ import {
 } from '../../../entities/housing-notices/model/housingNotice.ts';
 
 /** 한 유형의 결과와, 우리가 비교하지 못해 직접 확인할 조건 */
-export type TrackMatch = TrackResult & { checks: string[] };
+export type TrackMatch = TrackResult & {
+  checks: string[];
+  /** '99세대', '두 면적 합쳐 99세대'. 모르면 null */
+  units: string | null;
+};
 
 /** 우리가 비교하지 못해 유형에서 직접 확인할 조건. 부동산 금액 기준을 먼저 둔다. */
 export function trackChecks(
@@ -101,7 +105,9 @@ export function noLimitText({ track, items }: TrackResult): string | null {
     assetLabels.some((label) => isNone({ label })) &&
     !assetLabels.some((label) => isProperty({ label })) &&
     !isCompared(AssessmentKey.TOTAL_ASSETS);
-  const names = [...(noIncome ? ['소득'] : []), ...(noAssets ? ['자산'] : [])];
+  // 자동차 기준은 따로 있을 수 있어 자산 기준이 모두 없다고 하지 않는다.
+  const assets = isCompared(AssessmentKey.CAR) ? '총자산' : '자산';
+  const names = [...(noIncome ? ['소득'] : []), ...(noAssets ? [assets] : [])];
   return names.length ? `${names.join('·')} 기준 없음` : null;
 }
 

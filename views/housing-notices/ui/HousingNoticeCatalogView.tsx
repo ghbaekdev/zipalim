@@ -230,7 +230,7 @@ export default function HousingNoticeCatalogView({
                   ? myhomePdfLabels[notice.pdfStatus]
                   : state === NoticeState.LIKELY_CLOSED
                     ? '지난 공고'
-                    : applicationStatus
+                    : (period?.status ?? applicationStatus)
               }
               metadata={[
                 notice.supplier,

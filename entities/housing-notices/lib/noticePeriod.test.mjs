@@ -108,10 +108,10 @@ test('an old notice without dates does not claim that it is closed', () => {
 });
 
 // sale-1539의 특별공급과 일반공급, sale-1534의 사전청약
-const track = (opensAt, closesAt) => ({ opensAt, closesAt });
+const track = (opensAt, closesAt, name = '특별공급') => ({ name, opensAt, closesAt });
 const sale = detail({ opensAt: '2026-12-28T10:00', closesAt: '2026-12-30T17:00' });
 const special = track('2026-12-28T10:00', '2026-12-28T17:00');
-const general = track('2026-12-29T10:00', '2026-12-30T17:00');
+const general = track('2026-12-29T10:00', '2026-12-30T17:00', '일반공급');
 const trackBadge = (time, tracks, extra = sale) =>
   noticePeriod(notice(), extra, at(time), tracks).badge;
 
@@ -133,4 +133,62 @@ test('tracks without dates leave the badge to the whole notice', () => {
   assert.equal(trackBadge('2026-12-25T12:00', []), 'D-3');
   assert.equal(trackBadge('2026-12-25T12:00', [undated]), 'D-3');
   assert.equal(trackBadge('2026-12-28T18:00', [special, undated]), 'D-2');
+});
+
+const early = detail({ opensAt: '2026-12-21T10:00', closesAt: '2027-01-05T17:00' });
+const earlyTracks = [
+  track('2026-12-21T10:00', '2026-12-22T17:00', '사전청약 당첨자'),
+  track('2027-01-04T10:00', '2027-01-04T17:00', '생애최초 특별공급'),
+  track('2027-01-04T10:00', '2027-01-04T17:00', '신혼부부 특별공급'),
+  track('2027-01-05T10:00', '2027-01-05T17:00', '일반공급'),
+];
+const labelAt = (time, tracks, extra = sale) => {
+  const { badge: days, badgeLabel, status } = noticePeriod(notice(), extra, at(time), tracks);
+  return [badgeLabel, days, status];
+};
+
+test('a badge decided by tracks says what it counts to', () => {
+  const specials = ['기관추천 특별공급', '신혼부부 특별공급'].map((name) => ({ ...special, name }));
+  const areas = ['60㎡ 이하', '60㎡ 초과'].map((area) => ({
+    ...general,
+    name: `일반공급 · ${area}`,
+  }));
+  const all = [...specials, ...areas];
+  assert.deepEqual(labelAt('2026-12-25T12:00', all), ['특별공급 시작', 'D-3', undefined]);
+  assert.deepEqual(labelAt('2026-12-28T12:00', all), ['특별공급 마감', 'D-DAY', undefined]);
+  assert.deepEqual(labelAt('2026-12-29T12:00', all), ['일반공급 마감', 'D-1', undefined]);
+  // 하나뿐이면 그 유형의 이름을 쓴다.
+  assert.equal(labelAt('2026-12-28T12:00', [specials[1], general])[0], '신혼부부 특별공급 마감');
+  const mixed = [special, { ...special, name: '일반공급' }, general];
+  assert.equal(labelAt('2026-12-25T12:00', mixed)[0], '다음 접수');
+  assert.equal(labelAt('2026-12-28T12:00', mixed)[0], '접수 마감');
+});
+
+test('between tracks the notice says when the next one opens, not that it is open', () => {
+  assert.deepEqual(labelAt('2026-12-25T12:00', earlyTracks, early), [
+    '특별공급 시작',
+    'D-10',
+    '다음 접수 01.04(월)',
+  ]);
+  assert.deepEqual(labelAt('2026-12-28T17:01', [special, general]), [
+    '일반공급 시작',
+    'D-1',
+    '다음 접수 12.29(화)',
+  ]);
+  // 날짜를 모르는 유형이 접수 중일 수 있으면 단정하지 않는다.
+  assert.equal(
+    labelAt('2026-12-28T17:01', [special, general, track(null, null, '기타')])[2],
+    undefined,
+  );
+});
+
+test('tracks that share the dates of the notice keep the plain badge', () => {
+  const same = ['대학생', '청년'].map((name) =>
+    track('2026-12-28T10:00', '2026-12-30T17:00', name),
+  );
+  for (const time of ['2026-12-25T12:00', '2026-12-28T12:00'])
+    assert.deepEqual(
+      noticePeriod(notice(), sale, at(time), same),
+      noticePeriod(notice(), sale, at(time)),
+    );
 });

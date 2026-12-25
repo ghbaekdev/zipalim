@@ -3,11 +3,10 @@ import { Check, CircleHelp, Clock, X } from 'lucide-react';
 import { TrackVerdict } from '@/entities/housing-notices/lib/assessSupplyTracks';
 import { formatManwon } from '@/entities/housing-notices/lib/formatHousingFacts';
 import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
-import type { HousingTenure } from '@/entities/housing-notices/model/housingDetail';
 
 import { cn } from '@/shared/lib/cn';
+import Badge from '@/shared/ui/Badge';
 
-import { homeUnit } from '../lib/noticeFigures';
 import { trackPeriodText } from '../lib/trackSchedule';
 import { noLimitText, trackLine, trackNeeds } from '../lib/trackTexts';
 import type { TrackMatch } from '../lib/trackTexts';
@@ -18,7 +17,6 @@ import TrackPicker from './TrackPicker';
 
 type Props = {
   tracks: TrackMatch[];
-  tenure: HousingTenure | undefined;
   documents: HousingDocument[];
 };
 
@@ -33,7 +31,7 @@ const marks = {
 };
 
 /** 공급 유형마다 그 유형의 기준으로 비교한 결과. 내 가구가 해당하지 않는 유형은 접는다. */
-export default function TrackMatchCard({ tracks, tenure, documents }: Props) {
+export default function TrackMatchCard({ tracks, documents }: Props) {
   const mine = tracks.filter(({ verdict }) => verdict !== TrackVerdict.OTHER);
   const others = tracks.filter(({ verdict }) => verdict === TrackVerdict.OTHER);
   return (
@@ -44,7 +42,7 @@ export default function TrackMatchCard({ tracks, tenure, documents }: Props) {
           key={mine.map(({ track, verdict }) => `${track.name}:${verdict}`).join()}
           options={mine.map((match) => ({
             name: match.track.name,
-            label: <TrackLabel match={match} tenure={tenure} />,
+            label: <TrackLabel match={match} />,
             panel: <TrackPanel match={match} documents={documents} />,
           }))}
         />
@@ -53,11 +51,16 @@ export default function TrackMatchCard({ tracks, tenure, documents }: Props) {
         <div className="mt-3">
           <FoldedSection title={`다른 유형 ${others.length}가지`}>
             <ul className="space-y-3 text-sm leading-relaxed">
-              {others.map(({ track }, index) => (
+              {others.map((match, index) => (
                 <li key={index}>
-                  <p className="font-bold">{track.name}</p>
-                  <TrackMeta track={track} tenure={tenure} />
-                  {trackNeeds(track).map((need, needIndex) => (
+                  <p className="flex flex-wrap items-center gap-x-2 font-bold">
+                    {match.track.name}
+                    {match.isClosed && (
+                      <Badge className="bg-hub-filter-surface text-hub-muted">접수 종료</Badge>
+                    )}
+                  </p>
+                  <TrackMeta match={match} />
+                  {trackNeeds(match.track).map((need, needIndex) => (
                     <p key={needIndex}>{need}</p>
                   ))}
                 </li>
@@ -70,21 +73,19 @@ export default function TrackMatchCard({ tracks, tenure, documents }: Props) {
   );
 }
 
-function TrackMeta({ track, tenure }: Pick<TrackMatch, 'track'> & Pick<Props, 'tenure'>) {
-  const units =
-    track.units === null ? null : `${track.units.toLocaleString('ko-KR')}${homeUnit(tenure)}`;
+function TrackMeta({ match: { track, units } }: { match: TrackMatch }) {
   const text = [trackPeriodText(track), units].filter(Boolean).join(' · ');
   return (
     text && <span className="text-hub-muted block text-[0.8125rem] leading-normal">{text}</span>
   );
 }
 
-function TrackLabel({ match, tenure }: { match: TrackMatch } & Pick<Props, 'tenure'>) {
+function TrackLabel({ match }: { match: TrackMatch }) {
   const { Icon, className } = marks[match.verdict];
   return (
     <>
       <span className="block text-[0.9375rem] leading-normal font-bold">{match.track.name}</span>
-      <TrackMeta track={match.track} tenure={tenure} />
+      <TrackMeta match={match} />
       <span className={cn('mt-1 flex gap-1 text-sm leading-normal font-semibold', className)}>
         <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={2.5} />
         <span className="min-w-0">{trackLine(match, visibleChecks(match))}</span>
