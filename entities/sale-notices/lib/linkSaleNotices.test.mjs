@@ -108,3 +108,9 @@ test('links two sales to the notice that covers both', () => {
   ];
   assert.deepEqual(links(sales, catalog), [['gh-1'], ['gh-1']]);
 });
+
+test('links a private sale to the catalog notice made from it, by number', () => {
+  const sales = [sale('2026000652', { kind: '민영' }), sale('2026000608', { kind: '민영' })];
+  const catalog = [item('sale-2026000652', '서대문포레스트힐 중앙하이츠')];
+  assert.deepEqual(links(sales, catalog), [['sale-2026000652'], []]);
+});

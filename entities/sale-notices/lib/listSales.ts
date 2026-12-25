@@ -140,12 +140,13 @@ function fromCatalog(
   if (!recent && !isHousingDetailTarget(notice, null, now)) return [];
 
   const town = notice.title.includes(SaleKind.NEWLYWED_TOWN);
+  const isPrivate = notice.supplyType === SaleKind.PRIVATE;
   return [
     {
       href: `/housing/${notice.slug}`,
       source: { catalogSlug: notice.slug },
       title: notice.title,
-      kind: town ? SaleKind.NEWLYWED_TOWN : SaleKind.PUBLIC,
+      kind: town ? SaleKind.NEWLYWED_TOWN : isPrivate ? SaleKind.PRIVATE : SaleKind.PUBLIC,
       regions: summary.regions,
       location: formatHousingLocations(summary.regions).summary,
       status: catalogStatus[summary.applicationStatus],

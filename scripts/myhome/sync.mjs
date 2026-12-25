@@ -7,6 +7,7 @@ import {
   isCapitalArea,
   isHousingDetailTarget,
 } from '../../entities/housing-notices/lib/isHousingDetailTarget.ts';
+import { readPrevious } from '../applyhome/sync.mjs';
 import { copyMyhomeDocuments } from './document-copies.mjs';
 import { processPdf, readDocument } from './document-files.mjs';
 import { createHwpConverter } from './hwp-conversion.mjs';
@@ -14,6 +15,7 @@ import { readJson, writeAtomic } from './json-files.mjs';
 import { consolidateLhCorrections } from './lh-corrections.mjs';
 import { fetchMyhome } from './myhome-notices.mjs';
 import { syncDocument, verifiedPdf } from './official-documents.mjs';
+import { privateSaleNotices } from './private-sales.mjs';
 import { convertedDocumentBase } from './provider-documents.mjs';
 import {
   enrichBoardNotice,
@@ -192,6 +194,13 @@ export async function sync(directory, parseLimit, publish, selected) {
     console.warn(`${provider} 공고 조회 실패: ${result.reason.message}`);
     return [];
   });
+  // 분양 목록은 이 수집 뒤에 갱신하므로 지난 목록을 쓴다. 읽지 못해도 다른 공고는 수집한다.
+  try {
+    const sales = await readPrevious(directory, client);
+    official.push(...privateSaleNotices(sales, today, process.env.APPLYHOME_NOTICES));
+  } catch (error) {
+    console.warn(`청약홈 민영 분양 조회 실패: ${error.message}`);
+  }
   const fetched = myhome.flat();
   const catalog = new Map();
   const previous = [local, published].filter(Boolean);

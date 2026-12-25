@@ -595,8 +595,9 @@ export function sameRecruitment(first, second) {
   return first.kind === second.kind && recruitmentTitle(first) === recruitmentTitle(second);
 }
 
-/** 마이홈 포털의 공고 화면 주소 */
+/** 마이홈 포털의 공고 화면 주소. 청약홈에서 가져온 공고는 마이홈에 없다. */
 export function portalReference(notice) {
+  if (notice.officialSource === 'applyhome') return undefined;
   const [slug] = [notice.slug, ...(notice.aliases ?? []).map((alias) => alias.slug)].filter(
     (value) => /^(rent|sale)-\d+$/u.test(value),
   );

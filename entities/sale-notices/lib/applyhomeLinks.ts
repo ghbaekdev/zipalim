@@ -1,6 +1,7 @@
 import { indexHousingRecruitments } from '../../housing-notices/lib/indexHousingRecruitments.ts';
 import type { MyhomeCatalogItem } from '../../housing-notices/model/myhomeCatalog';
 import type { SaleNotice } from '../model/types';
+import { privateSaleSlug } from './privateSaleSlug.ts';
 import { announcementKey } from './saleCorrections.ts';
 
 /**
@@ -13,7 +14,8 @@ export function applyhomeLinks(sales: SaleNotice[], catalog: MyhomeCatalogItem[]
   // 지금의 대표 공고와, 정정 표시를 뗀 제목이 같은 공고도 함께 묶는다.
   const linkedSlugs = new Map<string, string>();
   for (const { id, catalogSlugs } of sales)
-    for (const slug of catalogSlugs)
+    // 민영은 수집 목록에 막 들어와 아직 묶이지 않았어도 번호로 알 수 있다.
+    for (const slug of [...catalogSlugs, privateSaleSlug(id)])
       for (const linked of [slug, recruitments.get(slug)?.slug ?? slug])
         if (!linkedSlugs.has(linked)) linkedSlugs.set(linked, id);
   const byKey = new Map<string, string>();

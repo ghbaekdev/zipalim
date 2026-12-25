@@ -69,6 +69,8 @@ jobs:
           MYHOME_RELAY_URL: https://zipalim.app/api/housing/muse/myhome
           HOUSING_MUSE_TOKEN: ${{ secrets.HOUSING_MUSE_TOKEN }}
           MYHOME_PARSE_LIMIT: 100
+          # 공고문을 정리할 청약홈 민영 분양. 비우면 접수가 끝나지 않은 민영 분양 전체다.
+          APPLYHOME_NOTICES: '2026000652,2026000616'
       # 카탈로그 수집이 실패해도 이미 게시된 카탈로그와 묶어 분양 공고를 올린다.
       - name: Publish Applyhome sales
         if: ${{ !cancelled() && steps.catalog.outcome != 'skipped' }}

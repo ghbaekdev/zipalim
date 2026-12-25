@@ -286,3 +286,16 @@ test('the schedule follows the tracks when the notice states both supplies', () 
   assert.deepEqual(schedule([special]), applyhome);
   assert.deepEqual(schedule([special, { ...general, opensAt: null }]), applyhome);
 });
+
+test('a private sale collected from Applyhome is listed once, and stays private without the snapshot', () => {
+  const catalog = [item('sale-2026000652', { supplyType: '민영', endsOn: '2026-12-20' })];
+  const sales = snapshot(sale({ id: '2026000652', kind: '민영', catalogSlugs: [] }));
+  assert.deepEqual(
+    list({ snapshot: sales, catalog }).map(({ source, kind }) => [source, kind]),
+    [[{ applyhomeId: '2026000652' }, '민영']],
+  );
+  assert.deepEqual(
+    list({ snapshot: null, catalog }).map(({ kind }) => kind),
+    ['민영'],
+  );
+});
