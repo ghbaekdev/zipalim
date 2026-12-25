@@ -250,3 +250,15 @@ test('the rules found in stage 2 are where they belong', () => {
     '- 예: `{ "supplyType":',
   ]);
 });
+
+test('the whole payment plan example passes the check', () => {
+  const paymentPlans = inlineExamples('name');
+  assert.equal(paymentPlans.length, 1);
+  assert.deepEqual(errorsOf(saleResult({ ...briefExample(), paymentPlans })), []);
+});
+
+test('the deposit option example passes the check', () => {
+  const depositOptions = inlineExamples('percent');
+  assert.equal(depositOptions.length, 1);
+  assert.deepEqual(errorsOf(saleResult({ ...briefExample(), depositOptions })), []);
+});
