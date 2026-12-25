@@ -24,6 +24,7 @@ import {
 import { toFinderHomes } from '../../../features/home-finder/lib/toFinderHomes.ts';
 import { priceBasis } from '../../../features/home-finder/model/homeFinder.ts';
 import { noticeFigures } from './noticeFigures.ts';
+import { rentNote } from './rentNote.ts';
 import { assessedOn } from './viewerMatch.ts';
 
 type Input = {
@@ -64,6 +65,7 @@ export function noticeMapDetails({
         group: isHomeFinderTarget({ facts: row.facts, locations: homes })
           ? firstGroup(row.facts, places, household, assessedOn(notice, now))
           : null,
+        rentNote: rentNote(row.facts, homes, brief?.depositOptions ?? []),
       };
       return [[`/housing/${notice.slug}`, details]];
     }),

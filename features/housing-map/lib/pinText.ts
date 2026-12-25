@@ -1,3 +1,4 @@
+import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { noticePriceText } from '../../../entities/housing-notices/lib/noticePriceText.ts';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
@@ -25,7 +26,7 @@ export function unitCount(units: MapUnit[]) {
   return counts.length ? counts.reduce((sum, count) => sum + count, 0) : null;
 }
 
-type Key = 'depositKrw' | 'monthlyRentKrw' | 'salePriceKrw';
+type Key = 'depositKrw' | 'salePriceKrw';
 
 /** 가장 낮은 금액. 금액이 여럿이면 '~'를 붙인다. 모르면 null */
 function lowest(units: MapUnit[], key: Key, from = false) {
@@ -44,32 +45,62 @@ function pricedUnits({ minSalePriceKrw }: PricedNotice, units: MapUnit[]) {
   return minSalePriceKrw && first ? [...units, { ...first, salePriceKrw: minSalePriceKrw }] : units;
 }
 
-/** 핀의 글자. '월 41만', '전세 3.2억~', '5.1억~'. 금액을 모르면 짧은 이름 */
+type RentPair = { depositKrw: number; monthlyRentKrw: number };
+
+/**
+ * 보증금이 가장 낮은 집의 보증금과 월세. 보증금과 월세의 최저를 따로 고르면 없는 조합이 되므로 같은 집에서 짝을 맞춘다.
+ * 보증금이 같으면 월세가 낮은 집이다. 둘 다 아는 집이 없으면 null
+ */
+export function rentPair(units: MapUnit[]): (RentPair & { more: boolean }) | null {
+  const pairs = units.flatMap(({ depositKrw, monthlyRentKrw }) =>
+    depositKrw === null || monthlyRentKrw === null ? [] : [{ depositKrw, monthlyRentKrw }],
+  );
+  const [first] = pairs.toSorted(
+    (a, b) => a.depositKrw - b.depositKrw || a.monthlyRentKrw - b.monthlyRentKrw,
+  );
+  if (!first) return null;
+  const same = (pair: RentPair) =>
+    pair.depositKrw === first.depositKrw && pair.monthlyRentKrw === first.monthlyRentKrw;
+  return { ...first, more: pairs.length < units.length || !pairs.every(same) };
+}
+
+/** 핀의 글자. '1억/41만~', '전세 3.2억', '분양 5.1억~'. 금액을 모르면 짧은 이름 */
 export function pinLabel(notice: PricedNotice, place: MapPlace, types: string[] | null) {
   const units = unitsOf(place, types);
   if (notice.kind === MyhomeKind.SALE) {
     const sale = lowest(pricedUnits(notice, units), 'salePriceKrw', notice.listsLowestOnly);
-    if (sale) return sale.text;
+    if (sale) return `분양 ${sale.text}`;
   } else {
-    const rent = lowest(units, 'monthlyRentKrw');
     const deposit = lowest(units, 'depositKrw');
     if (notice.tenure === HousingTenure.JEONSE && deposit) return `전세 ${deposit.text}`;
-    if (rent && rent.krw > 0) return `월 ${rent.text}`;
+    const pair = rentPair(units);
+    if (pair && pair.monthlyRentKrw > 0) {
+      const { depositKrw, monthlyRentKrw, more } = pair;
+      return `${shortKrw(depositKrw)}/${shortKrw(monthlyRentKrw)}${more ? '~' : ''}`;
+    }
+    // 보증금이나 월세를 모르면 짝을 만들지 않고 아는 값의 이름을 적는다.
     if (deposit) return `보증금 ${deposit.text}`;
+    const rents = units.flatMap(({ monthlyRentKrw }) => monthlyRentKrw || []);
+    if (rents.length) return `월세 ${shortKrw(Math.min(...rents))}${units.length > 1 ? '~' : ''}`;
   }
   const name = place.name || place.address;
   return name.length > NAME_LENGTH ? `${name.slice(0, NAME_LENGTH)}…` : name;
 }
 
-/** 화면 읽기 도구가 읽는 핀 이름. '마포더클래시, 보증금 1억 143만원 · 월 41만 4,000원, 10호' */
+/** 화면 읽기 도구가 읽는 핀 이름. '마포더클래시, 보증금 1억 143만원 · 월세 41만 4,000원, 10호' */
 export function pinName(notice: PricedNotice, place: MapPlace, types: string[] | null) {
   const units = unitsOf(place, types);
   const sale = notice.kind === MyhomeKind.SALE;
   const tenure = sale ? HousingTenure.SALE : notice.tenure;
   const count = unitCount(units);
+  const rent =
+    tenure === HousingTenure.SALE || tenure === HousingTenure.JEONSE ? null : rentPair(units);
+  const pair = rent && rent.monthlyRentKrw > 0 ? rent : null;
   return [
     place.name || place.address,
-    noticePriceText(tenure, {}, [{ units: pricedUnits(notice, units) }]),
+    pair
+      ? `보증금 ${formatKrw(pair.depositKrw)} · 월세 ${formatKrw(pair.monthlyRentKrw)}${pair.more ? '부터' : ''}`
+      : noticePriceText(tenure, {}, [{ units: pricedUnits(notice, units) }]),
     count !== null && `${count.toLocaleString('ko-KR')}${sale ? '세대' : '호'}`,
   ]
     .filter(Boolean)

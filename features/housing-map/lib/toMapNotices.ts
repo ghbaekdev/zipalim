@@ -102,6 +102,7 @@ export function toMapNotices(input: Input): MapNotice[] {
       lead: digest?.lead ?? null,
       figures: details?.figures ?? [],
       group: details?.group ?? null,
+      rentNote: details?.rentNote ?? null,
     };
   };
   const catalogBySlug = new Map(catalog.map((notice) => [notice.slug, notice]));

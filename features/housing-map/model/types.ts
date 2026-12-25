@@ -52,8 +52,19 @@ export type MapGroup = {
   figures: Figure[];
 };
 
+/** 핀과 단지에 적은 임대 금액이 어떤 조건의 것인지 */
+export type RentNote = {
+  text: string;
+  /** 상세에 전환 계산기가 있는지 */
+  calculator: boolean;
+};
+
 /** 상세와 같은 대표 숫자와, 처음 보여줄 단지 묶음 */
-export type MapNoticeDetails = { figures: Figure[]; group: MapGroup | null };
+export type MapNoticeDetails = {
+  figures: Figure[];
+  group: MapGroup | null;
+  rentNote: RentNote | null;
+};
 
 /** 지도 화면의 공고 한 건. 좌표가 있는 주소가 하나 이상이다. */
 export type MapNotice = {
@@ -82,6 +93,8 @@ export type MapNotice = {
   figures: Figure[];
   /** 먼저 보여줄 단지 묶음. 없으면 전체를 보여준다 */
   group: MapGroup | null;
+  /** 보증금을 바꾸거나 비율을 고를 수 없으면 null */
+  rentNote: RentNote | null;
   /** YYYY-MM-DD */
   opensOn: string | null;
   closesOn: string | null;

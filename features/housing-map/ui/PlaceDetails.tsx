@@ -8,10 +8,11 @@ import { type PlaceRow, placeRows } from '../lib/selectedPlaces';
 import { ownStation } from '../lib/stationLabel';
 import { APPLYHOME_KEY_PREFIX } from '../model/types';
 import type { MapNotice, MapPlace } from '../model/types';
+import RentNoteLine from './RentNoteLine';
 import StationLine from './StationLine';
 
 type Props = {
-  notice: Pick<MapNotice, 'key' | 'kind' | 'tenure' | 'listsLowestOnly'>;
+  notice: Pick<MapNotice, 'key' | 'href' | 'rentNote' | 'kind' | 'tenure' | 'listsLowestOnly'>;
   place: MapPlace;
   /** 보여줄 공급 유형. null이면 모두 */
   types: string[] | null;
@@ -45,6 +46,7 @@ export default function PlaceDetails({ notice, place, types }: Props) {
           ))}
         </ul>
       )}
+      <RentNoteLine notice={notice} />
       <div>
         <p className="text-hub-muted text-[0.9375rem] leading-relaxed">{place.address}</p>
         {!position ? (

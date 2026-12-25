@@ -48,7 +48,7 @@ export default function MapSample() {
           </span>
         ))}
         <span className="absolute top-[70%] left-[44%] -translate-1/2 rounded-lg bg-white px-3 py-2 text-sm font-bold whitespace-nowrap shadow-[0_1px_5px_rgb(25_31_40/0.2)]">
-          월 41만
+          1억/41만
         </span>
       </div>
     </SampleFigure>

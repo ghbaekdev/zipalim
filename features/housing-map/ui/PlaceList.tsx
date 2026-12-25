@@ -7,6 +7,7 @@ import { pinLabel, unitCount, unitsOf } from '../lib/pinText';
 import { PlaceSort, sortPlaces } from '../lib/selectedPlaces';
 import { ownStation } from '../lib/stationLabel';
 import type { MapNotice } from '../model/types';
+import RentNoteLine from './RentNoteLine';
 
 type Props = {
   notice: MapNotice;
@@ -54,6 +55,7 @@ export default function PlaceList({ notice, places, types, sort, onSortChange, o
           ]}
         </Select>
       </div>
+      <RentNoteLine notice={notice} />
       <ul className="divide-hub-canvas -mx-3 divide-y">
         {sortPlaces(notice, places, types, sort).map((index) => {
           const item = notice.places[index];
@@ -84,7 +86,7 @@ export default function PlaceList({ notice, places, types, sort, onSortChange, o
                   )}
                 </span>
                 {/* 금액을 모르면 핀에는 이름이 나온다. 이름은 왼쪽에 이미 있다. */}
-                {/\d+(만|억)/.test(label) && (
+                {/\d(만|억)/.test(label) && (
                   <span className="shrink-0 text-sm font-bold tabular-nums">{label}</span>
                 )}
               </button>
