@@ -78,6 +78,10 @@ function trackCountdown(tracks: TrackDates[], now: number): TrackCountdown | und
   };
 }
 
+/** 접수 기간 안이지만 지금 받는 유형이 없으면 '다음 접수 01.04(월)'. 아니면 undefined */
+export const nextOpening = (tracks: TrackDates[], now: number) =>
+  trackCountdown(tracks, now)?.status;
+
 const NEXT_OPENING = '다음 접수';
 
 /** 하나면 그 이름, 여럿이면 모두가 드는 공급의 이름. 없으면 undefined */

@@ -104,6 +104,8 @@ export type SaleListItem = {
   regions: string[];
   location: string;
   status: SaleStatus;
+  /** 접수 기간 안이지만 지금 받는 유형이 없을 때 '접수 중' 대신 쓰는 말. '다음 접수 01.04(월)' */
+  nextOpening?: string;
   /** 접수 시작일 YYYY-MM-DD */
   opensOn: string | null;
   closesOn: string | null;

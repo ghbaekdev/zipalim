@@ -5,6 +5,7 @@ import type { HouseholdProfile } from '../../household-profiles/model/types';
 import type { HousingBriefRow } from '../../housing-notices/api/getHousingBriefs';
 import { formatHousingLocations } from '../../housing-notices/lib/formatHousingLocations.ts';
 import { isHousingDetailTarget } from '../../housing-notices/lib/isHousingDetailTarget.ts';
+import { nextOpening } from '../../housing-notices/lib/noticePeriod.ts';
 import { toHousingNoticeSummary } from '../../housing-notices/lib/toHousingNoticeSummary.ts';
 import { ApplicationStatus } from '../../housing-notices/model/applicationStatus.ts';
 import type { MyhomeCatalogItem } from '../../housing-notices/model/myhomeCatalog';
@@ -13,7 +14,7 @@ import { SaleKind, SaleStatus } from '../model/types.ts';
 import { applyhomeLinks } from './applyhomeLinks.ts';
 import { formatMonthDay, hasNewlywedSupply, newlywedSupply } from './formatSale.ts';
 import { latestCatalogSales } from './saleCorrections.ts';
-import { saleNoticeHrefs } from './saleNoticeHref.ts';
+import { saleNoticeTargets } from './saleNoticeHref.ts';
 import { saleRegionMarks } from './saleRegionMarks.ts';
 import { saleStatus } from './saleStatus.ts';
 
@@ -24,7 +25,7 @@ type Input = {
   /** 청약홈 공고를 불러오지 못했으면 null */
   snapshot: SaleSnapshot | null;
   catalog: MyhomeCatalogItem[];
-  /** 정리된 상세가 있는 공고. 청약홈 공고의 주소만 바꾼다. 없으면 청약홈 화면을 연다. */
+  /** 정리된 상세가 있는 공고. 청약홈 공고의 주소와 가격·접수 상태를 상세에 맞춘다. 없으면 청약홈 화면을 연다. */
   briefs?: HousingBriefRow[];
   household: HouseholdProfile | null;
   now: number;
@@ -55,11 +56,11 @@ export function listSales({
   const sales = snapshot?.notices ?? [];
   // 청약홈 공고와 묶인 카탈로그 공고는 청약홈 공고로만 보여준다.
   const linked = applyhomeLinks(sales, catalog);
-  const hrefOf = saleNoticeHrefs(catalog, briefs, today);
+  const targetOf = saleNoticeTargets(catalog, briefs, today);
   return [
     ...sales
       .filter(({ application }) => closedRecently(application.endsOn, today, closedDays))
-      .map((notice) => fromApplyhome(notice, today, hrefOf(notice))),
+      .map((notice) => fromApplyhome(notice, today, now, targetOf(notice))),
     ...[...latestCatalogSales(catalog.filter(({ slug }) => !linked.has(slug))).values()].flatMap(
       (notice) => fromCatalog(notice, now, today, closedDays),
     ),
@@ -72,7 +73,14 @@ export function listSales({
 
 type UnmarkedItem = Omit<SaleListItem, 'isNew' | 'marks'>;
 
-function fromApplyhome(notice: SaleNotice, today: string, href: string): UnmarkedItem {
+function fromApplyhome(
+  notice: SaleNotice,
+  today: string,
+  now: number,
+  { href, brief }: ReturnType<ReturnType<typeof saleNoticeTargets>>,
+): UnmarkedItem {
+  const status = saleStatus(notice.application, today);
+  const next = status === SaleStatus.OPEN ? nextOpening(brief?.tracks ?? [], now) : undefined;
   const prices = notice.houseTypes.flatMap(({ topPriceManwon }) => topPriceManwon ?? []);
   const firstRank = notice.firstRank.map(({ startsOn }) => startsOn).sort()[0];
   return {
@@ -82,12 +90,18 @@ function fromApplyhome(notice: SaleNotice, today: string, href: string): Unmarke
     kind: notice.kind,
     regions: [notice.region],
     location: notice.location,
-    status: saleStatus(notice.application, today),
+    status,
+    ...(next && { nextOpening: next }),
     opensOn: notice.application.startsOn,
     closesOn: notice.application.endsOn,
     announceDate: notice.announceDate,
     totalUnits: notice.totalUnits,
-    minPriceManwon: prices.length ? Math.min(...prices) : null,
+    // 청약홈은 주택형마다 최고가만 알려 준다. 공고문을 정리했으면 실제 최저가를 쓴다.
+    minPriceManwon: brief?.min_sale_price_krw
+      ? Math.floor(brief.min_sale_price_krw / 10_000)
+      : prices.length
+        ? Math.min(...prices)
+        : null,
     newlywed: newlywedSupply(notice),
     hasNewlywedUnits: hasNewlywedSupply(notice),
     schedule: [

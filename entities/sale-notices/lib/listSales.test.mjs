@@ -237,3 +237,32 @@ test('a closed sale with competition data keeps its Applyhome address, by the cl
   assert.deepEqual(at('2026-12-13T23:59:59'), ['접수 중', '/housing/lh-1']);
   assert.deepEqual(at('2026-12-14T00:00:00'), ['마감', '/housing/sales/1']);
 });
+
+test('a sale with an organized detail shows the price and the next opening of that detail', () => {
+  const notice = item('lh-1', { pdfUrl: 'https://example.test/a.pdf', pdfHash: 'a'.repeat(64) });
+  const track = (name, opensAt, closesAt) => ({ name, opensAt, closesAt });
+  const row = {
+    notice_slug: 'lh-1',
+    document_version: housingDocumentVersion(notice),
+    min_sale_price_krw: 467_620_000,
+    tracks: [
+      track('사전청약 당첨자', '2026-12-10T10:00', '2026-12-11T17:00'),
+      track('특별공급', '2026-12-13T10:00', '2026-12-13T17:00'),
+    ],
+  };
+  const at = (time, fields) => {
+    const [found] = list({
+      snapshot: snapshot(sale({ catalogSlugs: ['lh-1'] })),
+      catalog: [notice],
+      briefs: [{ ...row, ...fields }],
+      now: Date.parse(`${time}+09:00`),
+    });
+    return [found.status, found.nextOpening, found.minPriceManwon];
+  };
+  assert.deepEqual(at('2026-12-12T12:00:00'), ['접수 중', '다음 접수 12.13(일)', 46762]);
+  assert.deepEqual(at('2026-12-13T12:00:00'), ['접수 중', undefined, 46762]);
+  // 상세가 옛 원문이면 청약홈 값 그대로다
+  const [, next, price] = at('2026-12-12T12:00:00', { document_version: 'old' });
+  assert.equal(next, undefined);
+  assert.notEqual(price, 46762);
+});

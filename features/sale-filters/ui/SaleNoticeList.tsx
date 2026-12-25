@@ -214,7 +214,9 @@ function SaleOverview({ sale }: SaleOverviewProps) {
       </div>
       <div className="text-hub-muted flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm tabular-nums lg:self-center">
         <span className="flex lg:w-full">
-          <Badge tone={sale.status === SaleStatus.OPEN ? 'blue' : 'neutral'}>{sale.status}</Badge>
+          <Badge tone={sale.status === SaleStatus.OPEN && !sale.nextOpening ? 'blue' : 'neutral'}>
+            {sale.nextOpening ?? sale.status}
+          </Badge>
         </span>
         {sale.schedule.map((text) => (
           <span key={text}>{text}</span>
