@@ -102,3 +102,216 @@ export function checkTableNumbers(sections, documents) {
     });
   });
 }
+
+const NUMBER = String.raw`\d+(?:\.\d+)?`;
+const wonByUnit = { 억: 100_000_000, 천만: 10_000_000, 백만: 1_000_000, 만: 10_000, 천: 1_000 };
+/** '1억 8,761만원'처럼 한글 단위를 붙인 금액. 단위 없는 숫자는 '원'이 붙어야 읽는다. */
+const writtenAmount = new RegExp(
+  String.raw`(?<![\d.])(?=\d)(?:(${NUMBER})\s*억\s*)?(?:(${NUMBER})\s*(천만|백만|만)\s*)?(?:(${NUMBER})\s*(천)?(?=\s*원))?`,
+  'g',
+);
+/** '300~500만원'처럼 앞 금액의 단위나 '원'을 줄인 범위 */
+const amountRange = new RegExp(
+  String.raw`(${NUMBER})\s*(억|천만|백만|만|천)?(\s*[~∼～–-]\s*)(?=(${NUMBER})\s*(?:(억|천만|백만|만|천)(?:\s*${NUMBER}\s*[만천]?)*)?\s*원)`,
+  'g',
+);
+
+const withoutCommas = (text) => text.replace(/(?<=\d),(?=\d)/g, '');
+const bareNumbers = (text) => [...text.matchAll(/(?<![\d.])\d+(?:\.\d+)?(?!\d|\.\d)/g)].map(Number);
+
+function writtenAmounts(text) {
+  return [...text.matchAll(writtenAmount)].flatMap((match) => {
+    const [found, hundredMillions = 0, tenThousands = 0, unit = '만', rest = 0, thousand] = match;
+    const value =
+      hundredMillions * wonByUnit.억 +
+      tenThousands * wonByUnit[unit] +
+      rest * (thousand ? wonByUnit.천 : 1);
+    const isMoney = /^\s*원/.test(text.slice(match.index + found.length));
+    return value ? [{ value: Math.round(value), isMoney }] : [];
+  });
+}
+
+function sentenceAmounts(text) {
+  const full = withoutCommas(text).replace(
+    amountRange,
+    (_, from, unit, dash, to, toUnit = '') =>
+      `${from}${unit ?? (Number(from) <= Number(to) ? toUnit : '')}원${dash}`,
+  );
+  const amounts = writtenAmounts(full).filter(({ isMoney }) => isMoney);
+  return [...new Set(amounts.map(({ value }) => value))];
+}
+
+/** 숫자 앞이 아닌 '(천원)', '단위 : 만 원'은 표의 단위다. '3백만원'은 아니다. */
+const tableUnits = (text) =>
+  ['천', '만'].filter((unit) => new RegExp(`(?<![\\d백천십]\\s*)${unit}\\s*원`).test(text));
+
+/** 글자에 적힌 금액. 단위를 알 수 없는 숫자는 문서에 나온 표의 단위로 모두 읽어 둔다. */
+function listedAmounts(plain, units) {
+  const numbers = bareNumbers(plain);
+  return [
+    ...writtenAmounts(plain).map(({ value }) => value),
+    ...numbers,
+    ...units.flatMap((unit) => numbers.map((number) => Math.round(number * wonByUnit[unit]))),
+  ];
+}
+
+/** 나란히 적힌 둘 이상의 금액을 더한 값 */
+function runSums(amounts) {
+  return amounts.flatMap((first, start) => {
+    let sum = first;
+    return amounts.slice(start + 1).map((amount) => (sum += amount));
+  });
+}
+
+/** 한 줄에 나란히 적힌 금액의 합. 면적·호수·월세처럼 value에 견주어 아주 작은 숫자는 뺀다. */
+const rowSums = (plain, units, value) =>
+  plain.split('\n').flatMap((row) => {
+    const numbers = bareNumbers(row);
+    return [1, ...units.map((unit) => wonByUnit[unit])].flatMap((scale) =>
+      runSums(numbers.map((number) => number * scale).filter((amount) => amount >= value / 50)),
+    );
+  });
+
+const statedPercents = (text) =>
+  [...text.matchAll(new RegExp(`(${NUMBER})\\s*%`, 'g'))].map(([, percent]) => Number(percent));
+
+const hasText = (plain) => /[가-힣A-Za-z]{2,}|\d{4,}/.test(plain);
+
+/**
+ * AI 요약의 문장과 표에 쓰는 숫자가 원문에 있는지 본다.
+ * 근거로 적은 쪽이 긴 표의 첫 쪽일 수 있어, 다른 쪽에 있어도 찾은 것으로 본다.
+ */
+export function checkBriefNumbers(brief, documents) {
+  const pages = documents.flatMap(({ documentHash, pages: list }) => {
+    const plains = list.map(({ text }) => withoutCommas(text));
+    const units = tableUnits(plains.join('\n'));
+    return list.map(({ number, sheet }, index) => ({
+      documentHash,
+      page: number ?? sheet,
+      plain: plains[index],
+      units,
+      amounts: new Set(listedAmounts(plains[index], units)),
+    }));
+  });
+  const allAmounts = [...new Set(pages.flatMap(({ amounts }) => [...amounts]))];
+  const hasScan = documents.some(({ documentHash }) =>
+    pages.every((page) => page.documentHash !== documentHash || !hasText(page.plain)),
+  );
+  const isCited = (source) => (page) =>
+    page.documentHash === source?.documentHash && page.page === (source.page ?? source.sheet);
+
+  const pagesWith = (isSame) =>
+    pages.filter(({ amounts }) => [...amounts].some(isSame)).map(({ page }) => page);
+
+  const results = [];
+  function report(where, value, source, foundPages, isCalculated = false) {
+    const cited = pages.find(isCited(source));
+    const status =
+      foundPages.length || isCalculated
+        ? 'found'
+        : hasScan || (cited && !hasText(cited.plain))
+          ? 'unreadable'
+          : 'missing';
+    results.push({ where, value, status, pages: foundPages });
+  }
+
+  /** beside: 같은 문장이나 납부 방식에 함께 적힌 금액 */
+  function checkAmount(where, value, source, { cut = false, percents = [], beside = [] } = {}) {
+    if (!value) return;
+    // 문장의 금액은 만원 아래를 버린 값이다.
+    const matches = (written) => {
+      const cutsTo = cut && written % 10_000 === 0 ? 10_000 : 1;
+      return (amount) => Math.floor(amount / cutsTo) * cutsTo === written;
+    };
+    const isSame = matches(value);
+    const found = pagesWith(isSame);
+    const isCalculated = () => {
+      const cited = pages.find(isCited(source));
+      const sums = [
+        ...(cited ? rowSums(cited.plain, cited.units, value) : []),
+        ...runSums(beside.filter((amount) => pagesWith(matches(amount)).length)),
+      ];
+      // 비율로 구한 금액은 천원 아래를 버리고 적기도 한다.
+      const shares = percents.flatMap((percent) =>
+        allAmounts.map((amount) => Math.round(amount * percent) / 100),
+      );
+      return (
+        sums.some(isSame) ||
+        shares.some((share) => isSame(share) || Math.floor(share / 1_000) * 1_000 === value)
+      );
+    };
+    report(where, value, source, found, !found.length && isCalculated());
+  }
+
+  function checkText(where, text, source) {
+    const amounts = sentenceAmounts(text);
+    const percents = [
+      ...statedPercents(text),
+      ...(/계약금/.test(text) && brief.contractDepositPercent
+        ? [brief.contractDepositPercent.value]
+        : []),
+    ];
+    for (const value of amounts)
+      checkAmount(where, value, source, { cut: true, percents, beside: amounts });
+  }
+
+  checkText('요약 첫 문장', brief.lead);
+  brief.points.forEach(({ text, source }, index) =>
+    checkText(`요약 요점 ${index + 1}`, text, source),
+  );
+  brief.questions.forEach(({ question, answer, source }, index) =>
+    checkText(`요약 질문 ${index + 1}`, `${question} ${answer}`, source),
+  );
+  brief.selfChecks.forEach(({ title, text, source }, index) =>
+    checkText(`요약 직접 확인 ${index + 1}`, `${title} ${text}`, source),
+  );
+
+  for (const tier of brief.priceTiers)
+    for (const [limits, side] of [
+      [tier.incomeOverKrwByHouseholdSize, '초과'],
+      [tier.incomeUpToKrwByHouseholdSize, '이하'],
+    ])
+      for (const [size, value] of Object.entries(limits ?? {}))
+        checkAmount(`소득 구간 ${tier.label} ${size}인 ${side}`, value, tier.source, {
+          percents: statedPercents(tier.label),
+        });
+
+  const contractPercent = brief.contractDepositPercent?.value;
+  for (const { name, steps, source } of brief.paymentPlans) {
+    for (const { label, amountKrw, note } of steps) {
+      const stated = statedPercents(label);
+      const percents =
+        stated.length || !contractPercent
+          ? stated
+          : /계약금/.test(label)
+            ? [contractPercent]
+            : /잔금/.test(label)
+              ? [100 - contractPercent]
+              : [];
+      checkAmount(`납부 ${name} ${label}`, amountKrw, source, { percents });
+      if (note) checkText(`납부 ${name} ${label}`, note, source);
+    }
+  }
+
+  for (const { supplyType, houseType, percent, ...option } of brief.depositOptions) {
+    const where = `보증금 비율 ${supplyType} ${houseType} ${percent}%`;
+    checkAmount(`${where} 보증금`, option.depositKrw, option.source, { percents: [percent] });
+    checkAmount(`${where} 월세`, option.monthlyRentKrw, option.source);
+  }
+
+  brief.support.forEach(({ ratePercent, maxKrw, note, source }, index) => {
+    const where = `지원 ${index + 1}`;
+    if (ratePercent !== null) {
+      const isStated = ({ plain }) => statedPercents(plain).includes(ratePercent);
+      report(
+        `${where} 비율`,
+        ratePercent,
+        source,
+        pages.filter(isStated).map(({ page }) => page),
+      );
+    }
+    checkAmount(`${where} 한도`, maxKrw, source);
+    checkText(where, note, source);
+  });
+  return results;
+}

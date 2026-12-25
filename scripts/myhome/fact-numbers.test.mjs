@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { checkFactNumbers, checkTableNumbers } from './fact-numbers.mjs';
+import { checkBriefNumbers, checkFactNumbers, checkTableNumbers } from './fact-numbers.mjs';
 
 const costs = {
   depositMinKrw: null,
@@ -120,4 +120,263 @@ test('a table amount in ten-thousands matches a spreadsheet in won', () => {
     checkTableNumbers(sections, documents(text)).map((result) => result.status);
   assert.deepEqual(status('20200000 109100000 1607000'), ['found', 'found', 'found']);
   assert.deepEqual(status('20210000 109100000 1607000'), ['missing', 'found', 'found']);
+});
+
+const cite = (page, documentHash = 'a') => ({ documentHash, page });
+const brief = (fields) => ({
+  lead: '',
+  points: [],
+  questions: [],
+  selfChecks: [],
+  contractDepositPercent: null,
+  priceTiers: [],
+  supplyTracks: [],
+  paymentPlans: [],
+  depositOptions: [],
+  homeSelection: null,
+  support: [],
+  ...fields,
+});
+const results = (fields, ...texts) =>
+  checkBriefNumbers(brief(fields), documents(...texts)).map(({ value, status }) => [value, status]);
+const point = (text, page = 1) => ({ points: [{ label: '비용', text, source: cite(page) }] });
+const payment = (steps, source = cite(1)) => ({
+  paymentPlans: [
+    {
+      name: '일반 분양',
+      example: '59A',
+      steps: steps.map(([label, amountKrw, times = 1]) => ({
+        when: 'contract',
+        label,
+        amountKrw,
+        times,
+        note: null,
+      })),
+      source,
+    },
+  ],
+});
+
+test('gh-apply-01-949: a sentence amount rounded up instead of cut is missing', () => {
+  const page = `전용 공용 최대 보증금 월 기본 보증금 월
+39.40 29.40 10.00 32,600,000 338,000 16,000,000 434,900 3,288,000 499,000 120
+38.82 28.94 9.88 31,738,000 329,100 16,000,000 420,900 3,222,000 485,400 40
+38.69 28.81 9.88 31,566,000 327,300 16,000,000 418,100 3,222,000 482,600 40`;
+  const text = (high) =>
+    point(`기본 보증금 322만~${high}만원, 월 48만 2,600원~49만 9,000원이에요.`);
+  assert.deepEqual(results(text(329), '모집 공고', page), [
+    [3_220_000, 'found'],
+    [3_290_000, 'missing'],
+    [482_600, 'found'],
+    [499_000, 'found'],
+  ]);
+  assert.deepEqual(results(text(328), '모집 공고', page)[1], [3_280_000, 'found']);
+});
+
+test('a sentence amount written to the won is not cut', () => {
+  assert.deepEqual(results(point('월세는 41만 9,000원이에요.'), '419,500원'), [
+    [419_000, 'missing'],
+  ]);
+});
+
+test('reads every way a sentence writes money, and nothing else', () => {
+  const values = (text) => results(point(text), '').map(([value]) => value);
+  assert.deepEqual(
+    values('총자산 2.45억원, 1억 400만원, 2억 원, 5천만원, 3,000원'),
+    [245_000_000, 104_000_000, 200_000_000, 50_000_000, 3_000],
+  );
+  assert.deepEqual(
+    values('300~500만원, 1억~1억 5,000만원, 8천원~2만원'),
+    [3_000_000, 5_000_000, 100_000_000, 150_000_000, 8_000, 20_000],
+  );
+  assert.deepEqual(
+    values('만 19~39세 1,582세대를 2027년 1월 4~6일에 지원해요. 10만㎡에 5만 명, 60%'),
+    [],
+  );
+});
+
+test('checks the lead, questions and self checks too', () => {
+  const source = cite(1);
+  const found = checkBriefNumbers(
+    brief({
+      lead: '보증금 100만원',
+      questions: [{ question: '200만원인가요?', answer: '300만원이에요.', source }],
+      selfChecks: [{ title: '자동차 400만원 이하', text: '800만원은 안 돼요.', source }],
+    }),
+    documents('1,000,000 2,000,000 3,000,000 4,000,000'),
+  );
+  assert.deepEqual(
+    found.map(({ where, value, status }) => [where, value, status]),
+    [
+      ['요약 첫 문장', 1_000_000, 'found'],
+      ['요약 질문 1', 2_000_000, 'found'],
+      ['요약 질문 1', 3_000_000, 'found'],
+      ['요약 직접 확인 1', 4_000_000, 'found'],
+      ['요약 직접 확인 1', 8_000_000, 'missing'],
+    ],
+  );
+});
+
+test('reads tables in thousands of won and in decimals of ten thousand won', () => {
+  assert.deepEqual(results(point('부동산 2억 1,550만원 이하'), '부동산 215,500천원 이하'), [
+    [215_500_000, 'found'],
+  ]);
+  const text = point('보증금 9,000만원, 월세 41만 9,500원');
+  const rows = '1604호 1 9,000 79.95\n1101호 1 18,050 41.95';
+  const both = (status) => [
+    [90_000_000, status],
+    [419_500, status],
+  ];
+  assert.deepEqual(results(text, `(단위 : 만 원)\n${rows}`), both('found'));
+  // 표가 다음 쪽으로 이어지면 단위는 앞쪽에만 있다.
+  assert.deepEqual(results(text, '(단위 : 만 원)', rows), both('found'));
+  // 단위를 적지 않은 문서의 작은 숫자는 만원으로 읽지 않는다.
+  assert.deepEqual(results(text, `자동차 4,542만원\n${rows}`), both('missing'));
+});
+
+test('a value on a page other than the cited one is found', () => {
+  const [result] = checkBriefNumbers(
+    brief(point('보증금 793만원')),
+    documents('표가 시작하는 쪽', '7,930,000'),
+  );
+  assert.deepEqual(result, {
+    where: '요약 요점 1',
+    value: 7_930_000,
+    status: 'found',
+    pages: [2],
+  });
+});
+
+test('checks the numbers of tiers, plans, deposit choices and support', () => {
+  const source = cite(1);
+  const fields = {
+    priceTiers: [
+      {
+        supplyType: '가',
+        label: '저소득',
+        incomeOverKrwByHouseholdSize: { 1: 2_669_354 },
+        incomeUpToKrwByHouseholdSize: { 1: 3_519_763 },
+        source,
+      },
+    ],
+    ...payment([
+      ['계약금', 7_750_000],
+      ['관리비 예치금', null],
+    ]),
+    depositOptions: [
+      {
+        supplyType: '청년',
+        houseType: '18A',
+        percent: 30,
+        depositKrw: 55_700_000,
+        monthlyRentKrw: 560_000,
+        source,
+      },
+    ],
+    support: [{ ratePercent: 95, maxKrw: 130_000_000, note: '월 20만원까지', source }],
+  };
+  const text = `2,669,354 3,519,762 7,750,000 55,700,000 560,000
+전세금의 95% 1억 3,000만원`;
+  assert.deepEqual(
+    checkBriefNumbers(brief(fields), documents(text)).map(({ where, value, status }) => [
+      where,
+      value,
+      status,
+    ]),
+    [
+      ['소득 구간 저소득 1인 초과', 2_669_354, 'found'],
+      ['소득 구간 저소득 1인 이하', 3_519_763, 'missing'],
+      ['납부 일반 분양 계약금', 7_750_000, 'found'],
+      ['보증금 비율 청년 18A 30% 보증금', 55_700_000, 'found'],
+      ['보증금 비율 청년 18A 30% 월세', 560_000, 'found'],
+      ['지원 1 비율', 95, 'found'],
+      ['지원 1 한도', 130_000_000, 'found'],
+      ['지원 1', 200_000, 'missing'],
+    ],
+  );
+});
+
+test('skips a rent of zero', () => {
+  const option = { supplyType: '', houseType: 'A', percent: 80, source: cite(1) };
+  assert.deepEqual(
+    results(
+      { depositOptions: [{ ...option, depositKrw: 90_000_000, monthlyRentKrw: 0 }] },
+      '90,000,000 월세 없음',
+    ),
+    [[90_000_000, 'found']],
+  );
+});
+
+test('an amount outside a sentence must match to the won', () => {
+  assert.deepEqual(results(payment([['계약금', 3_280_000]]), '3,288,000'), [
+    [3_280_000, 'missing'],
+  ]);
+});
+
+test('accepts a percentage of a listed amount when the percentage is stated', () => {
+  const price = '분양가 373,230,000';
+  assert.deepEqual(
+    results(
+      payment([
+        ['계약금 10%', 37_323_000],
+        ['계약금 5%', 18_661_000],
+        ['계약금 10%', 37_324_000],
+        ['계약금', 37_323_000],
+      ]),
+      price,
+    ).map(([, status]) => status),
+    // 5%인 18,661,500원은 천원 아래를 버린 값으로 적기도 한다.
+    ['found', 'found', 'missing', 'missing'],
+  );
+  assert.deepEqual(results(point('분양가의 10%인 3,732만원을 내요.'), price), [
+    [37_320_000, 'found'],
+  ]);
+});
+
+test('uses the contract percentage for the deposit and the balance', () => {
+  const fields = payment([
+    ['계약금', 12_550_000],
+    ['잔금', 112_950_000],
+    ['중도금', 12_550_000],
+  ]);
+  const contractDepositPercent = { value: 10, source: cite(1) };
+  assert.deepEqual(
+    results({ ...fields, contractDepositPercent }, '125,500,000').map(([, status]) => status),
+    ['found', 'found', 'missing'],
+  );
+});
+
+test('accepts a sum of amounts beside each other in one row of the cited page', () => {
+  const row = '59A 10,000,000 20,000,000 30,000,000';
+  assert.deepEqual(results(point('모두 6,000만원이에요.'), row), [[60_000_000, 'found']]);
+  assert.deepEqual(results(point('모두 4,000만원이에요.'), row), [[40_000_000, 'missing']]);
+  assert.deepEqual(results(point('모두 6,000만원이에요.'), '모집 공고', row), [
+    [60_000_000, 'missing'],
+  ]);
+});
+
+test('does not add the number of homes to an amount in a table in ten thousand won', () => {
+  const table = '(단위 : 만원)\n1604호 1 9,000 79.95';
+  assert.deepEqual(results(point('보증금 9,001만원'), table), [[90_010_000, 'missing']]);
+});
+
+test('accepts a sum of listed amounts named in the same sentence', () => {
+  const text = '계약금 1,000만원과 잔금 9,000만원, 모두 1억원이에요.';
+  assert.deepEqual(results({ lead: text }, '10,000,000', '90,000,000')[2], [100_000_000, 'found']);
+  assert.equal(results({ lead: text }, '10,000,000')[2][1], 'missing');
+  // 만원 아래를 버리고 적은 금액도 원문에 있는 금액이다.
+  assert.equal(results({ lead: text }, '10,003,000 90,002,000')[2][1], 'found');
+});
+
+test('a scanned document cannot be checked', () => {
+  const text = point('보증금 793만원');
+  assert.deepEqual(results(text, '', ''), [[7_930_000, 'unreadable']]);
+  // 근거로 적은 쪽만 그림이어도 같다.
+  assert.deepEqual(results(text, '', '입주자 모집공고'), [[7_930_000, 'unreadable']]);
+  // 다른 쪽이 비어 있는 것은 이유가 되지 않는다.
+  assert.deepEqual(results(text, '입주자 모집공고', ''), [[7_930_000, 'missing']]);
+  const annex = { documentHash: 'b', pages: [{ number: 1, text: '' }] };
+  const status = (main) => checkBriefNumbers(brief(text), [...documents(main), annex])[0].status;
+  assert.equal(status('입주자 모집공고'), 'unreadable');
+  assert.equal(status('보증금 7,930,000'), 'found');
 });

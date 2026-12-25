@@ -12,7 +12,7 @@ import {
   HOUSING_MAX_REJECTIONS,
 } from '../../entities/housing-notices/lib/selectHousingQueue.ts';
 import { readDocumentText } from './document-files.mjs';
-import { checkFactNumbers, checkTableNumbers } from './fact-numbers.mjs';
+import { checkBriefNumbers, checkFactNumbers, checkTableNumbers } from './fact-numbers.mjs';
 import { createPublicationClient } from './publication-client.mjs';
 
 const directory = path.resolve(process.env.MYHOME_DATA_DIR || '.cache/myhome');
@@ -36,9 +36,17 @@ async function checkDetail(client, notice, detail) {
   const numbers = [
     ...checkFactNumbers(detail.facts, documents),
     ...checkTableNumbers(detail.sections, documents),
+    ...(detail.brief ? checkBriefNumbers(detail.brief, documents) : []),
   ];
-  const issues = numbers.filter(({ status }) => status !== 'found');
-  const quality = { checkedAt: new Date().toISOString(), total: numbers.length, issues };
+  // 스캔한 공고문처럼 글자가 없어 대조하지 못한 숫자는 틀린 것으로 세지 않는다.
+  const readable = numbers.filter(({ status }) => status !== 'unreadable');
+  const issues = readable.filter(({ status }) => status !== 'found');
+  const quality = {
+    checkedAt: new Date().toISOString(),
+    total: readable.length,
+    unreadable: numbers.length - readable.length,
+    issues,
+  };
   // 대조하는 사이 새로 게시된 상세에 예전 결과를 붙이지 않는다.
   const { error } = await client
     .from('housing_notice_details')
@@ -57,7 +65,7 @@ async function main() {
       client
         .from('housing_notice_details')
         .select(
-          'notice_slug, document_version, organized_at, facts:result->facts, sections:result->sections',
+          'notice_slug, document_version, organized_at, facts:result->facts, sections:result->sections, brief:result->brief',
         )
         .is('quality', null)
         .order('organized_at', { ascending: false })
@@ -89,12 +97,13 @@ async function main() {
     const notice = notices.get(detail.notice_slug);
     if (!notice || !currentHousingDetail(notice, detail)) continue;
     try {
-      const { total, issues } = await checkDetail(client, notice, detail);
+      const { total, unreadable, issues } = await checkDetail(client, notice, detail);
       const notes = issues.map(({ where, value, status, pages }) =>
         status === 'missing'
           ? `${where} ${value.toLocaleString('ko-KR')}: 원문에서 못 찾음`
           : `${where}: 근거 쪽이 아닌 ${pages.join(', ')}쪽에 있음`,
       );
+      if (unreadable) notes.push(`요약의 숫자 ${unreadable}개: 원문에 글자가 없어 확인 못 함`);
       checked.push([notice.slug, `${total - issues.length}/${total}`, notes.join('; ') || '-']);
     } catch (error) {
       checked.push([notice.slug, '-', `대조 실패: ${error.message}`]);
