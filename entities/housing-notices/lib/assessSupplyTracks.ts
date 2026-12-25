@@ -2,7 +2,7 @@ import { hasPartner } from '../../household-profiles/lib/hasPartner.ts';
 import type { HouseholdProfile } from '../../household-profiles/model/types';
 import { MarriageStatus } from '../../household-profiles/model/types.ts';
 import type { HousingFacts, SupplyTrack } from '../model/housingDetail';
-import { HousingTarget, TrackRequirement } from '../model/housingDetail.ts';
+import { HousingTarget, HousingTenure, TrackRequirement } from '../model/housingDetail.ts';
 import type { AssessmentItem, MissingCondition } from '../model/housingNotice';
 import { AssessmentKey } from '../model/housingNotice.ts';
 import { missingForTarget } from './assessHousehold.ts';
@@ -18,6 +18,7 @@ import {
 import { coverSmallHouseholds } from './coverSmallHouseholds.ts';
 import { koreanTime } from './housingApplicationPeriod.ts';
 import {
+  meetsInTrack,
   meetsRequirement,
   meetsTrack,
   openSelfChecks,
@@ -106,7 +107,9 @@ function assessTrack(
       case AssessmentKey.TOTAL_ASSETS:
         return hasNoTotalLimit(trackFacts.assets) ? [] : [item];
       case AssessmentKey.SUBSCRIPTION:
-        return [subscriptionItem(item, track)];
+        return [subscriptionItem(item, track, facts)];
+      case AssessmentKey.MARRIAGE:
+        return [marriageItem(item, track, met)];
       default:
         return [item];
     }
@@ -131,12 +134,11 @@ function verdictOf(
   const closesAt = koreanTime(track.closesAt ?? facts.application.closesAt, '23:59:59');
   if (closesAt !== null && now > closesAt) return TrackVerdict.CLOSED;
   if (met === false) return TrackVerdict.OTHER;
-  // 거주지에는 우선순위 지역도 있어 공고 전체를 비교할 때처럼 결과에 넣지 않는다.
-  const counted = items.filter(({ key }) => key !== AssessmentKey.RESIDENCE);
-  if (counted.some(({ status }) => status === INELIGIBLE)) return TrackVerdict.BLOCKED;
+  if (items.some(({ status }) => status === INELIGIBLE)) return TrackVerdict.BLOCKED;
   const isOpen =
     met === null ||
-    counted.some(({ status }) => status === UNKNOWN) ||
+    // 거주지는 우선순위 지역일 수도 있어 공고 전체 결과에서는 빼지만, 여기서는 확인하게 한다.
+    items.some(({ status }) => status === UNKNOWN) ||
     openSelfChecks(track, items, profile, asOf).length > 0;
   return isOpen ? TrackVerdict.CHECK : TrackVerdict.FITS;
 }
@@ -199,7 +201,7 @@ const coupleRequirements: TrackRequirement[] = [
   TrackRequirement.ENGAGED,
 ];
 
-/** 자녀처럼 다른 조건으로 해당하는 가구에는 혼인 기간을 보지 않는다. */
+/** 자녀로 해당하는 가구에는 혼인 기간을 보지 않는다. */
 function marriageRule(
   track: SupplyTrack,
   profile: HouseholdProfile,
@@ -208,14 +210,32 @@ function marriageRule(
   const { maxMarriageYears: maxYears } = track;
   if (maxYears === null) return null;
   const requirements = requirementsOf(track);
-  const met = requirements.filter((item) => meetsRequirement(item, profile, asOf, maxYears));
-  if (met.length && !met.some((item) => coupleRequirements.includes(item))) return null;
+  const isMet = requirements.some((item) => meetsInTrack(item, track, profile, asOf));
+  const isMetByMarriage = requirements.some(
+    (item) => coupleRequirements.includes(item) && meetsRequirement(item, profile, asOf, maxYears),
+  );
+  if (isMet && !isMetByMarriage) return null;
   return {
     maxYears,
     includesEngaged: requirements.includes(TrackRequirement.ENGAGED),
     unmarriedRequired: false,
   };
 }
+
+/** 자녀로 신청할 수도 있으면 혼인 기간이 지났다는 것만으로 부적합이라고 하지 않는다. */
+const marriageItem = (
+  item: AssessmentItem,
+  { maxMarriageYears }: SupplyTrack,
+  met: boolean | null,
+): AssessmentItem =>
+  item.status === INELIGIBLE && met === null
+    ? {
+        ...item,
+        ...unknown(
+          `혼인 ${maxMarriageYears}년이 지났어요. 6세 이하 자녀로 신청할 수 있는지 확인해 주세요`,
+        ),
+      }
+    : item;
 
 function subscriptionRule({ subscription }: SupplyTrack): HousingFacts['subscriptionAccount'] {
   if (!subscription) return { required: false, minPayments: null };
@@ -224,13 +244,18 @@ function subscriptionRule({ subscription }: SupplyTrack): HousingFacts['subscrip
   return { required: true, minPayments: payments ?? (months === null ? 0 : null) };
 }
 
-function subscriptionItem(item: AssessmentItem, track: SupplyTrack): AssessmentItem {
-  const { months = null, payments = null } = track.subscription ?? {};
+function subscriptionItem(
+  item: AssessmentItem,
+  { subscription }: SupplyTrack,
+  { tenure }: HousingFacts,
+): AssessmentItem {
+  const { months = null, payments = null } = subscription ?? {};
   const terms = [months && `${months}개월`, payments && `${payments}회`].filter(Boolean);
   const requirement = terms.length ? `${terms.join(' · ')} 이상` : '가입';
-  const canJoinLater = track.selfChecks.some((text) => /입주 전까지.*청약.*가입/.test(text));
+  // 기간과 횟수가 없는 임대는 입주 전까지만 가입하면 되는 곳이 많다.
+  const canJoinLater = tenure !== HousingTenure.SALE && months === null && payments === null;
   return item.status === INELIGIBLE && canJoinLater
-    ? { ...item, ...unknown('입주 전까지 청약통장에 가입해야 해요'), requirement }
+    ? { ...item, ...unknown('언제까지 가입해야 하는지 공고에서 확인해 주세요'), requirement }
     : { ...item, requirement };
 }
 
@@ -262,7 +287,7 @@ function targetItem(
     return [{ key, label, ...ineligible(`${names}만 신청할 수 있어요`), requirement }];
   const results = requirements.map((item) => ({
     item,
-    met: meetsRequirement(item, profile, asOf, track.maxMarriageYears),
+    met: meetsInTrack(item, track, profile, asOf),
   }));
   const mine = results.flatMap((result) => (result.met ? [result.item] : [])).join('·');
   if (met) return [{ key, label, ...eligible(`${mine} 대상`), requirement, mine }];
@@ -272,7 +297,12 @@ function targetItem(
         .filter((result) => result.met === null)
         .map(({ item }): MissingCondition | undefined => {
           const target = targetOf[item];
-          return target && missingForTarget(target, facts, profile, asOf, true);
+          const answer = target && missingForTarget(target, facts, profile, asOf, true);
+          if (answer || item !== TrackRequirement.NEWLYWED) return answer;
+          // 혼인 기간이 지난 부부는 자녀를 답하면 정해질 수 있다.
+          return profile.marriage_status === MarriageStatus.MARRIED
+            ? missingForTarget(HousingTarget.NEWBORN, facts, profile, asOf, true)
+            : undefined;
         })
         .find(Boolean);
   const subject = mine ? track.name : names;

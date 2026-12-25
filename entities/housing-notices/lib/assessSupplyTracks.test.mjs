@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { assessSupplyTracks } from './assessSupplyTracks.ts';
+import { rent21681, rent21693, rent21698, sale1534, sh315316 } from './supplyTracks.fixture.mjs';
 
 const asOf = '2026-12-25';
 const now = Date.parse('2026-12-25T12:00:00+09:00');
@@ -328,16 +329,6 @@ test('the savings account is judged by payments', () => {
   );
 });
 
-test('an account that can be opened before moving in does not block a track', () => {
-  const later = track('청년 계층', {
-    subscription: { months: null, payments: null },
-    selfChecks: ['입주 전까지 주택청약종합저축 가입을 증명해야 해요'],
-  });
-  const none = youth({ hasHousingSubscription: false, subscriptionPayments: null });
-  assert.equal(one(later, none).verdict, 'check');
-  assert.equal(one({ ...later, selfChecks: [] }, none).verdict, 'blocked');
-});
-
 test('a higher car limit for families with children is not ruled out', () => {
   const car = { hasVehicle: true, vehicleValueKrw: 47_000_000 };
   assert.equal(one(newlywedTrack, couple(car)).verdict, 'blocked');
@@ -422,4 +413,143 @@ test('missing labels and missing conditions are left to check', () => {
     one({ ...largeTrack, selfChecks: ['과천시에 거주해야 해요'] }, couple()).verdict,
     'check',
   );
+});
+
+// 게시된 자료 그대로의 값으로 확인한다.
+const real = ({ facts: notice, tracks: list }, profile) =>
+  verdicts(assess(profile, list, now, notice));
+const oneOf = ({ facts: notice, tracks: list }, name, profile) =>
+  assess(profile, list, now, notice).find(({ track: { name: other } }) => other === name);
+const seoul = {
+  applicant_residence_province: '서울특별시',
+  applicant_residence_district: '강남구',
+};
+const suwon = { applicant_residence_province: '경기도', applicant_residence_district: '수원시' };
+const gwacheon = { applicant_residence_province: '경기도', applicant_residence_district: '과천시' };
+const busan = {
+  applicant_residence_province: '부산광역시',
+  applicant_residence_district: '해운대구',
+};
+
+test('published tracks keep their verdicts for a childless couple', () => {
+  assert.deepEqual(real(sale1534, couple()), {
+    '신혼부부 특별공급': 'fits',
+    일반공급: 'fits',
+    '생애최초 특별공급': 'check',
+    '사전청약 당첨자': 'closed',
+    '신생아 특별공급': 'other',
+  });
+  assert.deepEqual(real(rent21693, couple({}, seoul)), {
+    '신혼부부·한부모가족 계층': 'fits',
+    '대학생 계층': 'other',
+    '청년 계층': 'other',
+    '고령자 계층': 'other',
+    '주거급여수급자 계층': 'other',
+  });
+  assert.deepEqual(real(sh315316, couple({}, seoul)), {
+    '신혼부부·예비신혼부부·한부모가족': 'fits',
+    대학생: 'other',
+    청년: 'other',
+    고령자: 'other',
+    주거급여수급자: 'other',
+  });
+  assert.deepEqual(real(rent21681, couple({}, gwacheon)), {
+    일반공급: 'fits',
+    우선공급: 'check',
+    '우선공급(주거약자용)': 'check',
+    '일반공급(주거약자용)': 'check',
+  });
+  assert.deepEqual(real(rent21698, couple({}, suwon)), {
+    '신혼부부·한부모가족': 'fits',
+    '신혼부부·한부모가족(주거약자용)': 'check',
+  });
+});
+
+test('three people without the birth bonus do not fit the limit for two', () => {
+  const three = (conditions) =>
+    oneOf(
+      rent21698,
+      '신혼부부·한부모가족',
+      couple({ children: [{ bornOn: '2021-05' }], ...conditions }, { ...suwon, household_size: 3 }),
+    ).verdict;
+  assert.equal(three({ assessedHouseholdIncomeKrw: 10_400_000 }), 'check');
+  assert.equal(three({ assessedHouseholdIncomeKrw: 8_800_000, dualIncome: false }), 'check');
+  assert.equal(three({ assessedHouseholdIncomeKrw: 9_800_000 }), 'fits');
+});
+
+test('living outside the listed regions is left to check, never blocked', () => {
+  for (const [notice, name] of [
+    [sale1534, '신혼부부 특별공급'],
+    [sale1534, '일반공급'],
+    [rent21693, '신혼부부·한부모가족 계층'],
+    [rent21681, '일반공급'],
+    [rent21698, '신혼부부·한부모가족'],
+    [sh315316, '신혼부부·예비신혼부부·한부모가족'],
+  ]) {
+    const result = oneOf(notice, name, couple({}, busan));
+    assert.equal(result.verdict, 'check', name);
+    assert.equal(itemOf(result, 'residence').status, '확인 필요');
+  }
+});
+
+const newlywedTracks = [
+  [rent21693, '신혼부부·한부모가족 계층', seoul],
+  [rent21681, '일반공급', gwacheon],
+  [sale1534, '신혼부부 특별공급', {}],
+  [rent21698, '신혼부부·한부모가족', suwon],
+  [sh315316, '신혼부부·예비신혼부부·한부모가족', seoul],
+];
+const marriedLong = (children, home, conditions = {}) =>
+  couple(
+    { children, ...conditions },
+    { ...home, marriage_registered_on: '2017-12-01', household_size: 2 + (children?.length ?? 0) },
+  );
+
+test('a young child may open a newlywed track after seven years of marriage', () => {
+  const verdictsOf = (...args) =>
+    newlywedTracks.map(
+      ([notice, name, home]) => oneOf(notice, name, marriedLong(args[0], home, args[1])).verdict,
+    );
+  // rent-21698과 sh-315316만 신혼부부도 6세 이하 자녀가 있으면 된다고 적었다.
+  assert.deepEqual(verdictsOf([{ bornOn: '2020-03' }]), [
+    'check',
+    'check',
+    'check',
+    'fits',
+    'fits',
+  ]);
+  assert.deepEqual(verdictsOf([{ bornOn: null }]), Array(5).fill('check'));
+  assert.deepEqual(verdictsOf(null), Array(5).fill('check'));
+  assert.deepEqual(verdictsOf([{ bornOn: '2018-03' }]), Array(5).fill('other'));
+  assert.deepEqual(verdictsOf([]), Array(5).fill('other'));
+  assert.equal(verdictsOf([], { pregnant: true }).includes('other'), false);
+});
+
+test('a child does not make a single person a newlywed', () => {
+  const parent = { ...youth({ children: [{ bornOn: '2022-03' }] }), ...suwon, household_size: 2 };
+  assert.equal(oneOf(rent21698, '신혼부부·한부모가족', parent).verdict, 'check');
+});
+
+test('a marriage over the limit is not blocked while a child may count', () => {
+  // sh-315160처럼 신혼부부만 받는 공고
+  const only = { ...facts, targetGroups: ['신혼부부', '예비신혼부부'] };
+  const item = { ...newlywedTrack, requiresAny: ['신혼부부', '예비신혼부부'] };
+  const result = one(item, marriedLong([{ bornOn: '2020-03' }]), only);
+  assert.equal(result.verdict, 'check');
+  assert.equal(itemOf(result, 'marriage').status, '확인 필요');
+});
+
+test('a missing account only blocks a sale', () => {
+  const none = { hasHousingSubscription: false, subscriptionPayments: null };
+  for (const [notice, name, home] of newlywedTracks) {
+    const isSale = notice === sale1534;
+    const result = oneOf(notice, name, couple(none, home));
+    assert.equal(result.verdict, isSale ? 'blocked' : 'check', name);
+    assert.equal(itemOf(result, 'subscription').status, isSale ? '부적합' : '확인 필요');
+  }
+  assert.equal(oneOf(sale1534, '일반공급', couple(none)).verdict, 'blocked');
+  assert.equal(oneOf(rent21693, '청년 계층', youth(none)).verdict, 'check');
+  // 납입 횟수를 적은 임대는 지금 통장이 있어야 한다.
+  const counted = { ...rent21693.tracks[2], subscription: { months: 6, payments: 6 } };
+  assert.equal(one(counted, couple(none), rent21693.facts).verdict, 'blocked');
 });

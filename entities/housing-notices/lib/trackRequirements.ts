@@ -102,6 +102,36 @@ export function meetsRequirement(
   }
 }
 
+/** '혼인 7년 이내이거나 6세 이하 자녀'처럼 신혼부부의 다른 조건으로 자녀를 적은 문장 */
+const CHILD_INSTEAD = /혼인.*\d+년 이내(?:이거나|\s*또는).*(?<!\d)6세 이하.*자녀/;
+
+/**
+ * 유형에 적힌 말까지 보고 가구 조건에 맞는지 정한다. 혼인 기간이 지난 부부도 6세 이하 자녀가 있으면
+ * 받는 공고가 많다. 유형이 그렇게 적었으면 해당하고, 적지 않았으면 해당하지 않는다고 하지 않는다.
+ */
+export function meetsInTrack(
+  requirement: TrackRequirement,
+  track: Pick<SupplyTrack, 'maxMarriageYears' | 'selfChecks'>,
+  profile: HouseholdProfile,
+  asOf: string,
+): boolean | null {
+  const { maxMarriageYears, selfChecks } = track;
+  const met = meetsRequirement(requirement, profile, asOf, maxMarriageYears);
+  if (
+    requirement !== NEWLYWED ||
+    met ||
+    maxMarriageYears === null ||
+    profile.marriage_status !== MarriageStatus.MARRIED
+  )
+    return met;
+  const hasChild = meetsRequirement(CHILD_UNDER_7, profile, asOf, null);
+  if (hasChild === false) return met;
+  const isStated = selfChecks.some(
+    (text) => !text.startsWith('한부모가족은') && CHILD_INSTEAD.test(text),
+  );
+  return hasChild && isStated ? true : null;
+}
+
 /** 이름에 적힌 자격과 그것을 나타내는 가구 조건. 우리가 확인할 수 없으면 null */
 const nameQualifications: [RegExp, TrackRequirement | null][] = [
   [/다자녀/, TWO_MINORS],
@@ -133,14 +163,12 @@ function meetsName(name: string, requirements: TrackRequirement[], profile: Hous
 
 /** 이 유형의 가구 조건에 해당하는지. 하나라도 맞으면 되고, 가구 조건이 없으면 true */
 export function meetsTrack(
-  track: Pick<SupplyTrack, 'name' | 'requiresAny' | 'maxMarriageYears'>,
+  track: Pick<SupplyTrack, 'name' | 'requiresAny' | 'maxMarriageYears' | 'selfChecks'>,
   profile: HouseholdProfile,
   asOf: string,
 ): boolean | null {
   const requirements = requirementsOf(track);
-  const met = requirements.map((requirement) =>
-    meetsRequirement(requirement, profile, asOf, track.maxMarriageYears),
-  );
+  const met = requirements.map((requirement) => meetsInTrack(requirement, track, profile, asOf));
   if (met.length && met.every((result) => result === false)) return false;
   const isMet = !met.length || met.includes(true);
   const named = meetsName(track.name, requirements, profile);
