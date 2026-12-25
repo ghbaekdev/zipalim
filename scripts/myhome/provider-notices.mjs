@@ -595,6 +595,44 @@ export function sameRecruitment(first, second) {
   return first.kind === second.kind && recruitmentTitle(first) === recruitmentTitle(second);
 }
 
+/** 마이홈 포털의 공고 화면 주소 */
+export function portalReference(notice) {
+  const [slug] = [notice.slug, ...(notice.aliases ?? []).map((alias) => alias.slug)].filter(
+    (value) => /^(rent|sale)-\d+$/u.test(value),
+  );
+  if (!slug) return undefined;
+  const [kind, id] = slug.split('-');
+  const page = kind === 'rent' ? 'selectRsdtRcritNtcDetailView' : 'selectLttotHouseDetailView';
+  return `https://www.myhome.go.kr/hws/portal/sch/${page}.do?pblancId=${id}`;
+}
+
+/**
+ * 마이홈에 정정공고가 따로 올라온 원공고. 기관·공고일·제목이 같은 공고가 하나일 때만 찾는다.
+ * LH처럼 기관 화면을 직접 읽는 공고는 정정본을 거기서 찾으므로 뺀다.
+ */
+function separateCorrections(notices) {
+  const isCorrection = ({ title }) => /^\s*\[정정\s*(?:공고)?\]/u.test(title);
+  const listed = notices.filter(
+    ({ officialSource, officialUrl, duplicateOf, pdfStatus }) =>
+      !officialSource &&
+      !documentProvider(officialUrl) &&
+      !duplicateOf &&
+      pdfStatus !== 'cancelled',
+  );
+  const pairs = new Map();
+  for (const correction of listed.filter(isCorrection)) {
+    const same = listed.filter(
+      (notice) =>
+        notice !== correction &&
+        notice.supplier === correction.supplier &&
+        notice.announceDate === correction.announceDate &&
+        sameRecruitment(notice, correction),
+    );
+    if (same.length === 1 && !isCorrection(same[0])) pairs.set(correction.slug, same[0]);
+  }
+  return pairs;
+}
+
 export function mergeNotices(previous, myhome, official) {
   const catalog = new Map(previous.map((notice) => [notice.slug, notice]));
   const identities = new Map();
@@ -708,9 +746,14 @@ export function mergeNotices(previous, myhome, official) {
         : !notice.officialSource &&
           matches(notice).find((other) => other.officialSource && sameRecruitment(notice, other));
     if (primary) return { ...notice, duplicateOf: primary.slug };
-    const current = notice.duplicateOf ? { ...notice, duplicateOf: undefined } : notice;
-    return current;
+    return notice.duplicateOf || notice.correctedNoticeUrl
+      ? { ...notice, duplicateOf: undefined, correctedNoticeUrl: undefined }
+      : notice;
   });
+  for (const [slug, original] of separateCorrections(merged)) {
+    original.duplicateOf = slug;
+    merged.find((notice) => notice.slug === slug).correctedNoticeUrl = portalReference(original);
+  }
   const bySlug = new Map(merged.map((notice) => [notice.slug, notice]));
   for (const notice of merged) {
     const owner = bySlug.get(notice.duplicateOf);

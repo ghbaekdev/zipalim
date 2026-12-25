@@ -9,7 +9,7 @@ import { housingDocuments } from '../../entities/housing-notices/lib/housingDocu
 import { processPdf } from './document-files.mjs';
 import { consolidateLhCorrections, discoverLhPdf } from './lh-corrections.mjs';
 import { syncDocument } from './official-documents.mjs';
-import { documentCandidates, documentReport, sync } from './sync.mjs';
+import { documentCandidates, documentReport, searchStart, sync } from './sync.mjs';
 
 test('SH and GH use the shared PDF and spreadsheet cache with their official attachment links', async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'myhome-sync-test-'));
@@ -89,6 +89,19 @@ test('PDF discovery follows the actual correction ID and ignores the static noti
     pdfUrl: 'https://apply.lh.or.kr/lhapply/lhFile.do?fileid=123',
   });
   assert.equal(discoverLhPdf(url, html.replace("'02'", "'01'")).correctionUrl, null);
+});
+
+test('LH lists of homes and prices for sale are annexes', () => {
+  const html = `
+    <a href="javascript:fileDownLoad('1');">매입임대잔여주택일반매각공고문(2026.06.10.).pdf</a>
+    <a href="javascript:fileDownLoad('2');">붙임1_공급대상및공급가격(2026.06.10.기준).pdf</a>
+    <a href="javascript:fileDownLoad('3');">붙임2_주택상태확인서,위임장.pdf</a>`;
+  const { pdfUrl, annexes } = discoverLhPdf('https://apply.lh.or.kr/a.do?panId=1', html);
+  assert.match(pdfUrl, /fileid=1$/);
+  assert.deepEqual(
+    annexes.map(({ title }) => title),
+    ['붙임1_공급대상및공급가격(2026.06.10.기준).pdf'],
+  );
 });
 
 test('parses identical PDF bytes once and parses a replacement at the same URL', async () => {
@@ -491,6 +504,81 @@ test('downloads documents only for target notices that were not checked today', 
       .sort(),
     ['failed', 'new', 'retry', 'uncounted', 'yesterday'],
   );
+});
+
+test('an open notice older than the search range is still checked', () => {
+  const now = new Date('2026-12-25T14:00:00+09:00');
+  const notice = (slug, fields) => ({
+    slug,
+    kind: '분양',
+    regions: ['경상북도 구미시'],
+    announceDate: '2026-06-09',
+    startsOn: null,
+    endsOn: '2027-05-31',
+    pdfStatus: 'pending',
+    ...fields,
+  });
+  const notices = [
+    notice('old'),
+    notice('closed', { endsOn: '2026-12-24' }),
+    // 조회 범위 안인데 나오지 않은 공고는 내려갔을 수 있다
+    notice('gone', { announceDate: '2026-07-01' }),
+  ];
+  assert.equal(searchStart(now), '2026-07-01');
+  assert.deepEqual(
+    documentCandidates(notices, new Set(), now).map(({ slug }) => slug),
+    ['old'],
+  );
+});
+
+test('a separate Myhome correction carries the original document', async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'myhome-sync-test-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const page = (id) =>
+    `https://www.myhome.go.kr/hws/portal/sch/selectLttotHouseDetailView.do?pblancId=${id}`;
+  const file = (id) =>
+    `https://www.myhome.go.kr/hws/com/fms/cvplFileDownload.do?atchFileId=${id}&fileSn=1`;
+  const hashes = {};
+  for (const id of ['aaa', 'bbb']) {
+    const bytes = Buffer.from(`%PDF-${id}`);
+    hashes[id] = createHash('sha256').update(bytes).digest('hex');
+    const dir = path.join(directory, 'pdfs', hashes[id]);
+    await mkdir(dir, { recursive: true });
+    await writeFile(
+      path.join(dir, 'text.json'),
+      JSON.stringify({ pageCount: 3, textPages: 3, pages: [] }),
+    );
+    await writeFile(path.join(dir, 'original.pdf'), bytes);
+  }
+  let originalFails = false;
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const url = String(input);
+    if (url === page(1525))
+      return new Response(
+        `<a onclick="fnDownFile('aaa', '1')" href="javascript:fnDownFile('aaa', '1')">(공고문)입주자 모집 공고문(정정).pdf</a>`,
+      );
+    if (url === page(1443) && originalFails) return new Response('', { status: 500 });
+    if (url === page(1443))
+      return new Response(
+        `<a href="javascript:fnDownFile('bbb', '1')">(공고문)입주자 모집 공고문.pdf</a>`,
+      );
+    if (url === file('aaa')) return new Response(Buffer.from('%PDF-aaa'));
+    if (url === file('bbb')) return new Response(Buffer.from('%PDF-bbb'));
+    assert.fail(`Unexpected address: ${url}`);
+  });
+  const notice = { slug: 'sale-1525', officialUrl: page(1525), correctedNoticeUrl: page(1443) };
+  const result = await syncDocument(notice, directory);
+  assert.equal(result.pdfHash, hashes.aaa);
+  assert.equal(result.pdfOriginalPending, false);
+  assert.equal(result.pdfAnnexPending, false);
+  assert.deepEqual(result.pdfAnnexes, [
+    { title: '정정 전 공식 공고문', pdfUrl: file('bbb'), pdfHash: hashes.bbb, pageCount: 3 },
+  ]);
+  // 원공고를 모르거나 받지 못하면 지금처럼 보류한다
+  const alone = await syncDocument({ ...notice, correctedNoticeUrl: undefined }, directory);
+  assert.equal(alone.pdfOriginalPending, true);
+  originalFails = true;
+  assert.equal((await syncDocument(notice, directory)).pdfOriginalPending, true);
 });
 
 test('checks sale notices outside the capital area after the others', () => {

@@ -470,3 +470,57 @@ test('SH keeps one item when the same public youth safe housing round is on both
     );
   assert.equal(first.find(({ slug }) => slug === 'soco-3').pdfStatus, 'pending');
 });
+
+test('a correction posted as a separate Myhome notice replaces its original', () => {
+  const portal = (id) =>
+    `https://www.myhome.go.kr/hws/portal/sch/selectLttotHouseDetailView.do?pblancId=${id}`;
+  const notice = (id, title, fields) => ({
+    slug: `sale-${id}`,
+    kind: '분양',
+    title,
+    supplier: '광주광역시도시공사',
+    regions: ['광주광역시 광산구'],
+    announceDate: '2026-07-08',
+    startsOn: '2026-07-08',
+    endsOn: '2027-12-31',
+    officialUrl: `https://www.gmcc.co.kr/board.es?list_no=${id}`,
+    noticeStatus: '',
+    ...fields,
+  });
+  const title = '선운지구다사로움 잔여세대 (선착순) 입주자 모집공고';
+  const original = notice(1443, title);
+  const corrected = notice(1525, `[정정공고]${title}`);
+  const merge = (...notices) =>
+    new Map(mergeNotices([], notices, []).notices.map((item) => [item.slug, item]));
+
+  const merged = merge(original, corrected);
+  assert.equal(merged.get('sale-1443').duplicateOf, 'sale-1525');
+  assert.equal(merged.get('sale-1525').duplicateOf, undefined);
+  assert.equal(merged.get('sale-1525').correctedNoticeUrl, portal(1443));
+  assert.deepEqual(
+    merged.get('sale-1525').aliases.map(({ slug }) => slug),
+    ['sale-1443'],
+  );
+  // 다음 수집에서도 그대로다
+  const again = new Map(
+    mergeNotices([...merged.values()], [original, corrected], []).notices.map((item) => [
+      item.slug,
+      item,
+    ]),
+  );
+  assert.equal(again.get('sale-1443').duplicateOf, 'sale-1525');
+  assert.equal(again.get('sale-1525').duplicateOf, undefined);
+
+  // 다른 날이나 다른 기관의 공고, 원공고를 하나로 고를 수 없는 경우는 잇지 않는다
+  for (const others of [
+    [notice(1443, title, { announceDate: '2026-06-01' })],
+    [notice(1443, title, { supplier: '다른 공사' })],
+    [original, notice(1444, title)],
+    // LH 정정은 LH 화면의 정정 연결이 맡는다
+    [notice(1443, title, { officialUrl: 'https://apply.lh.or.kr/lhapply/a.do?panId=1' })],
+  ]) {
+    const kept = merge(...others, corrected);
+    assert.ok([...kept.values()].every(({ duplicateOf }) => !duplicateOf));
+    assert.equal(kept.get('sale-1525').correctedNoticeUrl, undefined);
+  }
+});

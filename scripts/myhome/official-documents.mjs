@@ -1,7 +1,7 @@
 import { readAttachment, verifyAttachment } from './document-files.mjs';
 import { correctionPending, discoverLhPdf, lhPanId, lhRevision } from './lh-corrections.mjs';
 import { discoverBoardPdf, documentProvider, fetchDocument } from './provider-documents.mjs';
-import { readLhApplicationStart } from './provider-notices.mjs';
+import { portalReference, readLhApplicationStart } from './provider-notices.mjs';
 
 const HWP_ONLY = 'HWP 공고문만 있어요.';
 const HWP_UNCONVERTED = 'HWP 공고문을 PDF로 바꾸지 못했어요.';
@@ -76,6 +76,31 @@ async function loadLhDocument(notice, originalUrl) {
   };
 }
 
+/** 정정본만 있는 게시글에, 따로 올라온 원공고의 공고문을 붙인다. 찾지 못하면 그대로 보류한다. */
+async function withSeparateOriginal(attachment, url) {
+  const provider = documentProvider(url);
+  if (!attachment.missingOriginal || !attachment.pdfUrl || !provider) return attachment;
+  try {
+    const original = discoverBoardPdf(
+      url,
+      await (await fetchDocument(url, provider)).text(),
+      provider,
+    );
+    if (!original.pdfUrl || original.revisionLabel) return attachment;
+    return {
+      ...attachment,
+      missingOriginal: false,
+      annexes: [
+        ...(attachment.annexes ?? []),
+        { title: '정정 전 공식 공고문', pdfUrl: original.pdfUrl, referer: url },
+      ],
+    };
+  } catch (error) {
+    console.warn(`원공고 공고문 조회 실패: ${error.message}`);
+    return attachment;
+  }
+}
+
 async function loadBoardDocument(notice, provider, originalUrl) {
   const detail = notice.detailUrl?.replace(/^http:/, 'https:');
   const pages = new Set([...(documentProvider(detail) === provider ? [detail] : []), originalUrl]);
@@ -101,7 +126,11 @@ async function loadBoardDocument(notice, provider, originalUrl) {
           return { officialUrl, attachment: { ...attachment, pdfUrl: firstUrl, pdfBytes: first } };
         }
       }
-      if (attachment.pdfUrl || attachment.revisionLabel) return { officialUrl, attachment };
+      if (attachment.pdfUrl || attachment.revisionLabel)
+        return {
+          officialUrl,
+          attachment: await withSeparateOriginal(attachment, notice.correctedNoticeUrl),
+        };
     } catch (error) {
       failed = error;
     }
@@ -111,16 +140,6 @@ async function loadBoardDocument(notice, provider, originalUrl) {
     officialUrl: originalUrl,
     attachment: { pdfUrl: null, hwpOnly: Boolean(hwpFiles), hwpFiles },
   };
-}
-
-function portalReference(notice) {
-  const [slug] = [notice.slug, ...(notice.aliases ?? []).map((alias) => alias.slug)].filter(
-    (value) => /^(rent|sale)-\d+$/u.test(value),
-  );
-  if (!slug) return undefined;
-  const [kind, id] = slug.split('-');
-  const page = kind === 'rent' ? 'selectRsdtRcritNtcDetailView' : 'selectLttotHouseDetailView';
-  return `https://www.myhome.go.kr/hws/portal/sch/${page}.do?pblancId=${id}`;
 }
 
 async function loadOfficialDocument(notice) {
