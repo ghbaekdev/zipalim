@@ -36,6 +36,8 @@ type Props = {
   documents: HousingDocument[];
   /** 우리가 묻지 않아 직접 확인할 조건. 맞지 않는 공고에서는 보여주지 않는다. */
   selfChecks: HousingBrief['selfChecks'];
+  /** 내 소득으로 정한 금액 구간의 이름. 금액이 소득으로 갈리지 않거나 정하지 못했으면 null */
+  priceTierLabel: string | null;
   /** 항목의 원문 위치를 모를 때 여는 공고문. 공고문도 없으면 null */
   noticeHref: string | null;
   alertControl?: ReactNode;
@@ -80,6 +82,7 @@ export default function MatchResultCard({
   sources,
   documents,
   selfChecks,
+  priceTierLabel,
   noticeHref,
   alertControl,
   warning,
@@ -87,6 +90,7 @@ export default function MatchResultCard({
   const { tone, title, description, action, items, region } = matchSummary(assessment, {
     upcoming,
     hasSelfChecks: selfChecks.length > 0,
+    priceTierLabel,
   });
 
   function sourceHref({ key }: AssessmentItem) {

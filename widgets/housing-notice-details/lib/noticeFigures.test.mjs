@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { placesInTier } from '../../../entities/housing-notices/lib/mergeTieredUnits.ts';
 import { homeUnit, noticeFigures } from './noticeFigures.ts';
 
 const unit = (fields = {}) => ({
@@ -164,4 +165,41 @@ test('모집 칸과 면적별 줄은 집을 같은 단위로 센다', () => {
   assert.equal(recruit('분양'), `모집 55${homeUnit('분양')}`);
   assert.equal(recruit('월세'), `모집 55${homeUnit('월세')}`);
   assert.deepEqual([homeUnit('분양'), homeUnit('전세'), homeUnit('월세')], ['세대', '호', '호']);
+});
+
+test('내 구간이 정해지면 그 구간의 금액만 쓰고, 모르면 공고 전체의 금액으로 채우지 않는다', () => {
+  const low = '소득 80% 이하 · 시중시세 70%';
+  const high = '소득 80% 초과 · 시중시세 80%';
+  const row = (supplyType, depositKrw, monthlyRentKrw) =>
+    unit({ supplyType, depositKrw, monthlyRentKrw, count: 1 });
+  const notice = facts({
+    tenure: '전세',
+    recruitUnits: 2,
+    costs: costs({ depositMinKrw: 87_867_000, monthlyRentMinKrw: 100_420 }),
+  });
+  const mine = (...deposits) =>
+    texts(
+      notice,
+      placesInTier(
+        [
+          place([
+            row(low, 87_867_000, 100_420),
+            row(low, 277_446_000, 309_950),
+            row(high, deposits[0], 112_190),
+            row(high, deposits[1], 347_110),
+          ]),
+        ],
+        high,
+      ),
+      null,
+    );
+  assert.deepEqual(mine(100_420_000, 317_081_000), [
+    '전세금 1억 42만원부터',
+    '월세 11만 2,190원부터',
+    '면적 46㎡',
+    '모집 2호',
+  ]);
+  // lh-2015122300021157에 실제로 저장된 가장 낮은 초과 금액
+  assert.equal(mine(100_419_000, 317_081_000)[0], '전세금 1억 41만 9,000원부터');
+  assert.equal(mine(null, null)[0], '월세 11만 2,190원부터');
 });

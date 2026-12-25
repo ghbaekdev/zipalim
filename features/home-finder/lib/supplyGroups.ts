@@ -85,6 +85,10 @@ export function onlyTiers(home: FinderHome, names: string[]): FinderHome {
   };
 }
 
+/** 고른 구간의 금액으로 바꾼 집. null이면 '둘 다' */
+export const homesInTier = (homes: FinderHome[], supplyType: string | null): FinderHome[] =>
+  supplyType === null ? homes : homes.map((home) => onlyTiers(home, [supplyType]));
+
 const noRules: TargetRules = { marriage: null, ageRange: null };
 
 /** 저장한 조건으로 신청할 묶음을 하나로 정할 수 있을 때만 돌려준다. */

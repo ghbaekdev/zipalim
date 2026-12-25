@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { mergeTieredUnits, totalUnits } from './mergeTieredUnits.ts';
+import { mergeTieredUnits, placesInTier, totalUnits } from './mergeTieredUnits.ts';
 
 const LOW = '소득 80% 이하 · 시중시세 70%';
 const HIGH = '소득 80% 초과 · 시중시세 80%';
@@ -103,4 +103,18 @@ test('합계는 호수를 모두 알고 모집 호수를 넘지 않을 때만 �
   assert.equal(totalUnits(places(100, null), 153), null);
   assert.equal(totalUnits(places(153, 153), 153), null);
   assert.equal(totalUnits([], 153), null);
+});
+
+test('한 구간의 줄만 남기면 집 수와 그 구간의 최대 전환 금액이 그대로다', () => {
+  const locations = [
+    place([
+      unit(LOW, { maxDepositKrw: 300_000_000 }),
+      unit(HIGH, { depositKrw: 317_081_000, maxDepositKrw: 340_000_000 }),
+    ]),
+  ];
+  const [{ units }] = placesInTier(locations, HIGH);
+  assert.equal(units.length, mergeTieredUnits(locations)[0].units.length);
+  assert.deepEqual(units, [
+    { ...unit(HIGH, { depositKrw: 317_081_000, maxDepositKrw: 340_000_000 }), tiers: [] },
+  ]);
 });

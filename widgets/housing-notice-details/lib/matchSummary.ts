@@ -53,6 +53,8 @@ type SummaryOptions = {
   upcoming: boolean;
   /** 우리가 묻지 않아 직접 확인할 조건이 있는지. 항목 수에는 넣지 않는다. */
   hasSelfChecks: boolean;
+  /** 내 소득으로 정한 금액 구간의 이름. 정하지 못했으면 비운다. */
+  priceTierLabel?: string | null;
 };
 
 /** 지역을 뺀 항목으로 결론 하나와 버튼 하나를 정한다. */
@@ -61,7 +63,20 @@ export function matchSummary(assessment: HousingAssessment, options: SummaryOpti
   const items = assessment.items
     .filter(({ key }) => key !== AssessmentKey.REGION)
     .sort((a, b) => rank(a) - rank(b));
-  return { ...conclude(items, options), items, region };
+  const conclusion = conclude(items, options);
+  return {
+    ...conclusion,
+    description: withPriceTier(conclusion, options.priceTierLabel ?? null),
+    items,
+    region,
+  };
+}
+
+/** 금액 구간은 자격과 다르다. 맞지 않는 까닭으로 읽히지 않게 그때는 뺀다. */
+function withPriceTier({ tone, description }: Conclusion, label: string | null) {
+  if (label === null || tone === MatchTone.BLOCKED) return description;
+  const name = label.includes('소득') ? label : `소득 ${label}`;
+  return `${description} 금액은 ${name} 기준이에요.`;
 }
 
 function conclude(

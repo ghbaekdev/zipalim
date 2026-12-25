@@ -17,7 +17,12 @@ import { HousingTenure } from '../../../entities/housing-notices/model/housingDe
 const MANY_PLACES = 5;
 
 /** 머리에 보여줄 핵심 숫자. 모르는 값의 칸은 빼고, 금액을 아는 집이 없으면 금액 칸도 뺀다. */
-export function noticeFigures(facts: HousingFacts, places: NoticePlace[]): Figure[] {
+export function noticeFigures(
+  facts: HousingFacts,
+  places: NoticePlace[],
+  /** 집에 적힌 임대 금액을 모를 때 쓸 공고 전체의 금액. 한 구간의 집만 넘기면 null */
+  rentCosts: HousingFacts['costs'] | null = facts.costs,
+): Figure[] {
   const { tenure, costs } = facts;
   const units = places.flatMap((place) => place.units);
   const isSale = tenure === HousingTenure.SALE;
@@ -33,16 +38,16 @@ export function noticeFigures(facts: HousingFacts, places: NoticePlace[]): Figur
           label: tenure === HousingTenure.JEONSE ? '전세금' : '보증금',
           value: amountText(
             units.flatMap((unit) => unitAmounts(unit, 'depositKrw')),
-            costs.depositMinKrw,
-            costs.depositMaxKrw,
+            rentCosts?.depositMinKrw,
+            rentCosts?.depositMaxKrw,
           ),
         },
         {
           label: '월세',
           value: rentText(
             units.flatMap((unit) => unitAmounts(unit, 'monthlyRentKrw')),
-            costs.monthlyRentMinKrw,
-            costs.monthlyRentMaxKrw,
+            rentCosts?.monthlyRentMinKrw,
+            rentCosts?.monthlyRentMaxKrw,
           ),
         },
       ];

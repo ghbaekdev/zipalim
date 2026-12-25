@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react';
 
+import type { MyPriceTier } from '@/entities/housing-notices/lib/myPriceTier';
+
 import { focusHeading } from '@/shared/lib/focusHeading';
 import { trackEvent } from '@/shared/lib/trackEvent';
 
@@ -10,8 +12,8 @@ import { budgetView } from '../lib/budgetView';
 import { filterHomes, sortHomes, sortMineFirst, sortOptions } from '../lib/filterHomes';
 import { budgetText, parseBudget } from '../lib/parseBudget';
 import { cheapestHint, suggestChanges } from '../lib/suggestChanges';
-import { groupHomes, moveInOf, supplyNames } from '../lib/supplyGroups';
-import type { FinderPlan, HomeFilters, HomePreference, PriceBasis } from './homeFinder';
+import { groupHomes, homesInTier, moveInOf, supplyNames } from '../lib/supplyGroups';
+import type { FinderHome, FinderPlan, HomeFilters, HomePreference, PriceBasis } from './homeFinder';
 import { ChangeKind, FinderMode, HOME_FINDER_SECTION, HomeSort, MoveIn } from './homeFinder';
 
 const FIRST_COUNT = 3;
@@ -37,11 +39,16 @@ type Options = {
   /** 처음 골라 둘 유형 묶음 */
   mineId: string | null;
   preference: HomePreference;
+  /** 금액 구간을 고르는 공고인지 */
+  hasTiers: boolean;
+  /** 처음 골라 둘 금액 구간 */
+  mineTier: MyPriceTier | null;
 };
 
 /** 입력한 예산과 조건은 이 화면에만 있고 서버로 보내거나 저장하지 않는다. */
-export function useHomeFinder({ plan, basis, mineId, preference }: Options) {
+export function useHomeFinder({ plan, basis, mineId, preference, hasTiers, mineTier }: Options) {
   const [groupId, setGroupId] = useState(mineId);
+  const [tier, setTier] = useState(mineTier?.supplyType ?? null);
   const [text, setText] = useState('');
   const [areaId, setAreaId] = useState<string | null>(null);
   const [regions, setRegions] = useState<string[]>([]);
@@ -56,7 +63,7 @@ export function useHomeFinder({ plan, basis, mineId, preference }: Options) {
   const listWith = (isIncluded: boolean) => {
     const current = (isIncluded && plan.withExcluded) || plan;
     const group = current.groups.find(({ id }) => id === groupId) ?? null;
-    const homes = group ? groupHomes(group, current.homes) : current.homes;
+    const homes = homesInTier(group ? groupHomes(group, current.homes) : current.homes, tier);
     const supplyTypes = distinct(homes.flatMap(supplyNames));
     const moveIns = new Set(supplyTypes.map(moveInOf));
     const asksMoveIn =
@@ -67,8 +74,9 @@ export function useHomeFinder({ plan, basis, mineId, preference }: Options) {
       homes,
       asksMoveIn,
       regionOptions: distinct(homes.map(({ region }) => region)),
+      // 금액 구간을 고르는 공고는 유형 이름이 모두 구간이다.
       // 유형을 먼저 골랐거나 입주 시기로 바꿔 물으면 유형 이름은 묻지 않는다. 주거약자용 집을 넣으면 그 집만 볼 수 있게 묻는다.
-      supplyOptions: (group || asksMoveIn) && !isIncluded ? [] : supplyTypes,
+      supplyOptions: hasTiers || ((group || asksMoveIn) && !isIncluded) ? [] : supplyTypes,
     };
   };
   const { current, group, homes, asksMoveIn, regionOptions, supplyOptions } =
@@ -118,7 +126,13 @@ export function useHomeFinder({ plan, basis, mineId, preference }: Options) {
     setExpanded(false);
   };
 
+  /** 구간을 고르면 목록에서 빠지는 금액까지, 집에 적힌 모든 구간 */
+  const allTiers = ({ key, tiers }: FinderHome) =>
+    tier === null ? tiers : (current.homes.find((home) => home.key === key)?.tiers ?? []);
+
   return {
+    tier,
+    allTiers,
     groups: current.groups,
     homeCount: current.homes.length,
     includesExcluded,
@@ -145,6 +159,10 @@ export function useHomeFinder({ plan, basis, mineId, preference }: Options) {
       changed(ChangeKind.SUPPLY);
     },
     leaveGroup: () => showGroup(null),
+    changeTier: (next: string | null) => {
+      setTier(next);
+      changed(ChangeKind.SUPPLY);
+    },
     changeText: (next: string) => {
       setText(next);
       changed(ChangeKind.BUDGET);

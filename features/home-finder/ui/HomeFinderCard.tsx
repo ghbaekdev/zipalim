@@ -1,6 +1,7 @@
 'use client';
 
-import type { HousingBrief } from '@/entities/housing-notices/model/housingDetail';
+import type { MyPriceTier } from '@/entities/housing-notices/lib/myPriceTier';
+import type { HousingBrief, PriceTier } from '@/entities/housing-notices/model/housingDetail';
 
 import DetailCard from '@/shared/ui/DetailCard';
 
@@ -12,6 +13,7 @@ import { useHomeFinder } from '../model/useHomeFinder';
 import HomeFilterFields from './HomeFilterFields';
 import HomeResults from './HomeResults';
 import SupplyPicker from './SupplyPicker';
+import TierSwitch from './TierSwitch';
 
 type Props = {
   /** 기준 금액을 아는 집이 하나 이상 있다. */
@@ -20,6 +22,10 @@ type Props = {
   /** 내 조건으로 정한 유형 묶음. 정하지 못하면 null */
   mineId: string | null;
   preference: HomePreference;
+  /** 같은 집의 금액을 가르는 구간. 구간을 고르지 않는 공고면 비어 있다. */
+  tiers: PriceTier[];
+  /** 우리 집의 구간. 정하지 못하면 null */
+  mineTier: MyPriceTier | null;
   /** 보증금에서 계약금이 차지하는 비율. 모르면 null */
   contractPercent: HousingBrief['contractDepositPercent'];
   /** 고른 집을 전환 계산기에서 연다. 계산기가 없는 공고면 비운다. */
@@ -31,10 +37,19 @@ export default function HomeFinderCard({
   basis,
   mineId,
   preference,
+  tiers,
+  mineTier,
   contractPercent,
   onConvert,
 }: Props) {
-  const finder = useHomeFinder({ plan, basis, mineId, preference });
+  const finder = useHomeFinder({
+    plan,
+    basis,
+    mineId,
+    preference,
+    hasTiers: tiers.length > 0,
+    mineTier,
+  });
   const { group, groups, asksMoveIn } = finder;
   const { mode, excluded } = plan;
   const { id } = HOME_FINDER_SECTION;
@@ -84,6 +99,16 @@ export default function HomeFinderCard({
             </button>
           </div>
           {groupNote && <p className="text-hub-muted text-sm leading-relaxed">{groupNote}</p>}
+        </div>
+      )}
+      {tiers.length > 0 && (
+        <div className="mt-4">
+          <TierSwitch
+            tiers={tiers}
+            mine={mineTier}
+            value={finder.tier}
+            onChange={finder.changeTier}
+          />
         </div>
       )}
       <HomeFilterFields key={group?.id} finder={finder} basis={basis} />

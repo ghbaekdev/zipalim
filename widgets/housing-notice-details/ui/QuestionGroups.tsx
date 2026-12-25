@@ -27,6 +27,8 @@ type Props = {
   points: EligibilityPoint[];
   /** "어떤 집이고, 얼마인가요?"의 금액, 주택 위치, 보증금·월세 전환 계산기 */
   prices: PriceTable;
+  /** prices를 대신하는, 소득 구간을 고르는 금액. 구간이 없으면 비운다. */
+  tierPrices?: ReactNode;
   /** 금액 줄에서 집을 세는 말. '세대'나 '호' */
   homeUnit: string;
   /** 금액을 보여줄 집이 없을 때의 안내. 있으면 null */
@@ -45,6 +47,7 @@ export default function QuestionGroups({
   today,
   points,
   prices,
+  tierPrices,
   homeUnit,
   homeNote,
   locationPreview,
@@ -62,7 +65,7 @@ export default function QuestionGroups({
             {id === QuestionId.HOME && (
               <>
                 {homeNote && <p className="leading-relaxed">{homeNote}</p>}
-                {prices && <AreaPriceList prices={prices} unit={homeUnit} />}
+                {tierPrices ?? (prices && <AreaPriceList prices={prices} unit={homeUnit} />)}
                 {locationPreview}
                 {rentConversion}
               </>

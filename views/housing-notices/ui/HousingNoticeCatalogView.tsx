@@ -75,6 +75,8 @@ type Props = {
   figures?: ReactNode;
   /** 내 조건 카드와 집 찾기. 순서는 조건이 있는지에 따라 다르다. */
   matchAndFinder?: ReactNode;
+  /** 집 찾기가 없는 공고에서 소득 구간을 고르는 금액. 구간이 없으면 비운다. */
+  tierPrices?: ReactNode;
   /** "어떤 집이고, 얼마인가요?"에 넣을 주택 위치 미리보기 */
   locationPreview?: ReactNode;
   /** 끝난 공고에서 권하는 새 회차와 비슷한 공고 */
@@ -112,6 +114,7 @@ export default function HousingNoticeCatalogView({
   matchLine,
   figures,
   matchAndFinder,
+  tierPrices,
   locationPreview,
   alternatives,
   remainingSteps = [],
@@ -160,6 +163,7 @@ export default function HousingNoticeCatalogView({
         today={today}
         points={content.points}
         prices={content.prices}
+        tierPrices={tierPrices}
         homeUnit={homeUnit(detail.facts.tenure)}
         homeNote={content.homeNote}
         locationPreview={locationPreview}

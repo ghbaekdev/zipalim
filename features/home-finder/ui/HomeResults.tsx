@@ -56,6 +56,7 @@ export default function HomeResults({
           />
           <HomeList
             homes={finder.list}
+            allTiers={finder.allTiers}
             basis={basis}
             contractPercent={contractPercent}
             supplyLabel={supplyLabel}
