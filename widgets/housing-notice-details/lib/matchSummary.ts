@@ -73,7 +73,10 @@ export function matchSummary(assessment: HousingAssessment, options: SummaryOpti
 }
 
 /** 금액 구간은 자격과 다르다. 맞지 않는 까닭으로 읽히지 않게 그때는 뺀다. */
-function withPriceTier({ tone, description }: Conclusion, label: string | null) {
+export function withPriceTier(
+  { tone, description }: Pick<Conclusion, 'tone' | 'description'>,
+  label: string | null,
+) {
   if (label === null || tone === MatchTone.BLOCKED) return description;
   const name = label.includes('소득') ? label : `소득 ${label}`;
   return `${description} 금액은 ${name} 기준이에요.`;

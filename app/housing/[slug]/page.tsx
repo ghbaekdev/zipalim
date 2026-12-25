@@ -16,6 +16,9 @@ import {
 } from '@/widgets/housing-notice-details/lib/noticeFigures';
 import { tierPriceTables } from '@/widgets/housing-notice-details/lib/tierPriceTables';
 import type { TierPriceTable } from '@/widgets/housing-notice-details/lib/tierPriceTables';
+import { trackSchedule } from '@/widgets/housing-notice-details/lib/trackSchedule';
+import { trackChecks } from '@/widgets/housing-notice-details/lib/trackTexts';
+import type { TrackMatch } from '@/widgets/housing-notice-details/lib/trackTexts';
 import CloseNoticeBody from '@/widgets/housing-notice-details/ui/CloseNoticeBody';
 import FigureList from '@/widgets/housing-notice-details/ui/FigureList';
 import HousingAssessmentPanel from '@/widgets/housing-notice-details/ui/HousingAssessmentPanel';
@@ -80,6 +83,7 @@ import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLo
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getMyhomeNotice } from '@/entities/housing-notices/api/getMyhomeNotice';
 import { assessHousingNotice } from '@/entities/housing-notices/lib/assessHousingNotice';
+import { assessSupplyTracks } from '@/entities/housing-notices/lib/assessSupplyTracks';
 import { CoupleAccess, coupleAccess } from '@/entities/housing-notices/lib/coupleAccess';
 import { formatHousingPeriod } from '@/entities/housing-notices/lib/formatHousingFacts';
 import { housingApplicationStatus } from '@/entities/housing-notices/lib/housingApplicationPeriod';
@@ -93,6 +97,7 @@ import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
 import { endedPeriod, noticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { isEnded, NoticeState, noticeState } from '@/entities/housing-notices/lib/noticeState';
 import { upcomingSteps } from '@/entities/housing-notices/lib/scheduleSteps';
+import { openSelfChecks } from '@/entities/housing-notices/lib/trackRequirements';
 import { viewerPriceTier } from '@/entities/housing-notices/lib/viewerPriceTier';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import {
@@ -177,7 +182,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
       ? null
       : isEnded(state)
         ? endedPeriod(notice, detail, state)
-        : noticePeriod(notice, detail, now);
+        : noticePeriod(notice, detail, now, supplyTracksOf(detail));
   const hasFinder = detail !== undefined && !isEnded(state) && isHomeFinderTarget(detail);
   const tierTables = detail && tierPriceTables(detail, priceTiersOf(detail));
   const singlesOnly = comparable && detail?.facts.marriage?.unmarriedRequired === true;
@@ -226,6 +231,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         state={state}
         applicationStatus={applicationStatus}
         period={period}
+        trackPeriods={period ? trackSchedule(supplyTracksOf(detail), now) : []}
         today={koreanToday(now)}
         listPath={listPath(notice)}
         backLink={
@@ -672,6 +678,27 @@ function assessForViewer({ notice, detail, now }: AssessmentInput, profile: Hous
   );
 }
 
+const supplyTracksOf = (detail: HousingDetail | undefined) =>
+  (detail && noticeBrief(detail)?.supplyTracks) ?? [];
+
+/** 공급 유형마다 비교한 결과. 유형이나 조건이 없으면 비어 있어 공고 전체로 비교한다. */
+function tracksForViewer(
+  { notice, detail, now }: AssessmentInput,
+  profile: HouseholdProfile | null,
+): TrackMatch[] {
+  if (!detail || !profile) return [];
+  const { facts } = detail;
+  const tracks = supplyTracksOf(detail);
+  const asOf = assessedOn(notice, now);
+  return assessSupplyTracks(facts, tracks, profile, asOf, now).map((result) => {
+    const open = openSelfChecks(result.track, result.items, profile, asOf);
+    return {
+      ...keepAskableConditions(result, profile),
+      checks: trackChecks(result.track, open, facts, tracks),
+    };
+  });
+}
+
 const selfChecksOf = (detail: HousingDetail | undefined) =>
   (detail && noticeBrief(detail)?.selfChecks) ?? [];
 
@@ -684,6 +711,7 @@ async function NoticeMatchLine({ upcoming, ...input }: AssessmentInput & { upcom
   return (
     <MatchHeadline
       assessment={profile && assessForViewer(input, profile)}
+      tracks={tracksForViewer(input, profile)}
       upcoming={upcoming}
       hasSelfChecks={selfChecksOf(input.detail).length > 0}
     />
@@ -699,7 +727,15 @@ type NoticeFiguresProps = {
 };
 
 const placesOf = cache((detail: HousingDetail) => mergeTieredUnits(detail.locations ?? []));
-const noticeFigures = (detail: HousingDetail) => toNoticeFigures(detail.facts, placesOf(detail));
+
+/** 보는 사람에 따라 숫자가 바뀌는 공고는 칸 수가 같아야 해 모집을 유형으로 나누지 않는다. */
+const noticeFigures = (detail: HousingDetail) =>
+  toNoticeFigures(
+    detail.facts,
+    placesOf(detail),
+    undefined,
+    isHomeFinderTarget(detail) || priceTiersOf(detail).length ? [] : supplyTracksOf(detail),
+  );
 
 /** 같은 집의 금액을 가르는 구간. 금액이 하나이거나 요약과 집이 맞지 않으면 비어 있다. */
 const priceTiersOf = cache((detail: HousingDetail) =>
@@ -873,6 +909,8 @@ async function NoticeAssessment({
   return (
     <HousingAssessmentPanel
       assessment={profile && assessForViewer({ notice, detail, now }, profile)}
+      tracks={tracksForViewer({ notice, detail, now }, profile)}
+      tenure={detail?.facts.tenure}
       hasDetail={Boolean(detail)}
       checkOfficial={checkOfficial}
       upcoming={upcoming}

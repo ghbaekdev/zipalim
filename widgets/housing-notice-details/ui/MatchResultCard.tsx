@@ -1,4 +1,4 @@
-import { Check, ChevronRight, CircleHelp, X } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -7,7 +7,11 @@ import { conditionStepOf } from '@/features/household-profiles/lib/conditionStep
 
 import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
 import { housingSourceLink } from '@/entities/housing-notices/lib/housingSourceLink';
-import type { HousingBrief, HousingSource } from '@/entities/housing-notices/model/housingDetail';
+import type {
+  HousingBrief,
+  HousingSource,
+  HousingTenure,
+} from '@/entities/housing-notices/model/housingDetail';
 import { AssessmentStatus } from '@/entities/housing-notices/model/housingNotice';
 import type {
   AssessmentItem,
@@ -17,14 +21,27 @@ import type {
 
 import { cn } from '@/shared/lib/cn';
 
-import { MatchAction, matchSummary, MatchTone, reasonText, regionText } from '../lib/matchSummary';
+import {
+  MatchAction,
+  matchSummary,
+  MatchTone,
+  regionText,
+  withPriceTier,
+} from '../lib/matchSummary';
 import type { MatchSummary } from '../lib/matchSummary';
+import { trackAction, trackSummary } from '../lib/trackSummary';
+import type { TrackMatch } from '../lib/trackTexts';
 import { withSubjectParticle } from '../lib/withSubjectParticle';
-import ComparisonBar from './ComparisonBar';
+import MatchRow from './MatchRow';
 import SelfCheckList from './SelfCheckList';
+import TrackMatchCard from './TrackMatchCard';
 
 type Props = {
   assessment: HousingAssessment;
+  /** 공급 유형마다 비교한 결과. 있으면 공고 전체의 결론과 항목을 대신한다. */
+  tracks: TrackMatch[];
+  /** 상세가 없으면 비운다. */
+  tenure: HousingTenure | undefined;
   upcoming: boolean;
   supplier: string;
   conditionPath: string;
@@ -57,23 +74,10 @@ const segmentClass = {
   [AssessmentStatus.INELIGIBLE]: 'bg-hub-urgent',
 };
 
-const statusMarks = {
-  [AssessmentStatus.ELIGIBLE]: {
-    Icon: Check,
-    className: 'bg-hub-filter-blue-surface text-hub-blue-ink',
-  },
-  [AssessmentStatus.UNKNOWN]: {
-    Icon: CircleHelp,
-    className: 'bg-hub-filter-surface text-hub-muted',
-  },
-  [AssessmentStatus.INELIGIBLE]: {
-    Icon: X,
-    className: 'bg-hub-urgent-surface text-hub-urgent-ink',
-  },
-};
-
 export default function MatchResultCard({
   assessment,
+  tracks,
+  tenure,
   upcoming,
   supplier,
   conditionPath,
@@ -87,11 +91,19 @@ export default function MatchResultCard({
   alertControl,
   warning,
 }: Props) {
-  const { tone, title, description, action, items, region } = matchSummary(assessment, {
-    upcoming,
-    hasSelfChecks: selfChecks.length > 0,
-    priceTierLabel,
-  });
+  const hasSelfChecks = selfChecks.length > 0;
+  const hasTracks = tracks.length > 0;
+  const whole = matchSummary(assessment, { upcoming, hasSelfChecks, priceTierLabel });
+  const byTrack = hasTracks && trackSummary(tracks, { hasSelfChecks });
+  const { tone, title, description, action, items, region } = byTrack
+    ? {
+        ...byTrack,
+        description: withPriceTier(byTrack, priceTierLabel),
+        action: trackAction(tracks, upcoming),
+        items: [],
+        region: whole.region,
+      }
+    : whole;
 
   function sourceHref({ key }: AssessmentItem) {
     const source = sources[key];
@@ -146,7 +158,14 @@ export default function MatchResultCard({
             ))}
           </ul>
         )}
-        {tone !== MatchTone.BLOCKED && <SelfCheckList items={selfChecks} documents={documents} />}
+        {hasTracks && <TrackMatchCard tracks={tracks} tenure={tenure} documents={documents} />}
+        {tone !== MatchTone.BLOCKED && (
+          <SelfCheckList
+            title={hasTracks ? '공고 전체에서 확인할 조건' : undefined}
+            items={selfChecks}
+            documents={documents}
+          />
+        )}
         {region && <p className="mt-2 text-sm font-semibold">{regionText(region)}</p>}
         <p className="text-hub-muted mt-2 text-sm leading-relaxed">
           {loginHref ? '입력한' : '저장한'} 조건으로 미리 본 결과예요. 최종 자격은{' '}
@@ -216,45 +235,4 @@ function ActionControl({
       );
     }
   }
-}
-
-function MatchRow({ item }: { item: AssessmentItem }) {
-  const { label, status, reason, requirement, mine, missing, comparison } = item;
-  const { Icon, className } = statusMarks[status];
-  const unknown = status === AssessmentStatus.UNKNOWN;
-  const value = mine ?? (unknown ? (missing ? '아직 몰라요' : '공고 확인') : null);
-  return (
-    <li className="grid grid-cols-[1.5rem_minmax(0,1fr)_fit-content(45%)] items-center gap-x-3 py-3">
-      <span className={cn('grid size-6 place-items-center rounded-full', className)}>
-        <Icon aria-hidden="true" className="size-4" strokeWidth={2.5} />
-        <span className="sr-only">{status}</span>
-      </span>
-      <div className="min-w-0">
-        <p className="text-[0.9375rem] leading-normal font-bold">{label}</p>
-        <p className="text-hub-muted text-sm leading-normal">{requirement ?? reason}</p>
-      </div>
-      {value && (
-        <p
-          className={cn(
-            'text-right text-[0.9375rem] font-bold',
-            unknown && !mine && 'text-hub-muted',
-            status === AssessmentStatus.INELIGIBLE && 'text-hub-urgent-ink',
-          )}
-        >
-          {mine && <span className="sr-only">내 조건 </span>}
-          {value}
-        </p>
-      )}
-      {unknown && requirement && (
-        <p className="text-hub-muted col-span-2 col-start-2 mt-0.5 text-sm leading-normal">
-          {reasonText(item)}
-        </p>
-      )}
-      {comparison && (
-        <div className="col-span-2 col-start-2 mt-1.5">
-          <ComparisonBar comparison={comparison} />
-        </div>
-      )}
-    </li>
-  );
 }

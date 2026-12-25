@@ -203,3 +203,45 @@ test('내 구간이 정해지면 그 구간의 금액만 쓰고, 모르면 공�
   assert.equal(mine(100_419_000, 317_081_000)[0], '전세금 1억 41만 9,000원부터');
   assert.equal(mine(null, null)[0], '월세 11만 2,190원부터');
 });
+
+const supply = (name, units) => ({ name, units });
+const saleHome = [place([unit({ depositKrw: null, monthlyRentKrw: null })])];
+const recruit = (recruitUnits, tracks, tenure = '분양') =>
+  noticeFigures(facts({ tenure, recruitUnits }), saleHome, undefined, tracks)
+    .slice(1)
+    .map(({ label, value }) => `${label} ${value}`);
+
+test('특별공급과 일반공급의 합이 전체와 맞으면 모집을 둘로 나눈다', () => {
+  // sale-1539: 일반공급은 면적별 항목이 같은 합계 99를 되풀이한다.
+  const tracks = [
+    supply('기관추천 특별공급', 41),
+    supply('신생아 특별공급', 254),
+    supply('일반공급 · 60㎡ 이하', 99),
+    supply('일반공급 · 60㎡ 초과', 99),
+  ];
+  assert.deepEqual(recruit(394, tracks), ['특별공급 295세대', '일반공급 99세대']);
+  const areas = [...tracks.slice(0, 2), supply('일반공급 · A', 40), supply('일반공급 · B', 59)];
+  assert.deepEqual(recruit(394, areas), ['특별공급 295세대', '일반공급 99세대']);
+  assert.deepEqual(recruit(5, [supply('청년 특별공급', 2), supply('청년 일반공급', 3)], '월세'), [
+    '특별공급 2호',
+    '일반공급 3호',
+  ]);
+});
+
+test('합이 맞지 않거나 모르는 세대수가 있으면 모집은 합계만 적는다', () => {
+  // sale-1534: 사전청약 당첨자 191세대가 두 공급에 들지 않는다.
+  const tracks = [
+    supply('사전청약 당첨자', 191),
+    supply('신혼부부 특별공급', 83),
+    supply('일반공급', 27),
+  ];
+  assert.deepEqual(recruit(301, tracks), ['모집 301세대']);
+  assert.deepEqual(recruit(110, [supply('특별공급', 83), supply('일반공급', null)]), [
+    '모집 110세대',
+  ]);
+  assert.deepEqual(recruit(83, [supply('특별공급', 83)]), ['모집 83세대']);
+  // 유형마다 같은 합계를 되풀이한 임대(rent-21693)
+  assert.deepEqual(recruit(228, [supply('대학생 계층', 184), supply('청년 계층', 184)], '월세'), [
+    '모집 228호',
+  ]);
+});

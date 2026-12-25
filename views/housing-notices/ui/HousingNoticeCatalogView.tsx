@@ -12,6 +12,7 @@ import {
   questionGroups,
   withFactGroups,
 } from '@/widgets/housing-notice-details/lib/questionGroups';
+import type { TrackPeriod } from '@/widgets/housing-notice-details/lib/trackSchedule';
 import HousingSourceLink from '@/widgets/housing-notice-details/ui/HousingSourceLink';
 import NoticeActions from '@/widgets/housing-notice-details/ui/NoticeActions';
 import NoticeBodyFold from '@/widgets/housing-notice-details/ui/NoticeBodyFold';
@@ -56,6 +57,8 @@ type Props = {
   applicationStatus: ApplicationStatus;
   /** 신청 기간과 배지. 취소·정정 중인 공고면 null */
   period: NoticePeriod | null;
+  /** 유형별 접수일. 유형마다 다르지 않으면 비어 있다. */
+  trackPeriods: TrackPeriod[];
   /** 한국 날짜 YYYY-MM-DD */
   today: string;
   /** 이 공고가 속한 목록 */
@@ -104,6 +107,7 @@ export default function HousingNoticeCatalogView({
   state,
   applicationStatus,
   period,
+  trackPeriods,
   today,
   listPath,
   backLink,
@@ -162,6 +166,7 @@ export default function HousingNoticeCatalogView({
         documents={documents}
         today={today}
         points={content.points}
+        trackPeriods={trackPeriods}
         prices={content.prices}
         tierPrices={tierPrices}
         homeUnit={homeUnit(detail.facts.tenure)}

@@ -53,8 +53,10 @@ const verdictOrder: TrackVerdict[] = [
   TrackVerdict.OTHER,
 ];
 
-const isNone = ({ label }: { label: string }) => label.startsWith('기준 없음');
-const isProperty = ({ label }: { label: string }) => label.includes('부동산');
+/** '기준 없음(일반공급)'처럼 기준이 없다고 적은 구간 */
+export const isNone = ({ label }: { label: string }) => label.startsWith('기준 없음');
+/** 총자산이 아니라 부동산 금액만 보는 구간 */
+export const isProperty = ({ label }: { label: string }) => label.includes('부동산');
 
 /** 공급 유형마다 그 유형의 기준만으로 비교한다. 애매하면 신청할 수 있다고 하지 않는다. */
 export function assessSupplyTracks(
