@@ -18,7 +18,18 @@ const limit = (label, percent, limits) => ({
   monthlyLimitKrwByHouseholdSize: limits,
   source,
 });
-const factsOf = (...income) => ({ tenure: '월세', targetGroups: ['신혼부부'], income });
+const factsOf = (...income) => ({
+  tenure: '월세',
+  regions: [{ sido: '서울특별시', sigungu: '동작구' }],
+  targetGroups: ['신혼부부'],
+  homelessRequired: true,
+  subscriptionAccount: { required: false, minPayments: null },
+  income,
+  assets: [],
+  ageRange: null,
+  marriage: { maxYears: 7, includesEngaged: true, unmarriedRequired: false },
+  residency: null,
+});
 
 const LOW = '소득 80% 이하(수급계층 포함) · 시세 60%';
 const HIGH = '소득 130% 이하(맞벌이 200% 이하) · 시세 70%';
@@ -92,4 +103,22 @@ test('내 가구원 수의 상한을 모르거나 소득 기준이 없으면 정
 
 test('수급자여서 상한을 면제받을 수 있어도 넘은 소득으로는 정하지 않는다', () => {
   assert.equal(mine(sh315491, 20_000_000, { lowIncomeEligible: true }), null);
+});
+
+test('sh-314821: 소득이 맞아도 공고 전체가 부적합이면 정하지 않는다', () => {
+  const { tiers, facts } = sh314821;
+  const couple = {
+    desired_regions: [],
+    marriage_status: 'married',
+    marriage_registered_on: '2024-05-01',
+    household_size: 2,
+    housing_conditions: { assessedHouseholdIncomeKrw: 4_000_000, children: [], pregnant: false },
+  };
+  const tierOf = (profile) => viewerPriceTier(tiers, facts, profile, '2026-12-20')?.supplyType;
+  assert.equal(tierOf(couple), '소득 50% 초과 70% 이하');
+  // 신혼부부만 신청하는 공고의 미혼
+  const single = { ...couple, marriage_status: 'other', marriage_registered_on: null };
+  assert.equal(tierOf(single), undefined);
+  const owner = { ...couple.housing_conditions, householdHomeOwnership: 'owned' };
+  assert.equal(tierOf({ ...couple, housing_conditions: owner }), undefined);
 });

@@ -4,6 +4,7 @@ import { withoutInternalTerms } from '../../../entities/housing-notices/lib/inte
 import type {
   HousingDetail,
   HousingLocation,
+  HousingLocationUnit,
 } from '../../../entities/housing-notices/model/housingDetail';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
 import type { RentConversion, RentPlace, RentUnitOption } from '../model/rentConversion';
@@ -36,17 +37,23 @@ export function manualTerms(ratePercent: number): ConversionTerms {
   return { increase: { ratePercent, maxRentShare: 1 }, decrease: null, stepKrw: null };
 }
 
+/** 계산기에서 고를 주택형. 보증금이나 월세를 모르면 null */
+export function toUnitOption(unit: HousingLocationUnit): RentUnitOption | null {
+  const { depositKrw, monthlyRentKrw, minDepositKrw = null, maxDepositKrw = null } = unit;
+  if (!depositKrw || !monthlyRentKrw) return null;
+  const label = `${unit.supplyType} ${unit.houseType}`;
+  const amounts = { depositKrw, monthlyRentKrw, minDepositKrw, maxDepositKrw };
+  return { key: JSON.stringify([label, ...Object.values(amounts)]), label, ...amounts };
+}
+
 function toPlaces(locations: HousingLocation[]): RentPlace[] {
   const places = new Map<string, Map<string, RentUnitOption>>();
   for (const { name, units } of locations)
     for (const unit of units) {
-      const { depositKrw, monthlyRentKrw, minDepositKrw = null, maxDepositKrw = null } = unit;
-      if (!depositKrw || !monthlyRentKrw) continue;
-      const label = `${unit.supplyType} ${unit.houseType}`;
-      const amounts = { depositKrw, monthlyRentKrw, minDepositKrw, maxDepositKrw };
-      const key = JSON.stringify([label, ...Object.values(amounts)]);
+      const option = toUnitOption(unit);
+      if (!option) continue;
       const options = places.get(name) ?? new Map<string, RentUnitOption>();
-      places.set(name, options.set(key, { key, label, ...amounts }));
+      places.set(name, options.set(option.key, option));
     }
   return [...places].map(([name, options]) => ({
     name,

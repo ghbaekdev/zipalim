@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { NoticeState } from '../../../entities/housing-notices/lib/noticeState.ts';
-import { noticeLinks } from './noticeLinks.ts';
+import { noticeLinks, takesApplicants } from './noticeLinks.ts';
 
 const officialUrl = 'https://example.com/notice';
 const pdf = { url: 'https://example.com/notice.pdf', converted: false };
@@ -68,4 +68,39 @@ test('a cancelled notice sends the bottom bar to other notices', () => {
     null,
     '다른 공고 보기',
   ]);
+});
+
+test('sale-1534: nobody can apply between the preliminary winners and the special supply', () => {
+  const track = (name, opensAt, closesAt, requiresAny = []) => ({
+    name,
+    opensAt,
+    closesAt,
+    requiresAny,
+  });
+  const tracks = [
+    track('사전청약 당첨자', '2026-12-21T10:00', '2026-12-22T17:00'),
+    track('기관추천 특별공급', '2027-01-04T10:00', '2027-01-04T17:00', ['기관 추천']),
+    track('신혼부부 특별공급', '2027-01-04T10:00', '2027-01-04T17:00', ['신혼부부']),
+    track('일반공급', '2027-01-05T10:00', '2027-01-05T17:00'),
+  ];
+  const at = (time, list = tracks) => takesApplicants(list, Date.parse(`${time}:00+09:00`));
+  // 사전청약 당첨자만 신청하는 동안에도 다른 사람은 신청할 수 없다.
+  assert.equal(at('2026-12-21T12:00'), false);
+  assert.equal(at('2026-12-25T12:00'), false);
+  assert.equal(at('2027-01-04T09:59'), false);
+  assert.equal(at('2027-01-04T10:00'), true);
+  assert.equal(at('2027-01-04T18:00'), false);
+  assert.equal(at('2027-01-05T17:00'), true);
+  assert.equal(at('2027-01-04T12:00', tracks.slice(0, 2)), false);
+  const either = track('특별공급', '2026-12-21T10:00', null, ['기관 추천', '신혼부부']);
+  assert.equal(at('2026-12-25T12:00', [either]), true);
+});
+
+test('a notice with no tracks, or a track with unknown dates, is not held back', () => {
+  const now = Date.parse('2026-12-25T12:00:00+09:00');
+  const track = { name: '일반공급', opensAt: null, closesAt: null, requiresAny: [] };
+  assert.equal(takesApplicants([], now), true);
+  assert.equal(takesApplicants([track], now), true);
+  assert.equal(takesApplicants([{ ...track, closesAt: '2026-12-31' }], now), true);
+  assert.equal(takesApplicants([{ ...track, closesAt: '2026-12-24' }], now), false);
 });

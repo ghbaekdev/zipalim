@@ -114,8 +114,8 @@ function supportFigures(support: HousingSupport[]) {
       value: rates && `${Math.min(...rates)}%${isOne(rates) ? '' : '부터'}`,
     },
     {
-      label: '최대 지원금',
-      value: limits && `${isOne(limits) ? '' : '최대 '}${formatKrw(Math.max(...limits))}`,
+      label: '지원금',
+      value: limits && `최대 ${formatKrw(Math.max(...limits))}`,
     },
   ];
 }

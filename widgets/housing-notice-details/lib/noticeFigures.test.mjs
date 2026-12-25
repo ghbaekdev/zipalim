@@ -252,17 +252,17 @@ const terms = (brief, detail = { recruitUnits: 7000, tenure: '전세' }, homes =
   );
 const support = (ratePercent, maxKrw) => ({ ratePercent, maxKrw, note: '조건' });
 
-test('집을 직접 구하는 공고는 지원 비율, 최대 지원금, 모집을 보여준다', () => {
+test('집을 직접 구하는 공고는 지원 비율, 지원금, 모집을 보여준다', () => {
   // sh-313843
   const many = [support(50, 60_000_000), support(40, 70_000_000)];
   assert.deepEqual(terms({ homeSelection: 'findOwn', support: many }), [
     '지원 비율 40%부터',
-    '최대 지원금 최대 7,000만원',
+    '지원금 최대 7,000만원',
     '모집 7,000호',
   ]);
   assert.deepEqual(terms({ homeSelection: 'findOwn', support: [support(50, 60_000_000)] }), [
     '지원 비율 50%',
-    '최대 지원금 6,000만원',
+    '지원금 최대 6,000만원',
     '모집 7,000호',
   ]);
   // 모집을 유형으로 나누지 않는다.
@@ -272,7 +272,7 @@ test('집을 직접 구하는 공고는 지원 비율, 최대 지원금, 모집�
       homeSelection: 'findOwn',
       support: many,
     }).map(({ label }) => label),
-    ['지원 비율', '최대 지원금', '모집'],
+    ['지원 비율', '지원금', '모집'],
   );
 });
 
@@ -280,7 +280,7 @@ test('모르는 지원 비율과 금액은 칸을 뺀다', () => {
   const found = (...items) => terms({ homeSelection: 'findOwn', support: items });
   assert.deepEqual(found(support(null, null)), ['모집 7,000호']);
   assert.deepEqual(found(), ['모집 7,000호']);
-  assert.deepEqual(found(support(null, 60_000_000)), ['최대 지원금 6,000만원', '모집 7,000호']);
+  assert.deepEqual(found(support(null, 60_000_000)), ['지원금 최대 6,000만원', '모집 7,000호']);
   // 모르는 조건이 하나라도 섞이면 가장 낮은 비율이나 가장 큰 금액을 말할 수 없다.
   assert.deepEqual(found(support(50, 60_000_000), support(null, null)), ['모집 7,000호']);
   assert.deepEqual(found(support(50, 60_000_000), support(40, null)), [

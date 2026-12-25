@@ -1,13 +1,14 @@
 import type { HouseholdProfile } from '../../household-profiles/model/types';
 import type { HousingFacts, PriceTier } from '../model/housingDetail';
-import { assessIncome } from './assessIncome.ts';
+import { AssessmentKey } from '../model/housingNotice.ts';
+import { assessHousingNotice } from './assessHousingNotice.ts';
 import { INELIGIBLE, isWelfareExemption, UNKNOWN } from './assessmentResult.ts';
 import type { MyPriceTier } from './myPriceTier';
 import { myPriceTier } from './myPriceTier.ts';
 
 /**
- * 우리 집의 금액이라고 말해도 되는 구간. 신청 자격의 소득 상한을 넘거나 넘을 수 있으면
- * 그 구간의 집을 신청하지 못할 수 있어 null이다.
+ * 우리 집의 금액이라고 말해도 되는 구간. 공고 전체가 부적합이거나, 신청 자격의 소득 상한을
+ * 넘을 수 있으면 그 구간의 집을 신청하지 못할 수 있어 null이다.
  */
 export function viewerPriceTier(
   tiers: PriceTier[],
@@ -17,9 +18,10 @@ export function viewerPriceTier(
 ): MyPriceTier | null {
   const mine = myPriceTier(tiers, profile);
   if (!mine || !profile) return null;
-  const status = assessIncome(facts, profile, asOf)?.status;
+  const { status, items } = assessHousingNotice(facts, profile, asOf);
   if (status === INELIGIBLE) return null;
-  return status === UNKNOWN && !isWithinEveryCap(facts, mine) ? null : mine;
+  const income = items.find(({ key }) => key === AssessmentKey.INCOME);
+  return income?.status === UNKNOWN && !isWithinEveryCap(facts, mine) ? null : mine;
 }
 
 /** 어느 상한이 적용되어도 소득이 그 안인지. 내 가구원 수의 금액이 없는 상한이 있으면 알 수 없다. */

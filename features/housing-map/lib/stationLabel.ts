@@ -17,3 +17,6 @@ export function nearestStation(places: MapPlace[]): StationLabel | null {
   }
   return nearest && { ...splitStationName(nearest.name), distanceM: nearest.distanceM };
 }
+
+/** 이 주소의 역. 대략적인 위치면 거리가 틀릴 수 있어 null */
+export const ownStation = (place: MapPlace) => nearestStation([place]);

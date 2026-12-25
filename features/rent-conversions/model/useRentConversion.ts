@@ -11,15 +11,18 @@ import { depositSteps } from '../lib/depositSteps';
 import { findRentUnit } from '../lib/findRentUnit';
 import { parseManwon, parseRate } from '../lib/parseLoanInput';
 import { manualTerms } from '../lib/toRentConversion';
-import type { RentCalculation } from './rentConversion';
+import type { RentCalculation, RentOpening } from './rentConversion';
 import { RENT_CONVERSION_SECTION, RentConversionKind } from './rentConversion';
 import type { RentUnitRequest } from './rentUnitRequest';
 import { RENT_UNIT_REQUEST_EVENT } from './rentUnitRequest';
 
 /** 입력한 현금과 금리는 이 화면에만 있고 서버로 보내거나 저장하지 않는다. */
-export function useRentConversion({ kind, terms: noticeTerms, places }: RentCalculation) {
-  const [placeName, setPlaceName] = useState(places[0].name);
-  const [unitKey, setUnitKey] = useState('');
+export function useRentConversion(
+  { kind, terms: noticeTerms, places }: RentCalculation,
+  opening: RentOpening | null,
+) {
+  const [placeName, setPlaceName] = useState(opening?.placeName ?? places[0].name);
+  const [unitKey, setUnitKey] = useState(opening?.unitKey ?? '');
   const [step, setStep] = useState(0);
   const [manualRateText, setManualRateText] = useState('');
   const [loanOn, setLoanOn] = useState(false);

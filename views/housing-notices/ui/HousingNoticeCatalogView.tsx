@@ -39,6 +39,7 @@ import NoticeActionBar from '@/widgets/housing-notice-headers/ui/NoticeActionBar
 
 import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
 import { toRentConversion } from '@/features/rent-conversions/lib/toRentConversion';
+import type { RentOpening } from '@/features/rent-conversions/model/rentConversion';
 import RentConversionCard from '@/features/rent-conversions/ui/RentConversionCard';
 
 import { formatHousingLocations } from '@/entities/housing-notices/lib/formatHousingLocations';
@@ -68,6 +69,8 @@ type Props = {
   detail?: HousingDetail;
   state: NoticeState;
   applicationStatus: ApplicationStatus;
+  /** 지금 신청을 받는 공급 유형이 있는지. 유형이 없는 공고면 true */
+  takesApplicants: boolean;
   /** 신청 기간과 배지. 취소·정정 중인 공고면 null */
   period: NoticePeriod | null;
   /** 유형별 접수일. 유형마다 다르지 않으면 비어 있다. */
@@ -95,6 +98,8 @@ type Props = {
   matchAndFinder?: ReactNode;
   /** 집 찾기가 없는 공고에서 소득 구간을 고르는 금액. 구간이 없으면 비운다. */
   tierPrices?: ReactNode;
+  /** 전환 계산기를 보는 사람의 유형이나 소득 구간에서 열게 한다. 비우면 첫 주택형에서 연다. */
+  withRentOpening?: (card: (opening: RentOpening | null) => ReactNode) => ReactNode;
   /** "어떤 집이고, 얼마인가요?"에 넣을 주택 위치 미리보기 */
   locationPreview?: ReactNode;
   /** 끝난 공고에서 권하는 새 회차와 비슷한 공고 */
@@ -121,6 +126,7 @@ export default function HousingNoticeCatalogView({
   detail,
   state,
   applicationStatus,
+  takesApplicants,
   period,
   trackPeriods,
   today,
@@ -135,6 +141,7 @@ export default function HousingNoticeCatalogView({
   figures,
   matchAndFinder,
   tierPrices,
+  withRentOpening = (card) => card(null),
   locationPreview,
   alternatives,
   remainingSteps = [],
@@ -148,6 +155,7 @@ export default function HousingNoticeCatalogView({
   const officialUrl = notice.resolvedOfficialUrl ?? notice.officialUrl;
   const online =
     applicationStatus !== ApplicationStatus.CLOSED &&
+    takesApplicants &&
     detail?.facts.application.methods.includes(ApplicationMethod.ONLINE);
   const documents = housingDocuments(notice);
   const brief = detail ? noticeBrief(detail) : null;
@@ -156,6 +164,7 @@ export default function HousingNoticeCatalogView({
   const content =
     detail &&
     detailContent(detail, { hasPreview: Boolean(locationPreview), hasConversion: !ended });
+  const conversion = content?.conversion;
   const { official, main, side, bar, originalInBar } = noticeLinks({
     state,
     officialUrl,
@@ -217,9 +226,11 @@ export default function HousingNoticeCatalogView({
         }
         locationPreview={locationPreview}
         rentConversion={
-          content.conversion && (
+          conversion &&
+          withRentOpening((opening) => (
             <RentConversionCard
-              conversion={content.conversion}
+              conversion={conversion}
+              opening={opening}
               source={
                 detail.facts.conversion?.source && (
                   <HousingSourceLink
@@ -229,7 +240,7 @@ export default function HousingNoticeCatalogView({
                 )
               }
             />
-          )
+          ))
         }
         middleAd={
           // 접힌 자리에서는 광고가 보이지 않는다.

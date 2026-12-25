@@ -21,6 +21,7 @@ import {
   homeUnit,
   noticeFigures as toNoticeFigures,
 } from '@/widgets/housing-notice-details/lib/noticeFigures';
+import { takesApplicants } from '@/widgets/housing-notice-details/lib/noticeLinks';
 import { tierPriceTables } from '@/widgets/housing-notice-details/lib/tierPriceTables';
 import type { TierPriceTable } from '@/widgets/housing-notice-details/lib/tierPriceTables';
 import { trackMatches } from '@/widgets/housing-notice-details/lib/trackMatches';
@@ -64,8 +65,10 @@ import { housingCalendarPath } from '@/features/notice-calendar/lib/housingCalen
 import NoticeCalendarLink from '@/features/notice-calendar/ui/NoticeCalendarLink';
 import ShareNoticeButton from '@/features/notice-sharing/ui/ShareNoticeButton';
 import { toBenefitViewer } from '@/features/personalized-benefits/lib/toBenefitViewer';
+import { rentOpening } from '@/features/rent-conversions/lib/rentOpening';
 import { toRentConversion } from '@/features/rent-conversions/lib/toRentConversion';
 import { RentConversionKind } from '@/features/rent-conversions/model/rentConversion';
+import type { RentOpening } from '@/features/rent-conversions/model/rentConversion';
 import { saleSearchParams } from '@/features/sale-filters/lib/saleSearchParams';
 import SaveNoticeButton from '@/features/saved-housing-notices/ui/SaveNoticeButton';
 import { openAlternatives } from '@/features/similar-notices/lib/openAlternatives';
@@ -248,6 +251,10 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         detail={detail}
         state={state}
         applicationStatus={applicationStatus}
+        takesApplicants={
+          // 정정 중인 공고의 접수일은 옛 값일 수 있다.
+          !hasReliableDates(notice) || takesApplicants(supplyTracksOf(detail), now)
+        }
         period={period}
         trackPeriods={period ? trackSchedule(supplyTracksOf(detail), now) : []}
         today={koreanToday(now)}
@@ -350,6 +357,17 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
               />
             </Suspense>
           )
+        }
+        withRentOpening={
+          comparable && detail
+            ? (card) => (
+                <Suspense fallback={card(null)}>
+                  <NoticeRentOpening notice={notice} detail={detail} now={now}>
+                    {card}
+                  </NoticeRentOpening>
+                </Suspense>
+              )
+            : undefined
         }
         locationPreview={
           // 규격 2 이전에 정리한 상세에는 locations가 없다.
@@ -755,6 +773,9 @@ function assessForViewer({ notice, detail, now }: AssessmentInput, profile: Hous
 const supplyTracksOf = (detail: HousingDetail | undefined) =>
   (detail && noticeBrief(detail)?.supplyTracks) ?? [];
 
+const hasReliableDates = ({ pdfStatus }: MyhomeCatalogItem) =>
+  pdfStatus !== MyhomePdfStatus.CORRECTION_PENDING;
+
 /** 공급 유형마다 비교한 결과. 유형이나 조건이 없으면 비어 있어 공고 전체로 비교한다. */
 function tracksForViewer(
   { notice, detail, now }: AssessmentInput,
@@ -767,7 +788,7 @@ function tracksForViewer(
     profile,
     asOf: assessedOn(notice, now),
     now,
-    hasReliableDates: notice.pdfStatus !== MyhomePdfStatus.CORRECTION_PENDING,
+    hasReliableDates: hasReliableDates(notice),
     raisesIncome: raisesIncomeForBirths(detail),
   });
 }
@@ -899,6 +920,28 @@ async function viewerGroupFigures(
 ) {
   const { plan, group } = await viewerPlan(input, profile);
   return group && groupFigures(group, plan.homes, priceBasis(input.detail.facts.tenure));
+}
+
+type NoticeRentOpeningProps = Pick<NoticeFiguresProps, 'notice' | 'detail' | 'now'> & {
+  children: (opening: RentOpening | null) => React.ReactNode;
+};
+
+/** 보는 사람의 소득 구간이나 유형의 집에서 여는 전환 계산기. 조건은 보내지 않고 처음 고를 집만 넘긴다. */
+async function NoticeRentOpening({ children, ...input }: NoticeRentOpeningProps) {
+  const { profile } = await getViewer();
+  if (!profile) return children(null);
+  const tier = viewerTier(input, profile);
+  const supplyTypes = tier ? [tier.supplyType] : await viewerSupplyTypes(input, profile);
+  return children(rentOpening(input.detail.locations ?? [], supplyTypes));
+}
+
+/** 하나로 정해진 내 유형의 이름. 본인 소득에 따라 금액이 다른데 그 소득을 모르면 비운다. */
+async function viewerSupplyTypes(
+  input: Pick<NoticeFiguresProps, 'notice' | 'detail' | 'now'>,
+  profile: HouseholdProfile,
+) {
+  const { group, hasIncome } = await viewerPlan(input, profile);
+  return !group || (group.incomeCondition && hasIncome === null) ? [] : group.types;
 }
 
 type NoticeMatchAndFinderProps = NoticeAssessmentProps &

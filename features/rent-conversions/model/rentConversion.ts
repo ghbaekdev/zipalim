@@ -23,6 +23,9 @@ export const RENT_CONVERSION_SECTION = {
 export type RentUnitOption = ConvertibleUnit & { key: string; label: string };
 export type RentPlace = { name: string; units: RentUnitOption[] };
 
+/** 계산기를 처음 열 때 고를 집 */
+export type RentOpening = { placeName: string; unitKey: string };
+
 export type RentCalculation = {
   kind: typeof RentConversionKind.CALCULATOR | typeof RentConversionKind.MANUAL;
   terms: ConversionTerms;

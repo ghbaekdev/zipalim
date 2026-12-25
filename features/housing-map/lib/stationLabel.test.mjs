@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { nearestStation, splitStationName } from './stationLabel.ts';
+import { nearestStation, ownStation, splitStationName } from './stationLabel.ts';
 
 test('splitStationName separates the station from its line', () => {
   assert.deepEqual(splitStationName('남한산성입구역 8호선'), {
@@ -46,4 +46,12 @@ test('nearestStation ignores approximate or unplaced places and returns null whe
     null,
   );
   assert.equal(nearestStation([]), null);
+});
+
+test('ownStation is the station of that place, and only when its position is exact', () => {
+  const station = { name: '신길역 1호선', distanceM: 29 };
+  assert.deepEqual(ownStation(place(station)), { name: '신길역', line: '1호선', distanceM: 29 });
+  assert.equal(ownStation(place(station, { approximate: true })), null);
+  assert.equal(ownStation(place(station, { position: null })), null);
+  assert.equal(ownStation(place(null)), null);
 });
