@@ -187,12 +187,13 @@ test('일정이 있는 범위 밖의 달은 이번 달로 바꾼다', () => {
   assert.equal(usable('2027-03').date, '2027-03-07');
 });
 
-const notice = (key, kind, regions, saved, matchesConditions) => ({
+const notice = (key, kind, regions, saved, matchesConditions, match = null) => ({
   key,
   kind,
   regions,
   saved,
   matchesConditions,
+  match,
 });
 
 test('필터: 종류, 시·도, 관심 공고만, 내 조건', () => {
@@ -210,4 +211,15 @@ test('필터: 종류, 시·도, 관심 공고만, 내 조건', () => {
   assert.deepEqual(keys({ saved: true }), ['a', 'c']);
   assert.deepEqual(keys({ conditions: true }), ['a', 'b']);
   assert.deepEqual(keys({ kind: '임대', region: '경기도', saved: true, conditions: true }), ['a']);
+});
+
+test('필터: 상세가 맞지 않는다고 한 공고는 내 조건에서 뺀다', () => {
+  const all = ['blocked', 'check', null].map((tone) =>
+    notice(tone, '임대', [], false, true, tone && { tone, headline: '' }),
+  );
+  const view = { kind: null, region: null, saved: false, conditions: true };
+  assert.deepEqual(
+    filterCalendarNotices(all, view).map(({ key }) => key),
+    ['check', null],
+  );
 });

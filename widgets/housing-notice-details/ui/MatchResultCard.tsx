@@ -14,16 +14,11 @@ import type {
   AssessmentKey,
   HousingAssessment,
 } from '@/entities/housing-notices/model/housingNotice';
+import { MatchTone } from '@/entities/housing-notices/model/noticeMatch';
 
 import { cn } from '@/shared/lib/cn';
 
-import {
-  MatchAction,
-  matchSummary,
-  MatchTone,
-  regionText,
-  withPriceTier,
-} from '../lib/matchSummary';
+import { MatchAction, matchSummary, regionText, withPriceTier } from '../lib/matchSummary';
 import type { MatchSummary } from '../lib/matchSummary';
 import { trackAction, trackSummary } from '../lib/trackSummary';
 import type { TrackMatch } from '../lib/trackTexts';

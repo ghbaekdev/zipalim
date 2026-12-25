@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { TrackVerdict } from '../../../entities/housing-notices/lib/assessSupplyTracks.ts';
-import { MatchAction, MatchTone } from './matchSummary.ts';
+import { MatchTone } from '../../../entities/housing-notices/model/noticeMatch.ts';
+import { MatchAction } from './matchSummary.ts';
 import { trackAction, trackSummary } from './trackSummary.ts';
 
 const { FITS, CHECK, OTHER, BLOCKED, CLOSED } = TrackVerdict;

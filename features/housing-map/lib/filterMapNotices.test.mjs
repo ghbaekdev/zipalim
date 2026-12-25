@@ -153,3 +153,15 @@ test('province-only notice stays when a district of that province is picked', ()
   assert.equal(run([n], { regions: ['경기도'] }).length, 1);
   assert.equal(run([n], { regions: ['서울특별시|서초구'] }).length, 0);
 });
+
+test('conditions drop a notice the detail page calls a mismatch', () => {
+  const matching = (key, tone) =>
+    notice(key, { matchesConditions: true, match: tone && { tone, headline: '' } });
+  const result = run([matching('a', 'blocked'), matching('b', 'check'), matching('c', null)], {
+    conditions: true,
+  });
+  assert.deepEqual(
+    result.map(({ notice: { key } }) => key),
+    ['b', 'c'],
+  );
+});

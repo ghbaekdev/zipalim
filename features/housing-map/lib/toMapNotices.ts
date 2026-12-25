@@ -4,6 +4,7 @@ import type { HousingBriefRow } from '@/entities/housing-notices/api/getHousingB
 import type { HousingDetailRow } from '@/entities/housing-notices/api/getHousingDetails';
 import type { HousingLocationRow } from '@/entities/housing-notices/api/getHousingLocations';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
+import type { NoticeMatch } from '@/entities/housing-notices/model/noticeMatch';
 import type { SaleNotice, SaleSnapshot } from '@/entities/sale-notices/model/types';
 
 import { normalizeAddress } from '../../../entities/geocoded-addresses/lib/normalizeAddress.ts';
@@ -40,11 +41,12 @@ type Input = {
   snapshot: SaleSnapshot | null;
   geocoded: GeocodedAddress[];
   household: HouseholdProfile | null;
+  /** `noticeMatches`의 결과. 조건이 없거나 비교하지 않는 화면이면 비운다. */
+  matches?: ReadonlyMap<string, NoticeMatch>;
   savedSlugs: string[];
   now: number;
 };
 
-const ELIGIBLE_LABEL = '내 조건에 맞아요';
 /** 청약홈 주택형 이름 앞의 숫자가 전용면적이다. '084.9543A' */
 const EXCLUSIVE_AREA = /^\d+(\.\d+)?/;
 const MANWON = 10_000;
@@ -74,6 +76,8 @@ export function toMapNotices(input: Input): MapNotice[] {
     input.geocoded.map((entry) => [normalizeAddress(entry.address), entry]),
   );
   const saved = new Set(input.savedSlugs);
+  const matchOf = (href: string, status: MapNoticeStatus) =>
+    status === MapNoticeStatus.CLOSED ? null : (input.matches?.get(href) ?? null);
   const catalogBySlug = new Map(catalog.map((notice) => [notice.slug, notice]));
   const links = applyhomeLinks(input.snapshot?.notices ?? [], catalog);
   const applyhomeById = new Map(input.snapshot?.notices.map((notice) => [notice.id, notice]));
@@ -123,10 +127,11 @@ export function toMapNotices(input: Input): MapNotice[] {
         notice.announceDate ?? koreanToday(now),
         notice.regions,
       );
+    const href = `/housing/${notice.slug}`;
     return [
       {
         key: notice.slug,
-        href: `/housing/${notice.slug}`,
+        href,
         kind: MyhomeKind.RENT,
         tenure: facts?.tenure ?? null,
         title: notice.title,
@@ -137,7 +142,8 @@ export function toMapNotices(input: Input): MapNotice[] {
         regions: summary.regions,
         recruitUnits: facts?.recruitUnits ?? null,
         listsLowestOnly: false,
-        conditionLabel: assessment?.status === AssessmentStatus.ELIGIBLE ? ELIGIBLE_LABEL : null,
+        match: matchOf(href, status),
+        regionLabel: null,
         // 임대 목록과 같이 부적합만 뺀다.
         matchesConditions:
           Boolean(assessment) && assessment?.status !== AssessmentStatus.INELIGIBLE,
@@ -158,6 +164,7 @@ export function toMapNotices(input: Input): MapNotice[] {
   }).flatMap((item): MapNotice[] => {
     const status = saleStatus[item.status];
     if (!status) return [];
+    const match = matchOf(item.href, status);
     const shared = {
       href: item.href,
       kind: MyhomeKind.SALE,
@@ -166,7 +173,8 @@ export function toMapNotices(input: Input): MapNotice[] {
       status,
       closesOn: item.closesOn,
       regions: item.regions,
-      conditionLabel: item.marks.length ? item.marks.join(' · ') : null,
+      match,
+      regionLabel: !match && item.marks.length ? `${item.marks.join(' · ')} 공고` : null,
       matchesConditions: item.marks.length > 0,
       savable: true,
     };

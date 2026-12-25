@@ -5,8 +5,9 @@ import {
   TrackVerdict,
 } from '../../../entities/housing-notices/lib/assessSupplyTracks.ts';
 import { AssessmentStatus } from '../../../entities/housing-notices/model/housingNotice.ts';
+import { MatchTone } from '../../../entities/housing-notices/model/noticeMatch.ts';
 import type { MatchSummary } from './matchSummary';
-import { MatchAction, MatchTone } from './matchSummary.ts';
+import { MatchAction } from './matchSummary.ts';
 
 type Options = {
   /** 공고 전체에 직접 확인할 조건이 있는지 */

@@ -2,6 +2,7 @@ import type { HouseholdProfile } from '@/entities/household-profiles/model/types
 import type { HousingBriefRow } from '@/entities/housing-notices/api/getHousingBriefs';
 import type { HousingDetailRow } from '@/entities/housing-notices/api/getHousingDetails';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
+import type { NoticeMatch } from '@/entities/housing-notices/model/noticeMatch';
 import type { SaleSnapshot } from '@/entities/sale-notices/model/types';
 
 import { assessHousingNotice } from '../../../entities/housing-notices/lib/assessHousingNotice.ts';
@@ -9,12 +10,14 @@ import { currentHousingDetail } from '../../../entities/housing-notices/lib/curr
 import { formatHousingLocations } from '../../../entities/housing-notices/lib/formatHousingLocations.ts';
 import { isCapitalArea } from '../../../entities/housing-notices/lib/isHousingDetailTarget.ts';
 import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/toHousingNoticeSummary.ts';
+import { ApplicationStatus } from '../../../entities/housing-notices/model/applicationStatus.ts';
 import { AssessmentStatus } from '../../../entities/housing-notices/model/housingNotice.ts';
 import { MyhomePdfStatus } from '../../../entities/housing-notices/model/myhomeCatalog.ts';
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
 import { applyhomeLinks } from '../../../entities/sale-notices/lib/applyhomeLinks.ts';
 import { listSales } from '../../../entities/sale-notices/lib/listSales.ts';
 import { saleSaveKey, savedSaleKeys } from '../../../entities/sale-notices/lib/saleSaveKey.ts';
+import { SaleStatus } from '../../../entities/sale-notices/model/types.ts';
 import { koreanToday } from '../../../shared/lib/koreanToday.ts';
 import type { CalendarNotice } from '../model/types';
 import { saleStages } from './saleStages.ts';
@@ -27,6 +30,8 @@ type Input = {
   /** 청약홈 공고를 불러오지 못했으면 null */
   snapshot: SaleSnapshot | null;
   household: HouseholdProfile | null;
+  /** `noticeMatches`의 결과. 조건이 없거나 비교하지 않는 화면이면 비운다. */
+  matches?: ReadonlyMap<string, NoticeMatch>;
   savedSlugs: string[];
   /** 지도 화면에 있는 공고 키 → 지도 주소 */
   mapHrefs: ReadonlyMap<string, string>;
@@ -46,6 +51,8 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
   const { catalog, household, now, mapHrefs } = input;
   const factRows = new Map(input.facts.map((row) => [row.notice_slug, row]));
   const saved = new Set(input.savedSlugs);
+  const matchOf = (href: string, closed: boolean) =>
+    closed ? null : (input.matches?.get(href) ?? null);
   const snapshotNotices = input.snapshot?.notices ?? [];
   const links = applyhomeLinks(snapshotNotices, catalog);
   const applyhomeById = new Map(snapshotNotices.map((notice) => [notice.id, notice]));
@@ -71,10 +78,11 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
         notice.announceDate ?? koreanToday(now),
         notice.regions,
       );
+    const href = `/housing/${notice.slug}`;
     return [
       {
         key: notice.slug,
-        href: `/housing/${notice.slug}`,
+        href,
         kind: MyhomeKind.RENT,
         title: notice.title,
         typeLabel: notice.supplyType || null,
@@ -85,6 +93,7 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
         // 임대 목록과 같이 부적합만 뺀다.
         matchesConditions:
           Boolean(assessment) && assessment?.status !== AssessmentStatus.INELIGIBLE,
+        match: matchOf(href, summary.applicationStatus === ApplicationStatus.CLOSED),
         saved: saved.has(notice.slug),
         mapHref: mapHrefs.get(notice.slug) ?? null,
         stages: [],
@@ -111,6 +120,7 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
       opensOn: item.opensOn,
       closesOn: item.closesOn,
       matchesConditions: item.marks.length > 0,
+      match: matchOf(item.href, item.status === SaleStatus.CLOSED),
     };
     if ('applyhomeId' in item.source) {
       const notice = applyhomeById.get(item.source.applyhomeId);

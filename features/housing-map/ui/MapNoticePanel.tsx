@@ -18,6 +18,7 @@ import {
 } from '../lib/describeMapNotice';
 import { splitStationName } from '../lib/stationLabel';
 import type { MapNotice, MapUnit } from '../model/types';
+import MatchLine from './MatchLine';
 import StationLine from './StationLine';
 
 type Props = {
@@ -125,11 +126,7 @@ export default function MapNoticePanel({
           {facts.length > 0 && (
             <p className="text-hub-muted text-sm tabular-nums">{facts.join(' · ')}</p>
           )}
-          {notice.conditionLabel && (
-            <span className="bg-hub-filter-blue-surface text-hub-filter-blue mt-2 inline-block rounded-md px-1.5 py-0.5 text-xs font-bold">
-              {notice.conditionLabel}
-            </span>
-          )}
+          <MatchLine notice={notice} className="mt-2" />
         </header>
 
         <section aria-labelledby="map-notice-places" className="border-hub-line border-t px-5 py-4">

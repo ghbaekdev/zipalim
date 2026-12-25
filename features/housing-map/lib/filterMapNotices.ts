@@ -1,4 +1,5 @@
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
+import { MatchTone } from '../../../entities/housing-notices/model/noticeMatch.ts';
 import { inBounds } from '../../../shared/lib/geo/bounds.ts';
 import type { Bounds } from '../../../shared/lib/geo/bounds.ts';
 import type { MapNotice, MapUnit } from '../model/types.ts';
@@ -57,7 +58,12 @@ export function filterMapNotices(
     // 접수 상태를 고르지 않으면 접수 종료 공고는 숨긴다.
     if (!filters.statuses.length && notice.status === MapNoticeStatus.CLOSED) return [];
     if (filters.regions.length && !matchesRegion(notice, filters.regions)) return [];
-    if (filters.conditions && !notice.matchesConditions) return [];
+    if (
+      filters.conditions &&
+      (!notice.matchesConditions || notice.match?.tone === MatchTone.BLOCKED)
+    ) {
+      return [];
+    }
     if (priceFilter && notice.tenure !== HousingTenure.SALE) return [];
 
     const places = notice.places.flatMap(({ position, units }, index) => {

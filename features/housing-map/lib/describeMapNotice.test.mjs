@@ -46,6 +46,7 @@ test('placeArea keeps the district and dong, not the lot number', () => {
   assert.equal(placeArea('서울특별시 서초구 방배동 1955'), '서초구 방배동');
   assert.equal(placeArea('서울특별시 동작구 123-4'), '동작구');
   assert.equal(placeArea('세종'), '세종');
+  assert.equal(placeArea('경기도 과천시 주암동, 63'), '과천시 주암동');
 });
 
 test('describeMapNotice summarises a rental by place, units, area and cost', () => {
@@ -67,7 +68,7 @@ test('describeMapNotice summarises a rental by place, units, area and cost', () 
   };
   assert.deepEqual(describeMapNotice(notice), [
     '서초구 방배동 외 1곳 · 13호 · 20~41㎡',
-    '보증금 5,000만~1억 2,600만 · 월 25만~51만',
+    '보증금 5,000만원부터 · 월 25만원부터',
   ]);
   assert.equal(placeUnitCount(notice.places[0]), 9);
   assert.equal(placeUnitCount(place('서울 강남구', [unit({})])), null);
@@ -79,7 +80,7 @@ test('describeMapNotice shows the sale price range and leaves unknown values out
     recruitUnits: null,
     places: [place('서울특별시 서초구 방배동', [unit({ salePriceKrw: 1_620_000_000 })])],
   };
-  assert.deepEqual(describeMapNotice(notice), ['서초구 방배동', '분양가 16억 2,000만']);
+  assert.deepEqual(describeMapNotice(notice), ['서초구 방배동', '분양가 16억 2,000만원']);
   assert.deepEqual(
     describeMapNotice({ kind: '임대', recruitUnits: null, places: [place('서울 강남구', [])] }),
     ['강남구', ''],
@@ -99,9 +100,10 @@ test('describeMapNotice says from when only the lowest sale prices are stored', 
     ],
   });
   const cost = (value) => describeMapNotice(value)[1];
-  assert.equal(cost(notice(true, [467_620_000, 600_000_000])), '분양가 4억 6,762만부터');
-  assert.equal(cost(notice(true, [null, 467_620_000])), '분양가 4억 6,762만부터');
-  assert.equal(cost(notice(false, [467_620_000, 600_000_000])), '분양가 4억 6,762만~6억');
+  assert.equal(cost(notice(true, [467_620_000, 600_000_000])), '분양가 4억 6,762만원부터');
+  assert.equal(cost(notice(true, [467_620_000])), '분양가 4억 6,762만원부터');
+  assert.equal(cost(notice(true, [null, 467_620_000])), '분양가 4억 6,762만원부터');
+  assert.equal(cost(notice(false, [467_620_000, 600_000_000])), '분양가 4억 6,762만원부터');
   assert.equal(cost(notice(true, [null])), '');
 });
 
@@ -126,6 +128,7 @@ test('formatNoticePeriod adds weekdays', () => {
   assert.equal(formatNoticePeriod('2026-12-16', '2026-12-24'), '12. 16.(수) ~ 12. 24.(목)');
   assert.equal(formatNoticePeriod(null, '2026-12-24'), '12. 24.(목) 마감');
   assert.equal(formatNoticePeriod(null, null), null);
+  assert.equal(formatNoticePeriod('2026-12-28', '2026-12-28'), '12. 28.(월) 하루');
 });
 
 test('formatDistance switches to km from 1,000m', () => {
@@ -168,6 +171,28 @@ test('a sale starts from the lowest price of the notice, below the top price of 
       place('A', [unit({ salePriceKrw: 508_010_000 }), unit({ salePriceKrw: 725_150_000 })]),
     ],
   });
-  assert.equal(describeMapNotice(notice(467_620_000))[1], '분양가 4억 6,762만~7억 2,515만');
-  assert.equal(describeMapNotice(notice(null))[1], '분양가 5억 801만~7억 2,515만');
+  assert.equal(describeMapNotice(notice(467_620_000))[1], '분양가 4억 6,762만원부터');
+  assert.equal(describeMapNotice(notice(null))[1], '분양가 5억 801만원부터');
+});
+
+test('describeMapNotice never writes a zero rent or a range of one value', () => {
+  const jeonse = unit({ depositKrw: 300_000_000, monthlyRentKrw: 0 });
+  const rental = (units, tenure) => ({
+    kind: '임대',
+    tenure,
+    recruitUnits: null,
+    places: [place('서울특별시 강남구 역삼동 1', units)],
+  });
+  assert.equal(describeMapNotice(rental([jeonse], '전세'))[1], '전세 3억원');
+  assert.equal(describeMapNotice(rental([jeonse], null))[1], '보증금 3억원');
+  const area = (...values) =>
+    describeMapNotice(
+      rental(
+        values.map((exclusiveAreaM2) => unit({ exclusiveAreaM2 })),
+        null,
+      ),
+    )[0];
+  assert.equal(area(60.1, 60.4), '강남구 역삼동 · 60㎡');
+  assert.equal(area(59.6, 60.2), '강남구 역삼동 · 59~60㎡');
+  assert.equal(area(59.6, null), '강남구 역삼동 · 59㎡');
 });

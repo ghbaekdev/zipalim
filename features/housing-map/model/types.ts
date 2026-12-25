@@ -1,4 +1,5 @@
 import type { HousingTenure } from '@/entities/housing-notices/model/housingDetail';
+import type { NoticeMatch } from '@/entities/housing-notices/model/noticeMatch';
 import type { MyhomeKind } from '@/entities/housing-notices/model/types';
 
 export const MapNoticeStatus = {
@@ -59,9 +60,11 @@ export type MapNotice = {
   listsLowestOnly: boolean;
   /** 공고 전체의 가장 낮은 분양가. 청약홈은 주택형마다 최고가만 알려 줘 집의 금액보다 낮을 수 있다. */
   minSalePriceKrw?: number | null;
-  /** 임대는 '내 조건에 맞아요', 분양은 지역 표시 */
-  conditionLabel: string | null;
-  /** "내 조건에 맞는 공고" 필터에 남는지 */
+  /** 이 공고가 여는 상세의 조건 결과. 비교하지 않는 공고는 null */
+  match: NoticeMatch | null;
+  /** 조건 결과가 없는 분양의 '희망 지역 공고' */
+  regionLabel: string | null;
+  /** 임대·분양 목록의 "내 조건에 맞는 공고"에 남는지. 지도는 여기서 `match`가 맞지 않는 공고를 더 뺀다. */
   matchesConditions: boolean;
   /** 관심 공고로 저장할 수 있는지 */
   savable: boolean;

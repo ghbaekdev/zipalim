@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { describeMapNotice, noticeTiming } from '../lib/describeMapNotice';
 import { nearestStation } from '../lib/stationLabel';
 import type { MapNotice } from '../model/types';
+import MatchLine from './MatchLine';
 import StationLine from './StationLine';
 
 type Props = {
@@ -67,11 +68,7 @@ export default function MapNoticeList({ entries, today, hovered, onHover, onSele
                 <span className="text-hub-muted block text-sm leading-relaxed">{second}</span>
               )}
               {station && <StationLine station={station} compact className="mt-1.5" />}
-              {notice.conditionLabel && (
-                <span className="bg-hub-filter-blue-surface text-hub-filter-blue mt-1.5 inline-block rounded-md px-1.5 py-0.5 text-xs font-bold">
-                  {notice.conditionLabel}
-                </span>
-              )}
+              <MatchLine notice={notice} className="mt-1.5" />
             </button>
           </li>
         );

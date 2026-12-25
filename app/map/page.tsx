@@ -4,6 +4,8 @@ import { Suspense } from 'react';
 import HousingMapLoading from '@/views/housing-maps/ui/HousingMapLoading';
 import HousingMapView from '@/views/housing-maps/ui/HousingMapView';
 
+import { noticeMatches } from '@/widgets/housing-notice-details/lib/noticeMatches';
+
 import { mapNoticePath } from '@/features/housing-map/lib/mapNoticePath';
 import { toMapNotices } from '@/features/housing-map/lib/toMapNotices';
 
@@ -14,6 +16,7 @@ import { hasPartner } from '@/entities/household-profiles/lib/hasPartner';
 import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
 import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
 import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLocations';
+import { getHousingMatchBriefs } from '@/entities/housing-notices/api/getHousingMatchBriefs';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getMyhomeNotice } from '@/entities/housing-notices/api/getMyhomeNotice';
 import { toCurrentSavedSlugs } from '@/entities/housing-notices/lib/toCurrentSavedSlugs';
@@ -67,15 +70,17 @@ async function HousingMap() {
   // 공고 목록이 페이지 캐시에 하루 동안 굳지 않게, 요청을 받은 뒤에 읽는다.
   const now = await requestTime();
   // 상세·위치·분양·주소 사전을 못 불러와도 카탈로그만으로 화면은 연다.
-  const [catalog, details, briefs, locations, snapshot, geocoded, account] = await Promise.all([
-    getMyhomeCatalog(),
-    getHousingDetails().catch(() => []),
-    getHousingBriefs().catch(() => []),
-    getHousingLocations().catch(() => []),
-    getSaleSnapshot().catch(() => null),
-    getGeocodedAddresses().catch(() => []),
-    getCurrentAccount(),
-  ]);
+  const [catalog, details, briefs, matchBriefs, locations, snapshot, geocoded, account] =
+    await Promise.all([
+      getMyhomeCatalog(),
+      getHousingDetails().catch(() => []),
+      getHousingBriefs().catch(() => []),
+      getHousingMatchBriefs().catch(() => []),
+      getHousingLocations().catch(() => []),
+      getSaleSnapshot().catch(() => null),
+      getGeocodedAddresses().catch(() => []),
+      getCurrentAccount(),
+    ]);
   if (!catalog) throw new Error('주택 공고 목록이 없어요.');
   // 로그인하지 않았으면 이 브라우저에 담아 둔 조건으로 비교한다.
   const [saved, household] = await Promise.all([
@@ -91,6 +96,13 @@ async function HousingMap() {
     snapshot,
     geocoded,
     household: household ?? null,
+    matches: noticeMatches({
+      catalog: catalog.notices,
+      facts: details,
+      briefs: matchBriefs,
+      household: household ?? null,
+      now,
+    }),
     savedSlugs: toCurrentSavedSlugs(catalog.notices, saved ?? []),
     now,
   });

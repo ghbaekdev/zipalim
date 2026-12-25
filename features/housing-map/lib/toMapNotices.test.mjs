@@ -372,15 +372,15 @@ test('conditions: rental by assessment, sale by region marks', () => {
   const rentalWith = (profile) =>
     toMapNotices(placed({ facts: [factsRow(rental, facts())], household: profile }))[0];
   const eligible = rentalWith(household());
-  assert.equal(eligible.conditionLabel, '내 조건에 맞아요');
+  assert.equal(eligible.regionLabel, null);
   assert.equal(eligible.matchesConditions, true);
 
   const unknown = toMapNotices(placed({ household: household() }))[0];
-  assert.equal(unknown.conditionLabel, null);
+  assert.equal(unknown.regionLabel, null);
   assert.equal(unknown.matchesConditions, true);
 
   const ineligible = rentalWith(household({ desired_regions: ['부산광역시'] }));
-  assert.equal(ineligible.conditionLabel, null);
+  assert.equal(ineligible.regionLabel, null);
   assert.equal(ineligible.matchesConditions, false);
 
   const sale = (profile) =>
@@ -388,14 +388,14 @@ test('conditions: rental by assessment, sale by region marks', () => {
       input({ sales: [applyhome], geocoded: [found(applyhome.address)], household: profile }),
     )[0];
   const desired = sale(household({ desired_regions: ['경상북도'] }));
-  assert.equal(desired.conditionLabel, '희망 지역');
+  assert.equal(desired.regionLabel, '희망 지역 공고');
   assert.equal(desired.matchesConditions, true);
   const elsewhere = sale(household());
-  assert.equal(elsewhere.conditionLabel, null);
+  assert.equal(elsewhere.regionLabel, null);
   assert.equal(elsewhere.matchesConditions, false);
 
   for (const n of [rentalWith(null), sale(null)]) {
-    assert.equal(n.conditionLabel, null);
+    assert.equal(n.regionLabel, null);
     assert.equal(n.matchesConditions, false);
   }
 });
@@ -545,4 +545,31 @@ test('a linked Applyhome notice opens its organized detail and keeps its key', (
   const [before] = saleOf(fields);
   assert.equal(before.href, '/housing/sales/1');
   assert.deepEqual(saleOf({ ...fields, briefs }), [{ ...before, href: '/housing/lh-1' }]);
+});
+
+const match = { tone: 'check', headline: '확인할 유형이 1개 있어요' };
+
+test('a notice takes the match of the detail page it opens, unless it is closed', () => {
+  const matches = new Map([[`/housing/${rental.slug}`, match]]);
+  assert.deepEqual(toMapNotices(placed({ matches }))[0].match, match);
+  assert.equal(toMapNotices(placed({}))[0].match, null);
+  const closed = { ...rental, startsOn: '2026-09-20', endsOn: '2026-10-01' };
+  const [n] = toMapNotices(
+    placed({ rentals: [closed], locations: [row(closed, 2, [브릭스])], matches }),
+  );
+  assert.equal(n.status, '접수 종료');
+  assert.equal(n.match, null);
+});
+
+test('a sale with a match drops the region label', () => {
+  const options = {
+    catalog: [catalogSale],
+    locations: [row(catalogSale, 2, [브릭스])],
+    geocoded: [found(브릭스.address)],
+    household: household({ desired_regions: ['경기도'] }),
+  };
+  assert.equal(toMapNotices(input(options))[0].regionLabel, '희망 지역 공고');
+  const [n] = toMapNotices(input({ ...options, matches: new Map([['/housing/lh-1', match]]) }));
+  assert.deepEqual(n.match, match);
+  assert.equal(n.regionLabel, null);
 });

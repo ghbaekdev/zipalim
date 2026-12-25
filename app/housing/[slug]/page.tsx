@@ -24,9 +24,14 @@ import {
 import { takesApplicants } from '@/widgets/housing-notice-details/lib/noticeLinks';
 import { tierPriceTables } from '@/widgets/housing-notice-details/lib/tierPriceTables';
 import type { TierPriceTable } from '@/widgets/housing-notice-details/lib/tierPriceTables';
-import { trackMatches } from '@/widgets/housing-notice-details/lib/trackMatches';
 import { trackSchedule } from '@/widgets/housing-notice-details/lib/trackSchedule';
-import type { TrackMatch } from '@/widgets/housing-notice-details/lib/trackTexts';
+import {
+  assessedOn,
+  assessForViewer,
+  hasReliableDates,
+  tracksForViewer,
+  viewerMatch,
+} from '@/widgets/housing-notice-details/lib/viewerMatch';
 import CloseNoticeBody from '@/widgets/housing-notice-details/ui/CloseNoticeBody';
 import FigureList from '@/widgets/housing-notice-details/ui/FigureList';
 import HousingAssessmentPanel from '@/widgets/housing-notice-details/ui/HousingAssessmentPanel';
@@ -50,7 +55,6 @@ import { toFinderHomes } from '@/features/home-finder/lib/toFinderHomes';
 import { HOME_FINDER_SECTION, priceBasis } from '@/features/home-finder/model/homeFinder';
 import ConvertibleHomeFinder from '@/features/home-finder/ui/ConvertibleHomeFinder';
 import HomeFinderCard from '@/features/home-finder/ui/HomeFinderCard';
-import { keepAskableConditions } from '@/features/household-profiles/lib/keepAskableConditions';
 import {
   CONDITIONS_ON,
   housingConditionPath,
@@ -93,8 +97,6 @@ import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDeta
 import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLocations';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getMyhomeNotice } from '@/entities/housing-notices/api/getMyhomeNotice';
-import { assessHousingNotice } from '@/entities/housing-notices/lib/assessHousingNotice';
-import { raisesIncomeForBirths } from '@/entities/housing-notices/lib/birthRelief';
 import { contractDepositPercent } from '@/entities/housing-notices/lib/contractDeposit';
 import { CoupleAccess, coupleAccess } from '@/entities/housing-notices/lib/coupleAccess';
 import { formatHousingPeriod } from '@/entities/housing-notices/lib/formatHousingFacts';
@@ -119,7 +121,6 @@ import {
 } from '@/entities/housing-notices/model/housingDetail';
 import type { HousingDetail, HousingFacts } from '@/entities/housing-notices/model/housingDetail';
 import { AssessmentKey } from '@/entities/housing-notices/model/housingNotice';
-import { MyhomePdfStatus } from '@/entities/housing-notices/model/myhomeCatalog';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import { MyhomeKind } from '@/entities/housing-notices/model/types';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
@@ -759,39 +760,16 @@ const getViewer = cache(async function getViewer() {
 
 type AssessmentInput = Pick<NoticeAssessmentProps, 'notice' | 'detail' | 'now'>;
 
-/** 자격을 따지는 날. 공고일을 모르면 오늘 */
-const assessedOn = ({ announceDate }: MyhomeCatalogItem, now: number) =>
-  announceDate ?? koreanToday(now);
-
-function assessForViewer({ notice, detail, now }: AssessmentInput, profile: HouseholdProfile) {
-  return keepAskableConditions(
-    assessHousingNotice(detail?.facts, profile, assessedOn(notice, now), notice.regions),
-    profile,
-  );
-}
-
 const supplyTracksOf = (detail: HousingDetail | undefined) =>
   (detail && noticeBrief(detail)?.supplyTracks) ?? [];
 
-const hasReliableDates = ({ pdfStatus }: MyhomeCatalogItem) =>
-  pdfStatus !== MyhomePdfStatus.CORRECTION_PENDING;
-
-/** 공급 유형마다 비교한 결과. 유형이나 조건이 없으면 비어 있어 공고 전체로 비교한다. */
-function tracksForViewer(
-  { notice, detail, now }: AssessmentInput,
-  profile: HouseholdProfile | null,
-): TrackMatch[] {
-  if (!detail || !profile) return [];
-  return trackMatches({
-    facts: detail.facts,
-    tracks: supplyTracksOf(detail),
-    profile,
-    asOf: assessedOn(notice, now),
-    now,
-    hasReliableDates: hasReliableDates(notice),
-    raisesIncome: raisesIncomeForBirths(detail),
-  });
-}
+/** 조건과 비교할 때 읽는 상세의 값 */
+const matchInput = ({ notice, detail, now }: AssessmentInput) => ({
+  notice,
+  facts: detail?.facts,
+  tracks: supplyTracksOf(detail),
+  now,
+});
 
 const selfChecksOf = (detail: HousingDetail | undefined) =>
   (detail && noticeBrief(detail)?.selfChecks) ?? [];
@@ -804,10 +782,13 @@ async function NoticeMatchLine({ upcoming, ...input }: AssessmentInput & { upcom
   if (coupleAccess(input.detail?.facts, profile) === CoupleAccess.BLOCKED) return null;
   return (
     <MatchHeadline
-      assessment={profile && assessForViewer(input, profile)}
-      tracks={tracksForViewer(input, profile)}
-      upcoming={upcoming}
-      hasSelfChecks={selfChecksOf(input.detail).length > 0}
+      match={
+        profile &&
+        viewerMatch(
+          { ...matchInput(input), upcoming, hasSelfChecks: selfChecksOf(input.detail).length > 0 },
+          profile,
+        )
+      }
     />
   );
 }
@@ -985,7 +966,9 @@ async function NoticeHomeFinder({ profile, ...input }: NoticeHomeFinderProps) {
       : HomeFinderCard;
   const income =
     profile &&
-    assessForViewer(input, profile).items.find(({ key }) => key === AssessmentKey.INCOME);
+    assessForViewer(matchInput(input), profile).items.find(
+      ({ key }) => key === AssessmentKey.INCOME,
+    );
   const mineId = group?.id ?? null;
   const mineTier = viewerTier(input, profile);
   return (
@@ -1035,14 +1018,15 @@ async function NoticeAssessment({
         저장한 내 조건을 불러오지 못했어요. 새로고침해 주세요.
       </p>
     );
+  const input = matchInput({ notice, detail, now });
   const documents = housingDocuments(notice);
   const sources = assessmentSources(detail?.sections ?? []);
   const marriageSource = sources[AssessmentKey.MARRIAGE];
   const matchPath = `${housingNoticePath(notice.slug)}${params.size ? `?${params}` : ''}#housing-match`;
   return (
     <HousingAssessmentPanel
-      assessment={profile && assessForViewer({ notice, detail, now }, profile)}
-      tracks={tracksForViewer({ notice, detail, now }, profile)}
+      assessment={profile && assessForViewer(input, profile)}
+      tracks={tracksForViewer(input, profile)}
       hasDetail={Boolean(detail)}
       checkOfficial={checkOfficial}
       upcoming={upcoming}

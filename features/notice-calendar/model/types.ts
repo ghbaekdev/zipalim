@@ -1,3 +1,4 @@
+import type { NoticeMatch } from '@/entities/housing-notices/model/noticeMatch';
 import type { MyhomeKind } from '@/entities/housing-notices/model/types';
 
 /** 그날 이름으로 보여줄 일정 한 건. on은 YYYY-MM-DD */
@@ -17,6 +18,8 @@ export type CalendarNotice = {
   opensOn: string | null;
   closesOn: string | null;
   matchesConditions: boolean;
+  /** 이 공고가 여는 상세의 조건 결과. 비교하지 않는 공고는 null */
+  match: NoticeMatch | null;
   saved: boolean;
   /** 지도가 이 공고를 보여줄 때만 */
   mapHref: string | null;

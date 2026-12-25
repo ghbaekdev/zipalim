@@ -313,3 +313,21 @@ test('정리된 상세가 있는 청약홈 공고는 그 상세를 열고 나머
     { ...before, href: '/housing/lh-1' },
   ]);
 });
+
+test('접수가 끝나지 않은 공고는 여는 상세의 조건 결과를 갖는다', () => {
+  const match = { tone: 'good', headline: '내 조건 3개 모두 맞아요' };
+  const closed = { ...rental, slug: 'rent-closed', startsOn: '2026-11-01', endsOn: '2026-12-01' };
+  const matches = new Map(
+    [rental, closed, catalogSale].map(({ slug }) => [`/housing/${slug}`, match]),
+  );
+  const notices = toCalendarNotices(input({ catalog: [rental, closed, catalogSale], matches }));
+  assert.deepEqual(
+    notices.map((notice) => [notice.key, notice.match]),
+    [
+      ['rent-1', match],
+      ['rent-closed', null],
+      ['lh-1', match],
+    ],
+  );
+  assert.equal(toCalendarNotices(input({ catalog: [rental] }))[0].match, null);
+});

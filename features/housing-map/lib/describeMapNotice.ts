@@ -1,3 +1,5 @@
+import { amountText, areaText } from '../../../entities/housing-notices/lib/figureText.ts';
+import { noticePriceText } from '../../../entities/housing-notices/lib/noticePriceText.ts';
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
 import { daysBetween, WEEKDAYS } from '../../../shared/lib/calendarDate.ts';
 import { MapNoticeStatus } from '../model/types.ts';
@@ -15,19 +17,12 @@ export function formatKrw(krw: number): string {
   return rest ? `${eok}억 ${rest.toLocaleString('ko-KR')}만` : `${eok}억`;
 }
 
-function range(values: (number | null)[], format: (value: number) => string): string | null {
-  const known = values.filter((value): value is number => value !== null);
-  if (!known.length) return null;
-  const min = Math.min(...known);
-  const max = Math.max(...known);
-  return min === max ? format(min) : `${format(min)}~${format(max)}`;
-}
-
-const area = (value: number) => String(Math.round(value));
-
 /** '서울특별시 서초구 방배동 1955' → '서초구 방배동' */
 export function placeArea(address: string): string {
-  const [, first, second] = address.trim().split(/\s+/);
+  const [, first, second] = address
+    .trim()
+    .split(/\s+/)
+    .map((part) => part.replace(/,+$/, ''));
   if (!first) return address;
   return second && !/\d/.test(second) ? `${first} ${second}` : first;
 }
@@ -54,39 +49,25 @@ export function recruitText({
 
 /** 목록 줄의 요약 두 줄. 둘째 줄을 만들 값이 없으면 빈 문자열이다. */
 export function describeMapNotice(notice: MapNotice): [string, string] {
-  const units = notice.places.flatMap((place) => place.units);
-  const rent = notice.kind === MyhomeKind.RENT;
   const [first] = notice.places;
   const location = first
     ? `${placeArea(first.address)}${notice.places.length > 1 ? ` 외 ${notice.places.length - 1}곳` : ''}`
     : null;
   const recruit = recruitText(notice);
-  const areas = range(
-    units.map(({ exclusiveAreaM2 }) => exclusiveAreaM2),
-    area,
+  const areas = areaText(
+    notice.places.flatMap(({ units }) => units.flatMap((unit) => unit.exclusiveAreaM2 ?? [])),
   );
-  const deposit = range(
-    units.map(({ depositKrw }) => depositKrw),
-    formatKrw,
-  );
-  const monthly = range(
-    units.map(({ monthlyRentKrw }) => monthlyRentKrw),
-    formatKrw,
-  );
-  const prices = units.map(({ salePriceKrw }) => salePriceKrw);
-  const known = prices.filter((value) => value !== null);
-  const lowest = notice.minSalePriceKrw ?? null;
-  const price =
-    notice.listsLowestOnly && known.length
-      ? `${formatKrw(Math.min(...known))}부터`
-      : range(lowest === null ? prices : [lowest, ...prices], formatKrw);
-  const costs = rent
-    ? [deposit && `보증금 ${deposit}`, monthly && `월 ${monthly}`]
-    : [price && `분양가 ${price}`];
-  return [
-    [location, recruit, areas && `${areas}㎡`].filter(Boolean).join(' · '),
-    costs.filter(Boolean).join(' · '),
-  ];
+  return [[location, recruit, areas].filter(Boolean).join(' · '), priceText(notice) ?? ''];
+}
+
+/** 상세와 같은 가장 낮은 금액. 모르면 null */
+function priceText({ kind, tenure, places, listsLowestOnly, minSalePriceKrw }: MapNotice) {
+  if (kind === MyhomeKind.RENT) return noticePriceText(tenure, {}, places);
+  const prices = places.flatMap(({ units }) => units.map(({ salePriceKrw }) => salePriceKrw));
+  // 모르는 값을 섞으면 금액이 하나여도 '부터'가 붙는다.
+  const lowest = listsLowestOnly ? [null] : minSalePriceKrw ? [minSalePriceKrw] : [];
+  const sale = amountText([...prices, ...lowest]);
+  return sale && `분양가 ${sale}`;
 }
 
 /** '2026-12-21' → '12. 21.' */
@@ -123,6 +104,7 @@ export function noticeTiming(
 
 /** '12. 16.(수) ~ 12. 24.(목)'. 한쪽만 알면 그쪽만 적는다. */
 export function formatNoticePeriod(opensOn: string | null, closesOn: string | null): string | null {
+  if (opensOn && opensOn === closesOn) return `${formatMonthDayWeekday(opensOn)} 하루`;
   if (opensOn && closesOn) {
     return `${formatMonthDayWeekday(opensOn)} ~ ${formatMonthDayWeekday(closesOn)}`;
   }

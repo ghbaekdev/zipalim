@@ -1,3 +1,4 @@
+import { MatchTone } from '../../../entities/housing-notices/model/noticeMatch.ts';
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
 import { saleProvinces } from '../../sale-filters/lib/saleSearchParams.ts';
 import type { CalendarNotice } from '../model/types.ts';
@@ -135,7 +136,12 @@ export function filterCalendarNotices(
       return false;
     }
     if (view.saved && !notice.saved) return false;
-    if (view.conditions && !notice.matchesConditions) return false;
+    if (
+      view.conditions &&
+      (!notice.matchesConditions || notice.match?.tone === MatchTone.BLOCKED)
+    ) {
+      return false;
+    }
     return true;
   });
 }

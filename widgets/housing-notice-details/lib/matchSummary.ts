@@ -8,9 +8,10 @@ import {
   AssessmentKey,
   AssessmentStatus,
 } from '../../../entities/housing-notices/model/housingNotice.ts';
+import { MatchTone } from '../../../entities/housing-notices/model/noticeMatch.ts';
 
-export const MatchTone = { GOOD: 'good', CHECK: 'check', BLOCKED: 'blocked' } as const;
-export type MatchTone = (typeof MatchTone)[keyof typeof MatchTone];
+/** 맞지 않는 항목이 있을 때의 한 줄 */
+export const BLOCKED_HEADLINE = '내 조건과 맞지 않는 항목이 있어요';
 
 export const MatchAction = {
   ALERT: 'alert',
@@ -141,7 +142,7 @@ function conclude(
 function blocked(rejected: AssessmentItem[]): Conclusion {
   const common = {
     tone: MatchTone.BLOCKED,
-    headline: '내 조건과 맞지 않는 항목이 있어요',
+    headline: BLOCKED_HEADLINE,
     action: { kind: MatchAction.OTHERS },
   };
   if (rejected.length > 1)
