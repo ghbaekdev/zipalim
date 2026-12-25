@@ -95,7 +95,7 @@ MYHOME_PYTHON=.cache/myhome-venv/bin/python node --env-file=.env.local scripts/m
 - 운영 DB에 `20261122000100_myhome_catalog.sql`과 `20261206000000_housing_detail_publication.sql`을 적용한다. `--publish`는 기존 카탈로그와 로컬 목록을 이어받아 화면용 목록을 Supabase에 게시한다.
 - SH·GH·LH 신규 상세 주소의 관심 공고 저장을 위해 운영 DB에 `20261129000000_saved_housing_notice_sources.sql`을, 청년안심주택 공고 저장을 위해 `20261218000000_saved_youth_safe_notices.sql`을 적용한다.
 - GitHub 저장소의 **Settings → Secrets and variables → Actions**에 `DATA_GO_KR_SERVICE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `HOUSING_MUSE_TOKEN`을 저장소 시크릿으로 등록한다. 게시 직후 화면에 반영하려면 `SITE_URL`과 `CACHE_REVALIDATE_TOKEN`(Vercel 환경 변수와 같은 값)도 등록한다. 없으면 캐시가 몇 시간 안에 만료될 때 반영된다. Supabase 설정은 Vercel 운영 배포가 조회하는 프로젝트와 일치해야 한다.
-- 마이홈은 GitHub Actions의 해외 서버에서 열리지 않는 것으로 보여, Actions는 `MYHOME_RELAY_URL`(`/api/housing/muse/myhome`, 서울 리전)로 공고문을 받는다. 이 값이 없는 로컬에서는 마이홈에 바로 접속한다. `curl`은 한국에서도 응답을 받지 못하므로 접속 확인에 쓰지 않는다.
+- 마이홈은 GitHub Actions의 해외 서버에서 열리지 않는 것으로 보여, Actions는 `MYHOME_RELAY_URL`(`/api/housing/muse/myhome`, 서울 리전)로 공고문과 마이홈·LH 공고 목록(`apis.data.go.kr`)을 받는다. 목록을 받을 때 Actions는 서비스 키를 보내지 않고 사이트가 Vercel의 `DATA_GO_KR_SERVICE_KEY`를 붙인다. 이 값이 없는 로컬에서는 바로 접속한다. `curl`은 한국에서도 응답을 받지 못하므로 접속 확인에 쓰지 않는다.
 - 기본 브랜치의 **Sync Myhome notices** 작업은 매일 14:00 Muse 하루 작업이 띄운다. 오후 4시 7분(한국 시간) 예약은 예비로 남겨 두었다. 첫 목록 게시와 전체 갱신은 **Actions → Sync Myhome notices → Run workflow**에서 실행한다. 원문은 하루에 한 번만 확인하므로, 당일 특정 공고의 정정이나 HWP 변환을 다시 확인할 때는 **Run workflow**의 `notices`에 공고 ID를 쉼표로 적어 실행한다(예: `gh-65449,sale-1513`). 운영 환경에서 `node --env-file=.env.local scripts/myhome/sync.mjs --publish --notice=공고ID`로도 할 수 있다.
 - GitHub 러너에서 원본과 글자는 실행 중에만 보관한다. 별도 작업자에서 파일을 보관하려면 영속 디스크를 `MYHOME_DATA_DIR`로 지정한다.
 - 강제 종료로 `sync.lock`이 남으면 실행 중인 동기화 작업이 없는 것을 확인한 다음 해당 빈 디렉터리를 제거한다.
