@@ -245,3 +245,73 @@ test('합이 맞지 않거나 모르는 세대수가 있으면 모집은 합계�
     '모집 228호',
   ]);
 });
+
+const terms = (brief, detail = { recruitUnits: 7000, tenure: '전세' }, homes = []) =>
+  noticeFigures(facts(detail), homes, undefined, [], brief).map(
+    ({ label, value }) => `${label} ${value}`,
+  );
+const support = (ratePercent, maxKrw) => ({ ratePercent, maxKrw, note: '조건' });
+
+test('집을 직접 구하는 공고는 지원 비율, 최대 지원금, 모집을 보여준다', () => {
+  // sh-313843
+  const many = [support(50, 60_000_000), support(40, 70_000_000)];
+  assert.deepEqual(terms({ homeSelection: 'findOwn', support: many }), [
+    '지원 비율 40%부터',
+    '최대 지원금 최대 7,000만원',
+    '모집 7,000호',
+  ]);
+  assert.deepEqual(terms({ homeSelection: 'findOwn', support: [support(50, 60_000_000)] }), [
+    '지원 비율 50%',
+    '최대 지원금 6,000만원',
+    '모집 7,000호',
+  ]);
+  // 모집을 유형으로 나누지 않는다.
+  const tracks = [supply('특별공급', 5250), supply('일반공급', 1750)];
+  assert.deepEqual(
+    noticeFigures(facts({ recruitUnits: 7000 }), [], undefined, tracks, {
+      homeSelection: 'findOwn',
+      support: many,
+    }).map(({ label }) => label),
+    ['지원 비율', '최대 지원금', '모집'],
+  );
+});
+
+test('모르는 지원 비율과 금액은 칸을 뺀다', () => {
+  const found = (...items) => terms({ homeSelection: 'findOwn', support: items });
+  assert.deepEqual(found(support(null, null)), ['모집 7,000호']);
+  assert.deepEqual(found(), ['모집 7,000호']);
+  assert.deepEqual(found(support(null, 60_000_000)), ['최대 지원금 6,000만원', '모집 7,000호']);
+  // 모르는 조건이 섞이면 아는 값이 하나여도 하나로 단정하지 않는다.
+  assert.deepEqual(found(support(50, 60_000_000), support(null, null)), [
+    '지원 비율 50%부터',
+    '최대 지원금 최대 6,000만원',
+    '모집 7,000호',
+  ]);
+});
+
+test('보증금 비율을 고르는 공고는 머리 금액이 어느 비율인지 적는다', () => {
+  const option = (percent, depositKrw, monthlyRentKrw) => ({
+    supplyType: '일반',
+    houseType: '46A',
+    percent,
+    depositKrw,
+    monthlyRentKrw,
+  });
+  const depositOptions = [option(30, 199_600_000, 798_400), option(50, 300_000_000, 500_000)];
+  const labels = (homes, options = depositOptions) =>
+    terms({ depositOptions: options }, {}, [place(homes)]).slice(0, 2);
+  assert.deepEqual(labels([unit()]), [
+    '보증금(30% 기준) 1억 9,960만원',
+    '월세(보증금 30%) 79만 8,400원',
+  ]);
+  // 어느 비율인지 모르면 기본 조건이라고만 한다.
+  assert.deepEqual(labels([unit({ monthlyRentKrw: 700_000 })]), [
+    '기본 보증금 1억 9,960만원',
+    '기본 월세 70만원',
+  ]);
+  // 고를 비율이 없으면 그대로 둔다.
+  assert.deepEqual(labels([unit()], [depositOptions[0]]), [
+    '보증금 1억 9,960만원',
+    '월세 79만 8,400원',
+  ]);
+});

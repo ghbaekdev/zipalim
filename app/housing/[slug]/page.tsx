@@ -9,7 +9,14 @@ import HousingNoticeCatalogView from '@/views/housing-notices/ui/HousingNoticeCa
 import HousingBenefitResults from '@/widgets/benefit-results/ui/HousingBenefitResults';
 import LocationPreview from '@/widgets/housing-map-panels/ui/LocationPreview';
 import { assessmentSources } from '@/widgets/housing-notice-details/lib/assessmentSources';
-import { listsHomes } from '@/widgets/housing-notice-details/lib/homeSelectionNote';
+import {
+  basicDepositPercent,
+  noticeDepositChoices,
+} from '@/widgets/housing-notice-details/lib/depositChoices';
+import {
+  homeSelectionOf,
+  listsHomes,
+} from '@/widgets/housing-notice-details/lib/homeSelectionNote';
 import {
   homeUnit,
   noticeFigures as toNoticeFigures,
@@ -83,6 +90,7 @@ import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLo
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getMyhomeNotice } from '@/entities/housing-notices/api/getMyhomeNotice';
 import { assessHousingNotice } from '@/entities/housing-notices/lib/assessHousingNotice';
+import { contractDepositPercent } from '@/entities/housing-notices/lib/contractDeposit';
 import { CoupleAccess, coupleAccess } from '@/entities/housing-notices/lib/coupleAccess';
 import { formatHousingPeriod } from '@/entities/housing-notices/lib/formatHousingFacts';
 import { housingApplicationStatus } from '@/entities/housing-notices/lib/housingApplicationPeriod';
@@ -99,6 +107,7 @@ import { upcomingSteps } from '@/entities/housing-notices/lib/scheduleSteps';
 import { viewerPriceTier } from '@/entities/housing-notices/lib/viewerPriceTier';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import {
+  HomeSelection,
   HousingBlockType,
   HousingSectionId,
   HousingTenure,
@@ -184,6 +193,10 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         : noticePeriod(notice, detail, now, supplyTracksOf(detail));
   const hasFinder = detail !== undefined && !isEnded(state) && isHomeFinderTarget(detail);
   const tierTables = detail && tierPriceTables(detail, priceTiersOf(detail));
+  // 집을 직접 구하거나 선정된 뒤에 정해지는 공고에는 지도에서 볼 집이 없다.
+  const selection = detail ? homeSelectionOf(detail) : null;
+  const hidesMap =
+    selection === HomeSelection.FIND_OWN || selection === HomeSelection.ASSIGNED_LATER;
   const singlesOnly = comparable && detail?.facts.marriage?.unmarriedRequired === true;
   const share = {
     title: notice.title,
@@ -260,7 +273,8 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         }
         mapLink={
           hasHousingLocations(row) &&
-          listsHomes(row.result) && (
+          listsHomes(row.result) &&
+          !hidesMap && (
             <Suspense>
               <NoticeMapButton notice={notice} row={row} now={now} />
             </Suspense>
@@ -326,7 +340,8 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         }
         locationPreview={
           // 규격 2 이전에 정리한 상세에는 locations가 없다.
-          hasHousingLocations(row) && (
+          hasHousingLocations(row) &&
+          !hidesMap && (
             <Suspense>
               <NoticeLocations notice={notice} row={row} now={now} />
             </Suspense>
@@ -732,11 +747,19 @@ const noticeFigures = (detail: HousingDetail) =>
     placesOf(detail),
     undefined,
     isHomeFinderTarget(detail) || priceTiersOf(detail).length ? [] : supplyTracksOf(detail),
+    {
+      depositOptions: noticeBrief(detail)?.depositOptions,
+      homeSelection: homeSelectionOf(detail),
+      support: noticeBrief(detail)?.support,
+    },
   );
+
+/** 공고에서 고르는 보증금 비율이 있는지. 있으면 소득 구간과 전환 계산기를 보여주지 않는다. */
+const hasDepositChoices = cache((detail: HousingDetail) => noticeDepositChoices(detail).length > 0);
 
 /** 같은 집의 금액을 가르는 구간. 금액이 하나이거나 요약과 집이 맞지 않으면 비어 있다. */
 const priceTiersOf = cache((detail: HousingDetail) =>
-  detail.facts.tenure === HousingTenure.SALE
+  detail.facts.tenure === HousingTenure.SALE || hasDepositChoices(detail)
     ? []
     : switchablePriceTiers(noticeBrief(detail)?.priceTiers ?? [], placesOf(detail)),
 );
@@ -797,7 +820,8 @@ async function NoticeFigures({ comparable, ...input }: NoticeFiguresProps) {
   const { detail } = input;
   const figures = noticeFigures(detail);
   const hasFinder = isHomeFinderTarget(detail);
-  if (!comparable || (!hasFinder && !priceTiersOf(detail).length))
+  // 비율을 고르는 공고는 어느 비율의 금액인지 적은 공고 전체의 숫자를 그대로 둔다.
+  if (!comparable || hasDepositChoices(detail) || (!hasFinder && !priceTiersOf(detail).length))
     return <FigureList figures={figures} />;
   // 집 목록에 쓸 주소 사전을 조건과 함께 읽기 시작한다.
   const [{ profile }] = await Promise.all([getViewer(), hasFinder && getFinderAddresses()]);
@@ -850,7 +874,7 @@ type NoticeHomeFinderProps = Pick<NoticeFiguresProps, 'notice' | 'detail' | 'now
 async function NoticeHomeFinder({ profile, ...input }: NoticeHomeFinderProps) {
   const { detail } = input;
   const { plan, hasIncome, group } = await viewerPlan(input, profile);
-  const conversion = toRentConversion(detail);
+  const conversion = hasDepositChoices(detail) ? null : toRentConversion(detail);
   const Finder =
     conversion && conversion.kind !== RentConversionKind.BLOCKED
       ? ConvertibleHomeFinder
@@ -875,9 +899,17 @@ async function NoticeHomeFinder({ profile, ...input }: NoticeHomeFinderProps) {
           : [],
         area: income?.onlyArea ?? null,
       }}
-      contractPercent={noticeBrief(detail)?.contractDepositPercent ?? null}
+      contractPercent={contractDepositPercent(noticeBrief(detail))}
+      amountNote={hasDepositChoices(detail) ? depositNote(detail) : undefined}
     />
   );
+}
+
+/** 집 찾기의 금액이 어느 보증금 비율인지 */
+function depositNote(detail: HousingDetail) {
+  const percent = basicDepositPercent(noticeBrief(detail)?.depositOptions ?? [], placesOf(detail));
+  const basis = percent === null ? '공고의 기본 조건' : `보증금 ${percent}% 기준`;
+  return `금액은 ${basis}이에요. 다른 비율의 금액은 아래에서 볼 수 있어요.`;
 }
 
 async function NoticeAssessment({

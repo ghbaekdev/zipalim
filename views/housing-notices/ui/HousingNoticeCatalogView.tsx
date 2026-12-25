@@ -2,8 +2,16 @@ import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { areaPrices } from '@/widgets/housing-notice-details/lib/areaPrices';
+import {
+  basicDepositPercent,
+  noticeDepositChoices,
+} from '@/widgets/housing-notice-details/lib/depositChoices';
 import { eligibilityPoints } from '@/widgets/housing-notice-details/lib/eligibilityPoints';
-import { homeSelectionNote } from '@/widgets/housing-notice-details/lib/homeSelectionNote';
+import {
+  homeSelectionNote,
+  homeSelectionOf,
+  recruitRegions,
+} from '@/widgets/housing-notice-details/lib/homeSelectionNote';
 import { housingDetailToc } from '@/widgets/housing-notice-details/lib/housingDetailToc';
 import { middleAdIndex } from '@/widgets/housing-notice-details/lib/middleAdIndex';
 import { homeUnit } from '@/widgets/housing-notice-details/lib/noticeFigures';
@@ -11,8 +19,10 @@ import { noticeLinks } from '@/widgets/housing-notice-details/lib/noticeLinks';
 import {
   questionGroups,
   withFactGroups,
+  withHomeSelection,
 } from '@/widgets/housing-notice-details/lib/questionGroups';
 import type { TrackPeriod } from '@/widgets/housing-notice-details/lib/trackSchedule';
+import DepositChoices from '@/widgets/housing-notice-details/ui/DepositChoices';
 import HousingSourceLink from '@/widgets/housing-notice-details/ui/HousingSourceLink';
 import NoticeActions from '@/widgets/housing-notice-details/ui/NoticeActions';
 import NoticeBodyFold from '@/widgets/housing-notice-details/ui/NoticeBodyFold';
@@ -24,6 +34,7 @@ import PaymentPlanCard from '@/widgets/housing-notice-details/ui/PaymentPlanCard
 import QuestionGroups from '@/widgets/housing-notice-details/ui/QuestionGroups';
 import RemainingStepsCard from '@/widgets/housing-notice-details/ui/RemainingStepsCard';
 import SectionBlocks from '@/widgets/housing-notice-details/ui/SectionBlocks';
+import SupportCard from '@/widgets/housing-notice-details/ui/SupportCard';
 import NoticeActionBar from '@/widgets/housing-notice-headers/ui/NoticeActionBar';
 
 import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
@@ -34,12 +45,13 @@ import { formatHousingLocations } from '@/entities/housing-notices/lib/formatHou
 import { housingDocuments } from '@/entities/housing-notices/lib/housingDocuments';
 import { withoutInternalTerms } from '@/entities/housing-notices/lib/internalTerms';
 import { mergeTieredUnits } from '@/entities/housing-notices/lib/mergeTieredUnits';
+import type { NoticePlace } from '@/entities/housing-notices/lib/mergeTieredUnits';
 import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
 import type { NoticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { isEnded, NoticeState } from '@/entities/housing-notices/lib/noticeState';
 import type { StepItem } from '@/entities/housing-notices/lib/scheduleSteps';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
-import { ApplicationMethod } from '@/entities/housing-notices/model/housingDetail';
+import { ApplicationMethod, HomeSelection } from '@/entities/housing-notices/model/housingDetail';
 import type { HousingDetail } from '@/entities/housing-notices/model/housingDetail';
 import { myhomePdfLabels } from '@/entities/housing-notices/model/myhomeCatalog';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
@@ -170,7 +182,18 @@ export default function HousingNoticeCatalogView({
         points={content.points}
         trackPeriods={trackPeriods}
         prices={content.prices}
-        tierPrices={tierPrices}
+        priceChoices={
+          content.deposits ? (
+            <DepositChoices
+              choices={content.deposits.choices}
+              basicPercent={content.deposits.basicPercent}
+              unit={homeUnit(detail.facts.tenure)}
+              source={<HousingSourceLink source={content.deposits.source} documents={documents} />}
+            />
+          ) : (
+            tierPrices
+          )
+        }
         homeUnit={homeUnit(detail.facts.tenure)}
         payment={
           brief &&
@@ -183,6 +206,12 @@ export default function HousingNoticeCatalogView({
           )
         }
         homeNote={content.homeNote}
+        regions={content.regions}
+        support={
+          content.support.length > 0 && (
+            <SupportCard support={content.support} documents={documents} />
+          )
+        }
         locationPreview={locationPreview}
         rentConversion={
           content.conversion && (
@@ -381,23 +410,47 @@ function detailContent(
   detail: HousingDetail,
   { hasPreview, hasConversion }: { hasPreview: boolean; hasConversion: boolean },
 ) {
-  // 규격 2 이전에 정리한 상세에는 locations가 없다.
   const points = eligibilityPoints(detail.facts);
-  const prices = areaPrices(detail, mergeTieredUnits(detail.locations ?? []));
+  // 규격 2 이전에 정리한 상세에는 locations가 없다.
+  const places = mergeTieredUnits(detail.locations ?? []);
+  const deposits = depositsOf(detail, places);
+  const prices = deposits ? null : areaPrices(detail, places);
+  const selection = homeSelectionOf(detail);
   const homeNote = homeSelectionNote(detail);
-  const conversion = hasConversion && !homeNote ? toRentConversion(detail) : null;
+  const support = selection === HomeSelection.FIND_OWN ? (noticeBrief(detail)?.support ?? []) : [];
+  // 비율이 정해진 공고에서 계산기를 두면 아무 금액으로나 바꿀 수 있다고 오해한다.
+  const conversion = hasConversion && !homeNote && !deposits ? toRentConversion(detail) : null;
   const { groups, contact } = questionGroups(detail.sections);
   return {
     points,
     prices,
-    homeNote,
+    deposits,
+    homeNote: homeNote?.text ?? null,
+    regions: selection === HomeSelection.ASSIGNED_LATER ? recruitRegions(detail.facts.regions) : [],
+    support,
     conversion,
     contact,
     // 검사가 생기기 전에 게시한 상세에는 규격의 이름이 섞인 문장이 있다.
     unresolved: withoutInternalTerms(detail.unresolved),
-    groups: withFactGroups(groups, {
-      who: points.length > 0,
-      home: Boolean(prices || homeNote || hasPreview || conversion),
-    }),
+    groups: withHomeSelection(
+      withFactGroups(groups, {
+        who: points.length > 0,
+        home: Boolean(prices || deposits || homeNote || hasPreview || conversion),
+      }),
+      selection,
+      homeNote?.title ?? null,
+    ),
+  };
+}
+
+/** 고를 보증금 비율과 처음 보여줄 비율. 고를 것이 없으면 null */
+function depositsOf(detail: HousingDetail, places: NoticePlace[]) {
+  const choices = noticeDepositChoices(detail);
+  const options = noticeBrief(detail)?.depositOptions ?? [];
+  if (!choices.length) return null;
+  return {
+    choices,
+    basicPercent: basicDepositPercent(options, places),
+    source: options[0].source,
   };
 }

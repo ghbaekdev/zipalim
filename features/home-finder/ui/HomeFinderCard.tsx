@@ -28,6 +28,8 @@ type Props = {
   mineTier: MyPriceTier | null;
   /** 보증금에서 계약금이 차지하는 비율. 모르면 null */
   contractPercent: HousingBrief['contractDepositPercent'];
+  /** 목록의 금액이 어느 조건의 것인지. 조건이 하나면 비운다. */
+  amountNote?: string;
   /** 고른 집을 전환 계산기에서 연다. 계산기가 없는 공고면 비운다. */
   onConvert?: (home: FinderHome) => void;
 };
@@ -40,6 +42,7 @@ export default function HomeFinderCard({
   tiers,
   mineTier,
   contractPercent,
+  amountNote,
   onConvert,
 }: Props) {
   const finder = useHomeFinder({
@@ -101,6 +104,7 @@ export default function HomeFinderCard({
           {groupNote && <p className="text-hub-muted text-sm leading-relaxed">{groupNote}</p>}
         </div>
       )}
+      {amountNote && <p className="text-hub-muted mt-3 text-[0.9375rem]">{amountNote}</p>}
       {tiers.length > 0 && (
         <div className="mt-4">
           <TierSwitch

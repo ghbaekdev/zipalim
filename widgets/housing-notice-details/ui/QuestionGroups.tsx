@@ -30,14 +30,18 @@ type Props = {
   trackPeriods: TrackPeriod[];
   /** "어떤 집이고, 얼마인가요?"의 금액, 주택 위치, 보증금·월세 전환 계산기 */
   prices: PriceTable;
-  /** prices를 대신하는, 소득 구간을 고르는 금액. 구간이 없으면 비운다. */
-  tierPrices?: ReactNode;
+  /** prices를 대신하는, 소득 구간이나 보증금 비율을 고르는 금액. 고를 것이 없으면 비운다. */
+  priceChoices?: ReactNode;
   /** 금액 줄에서 집을 세는 말. '세대'나 '호' */
   homeUnit: string;
   /** 분양에서 언제 얼마를 내는지. 자료가 없으면 비운다. */
   payment?: ReactNode;
   /** 금액을 보여줄 집이 없을 때의 안내. 있으면 null */
   homeNote: string | null;
+  /** 집이 나중에 정해지는 공고에서 시도마다 한 줄로 적은 모집 지역. 다른 공고면 비어 있다. */
+  regions: string[];
+  /** 집을 직접 구하는 공고의 지원금. 자료가 없으면 비운다. */
+  support?: ReactNode;
   locationPreview?: ReactNode;
   rentConversion?: ReactNode;
   middleAd?: ReactNode;
@@ -53,10 +57,12 @@ export default function QuestionGroups({
   points,
   trackPeriods,
   prices,
-  tierPrices,
+  priceChoices,
   homeUnit,
   payment,
   homeNote,
+  regions,
+  support,
   locationPreview,
   rentConversion,
   middleAd,
@@ -75,7 +81,9 @@ export default function QuestionGroups({
             {id === QuestionId.HOME && (
               <>
                 {homeNote && <p className="leading-relaxed">{homeNote}</p>}
-                {tierPrices ?? (prices && <AreaPriceList prices={prices} unit={homeUnit} />)}
+                {regions.length > 0 && <RegionList regions={regions} />}
+                {support}
+                {priceChoices ?? (prices && <AreaPriceList prices={prices} unit={homeUnit} />)}
                 {payment}
                 {locationPreview}
                 {rentConversion}
@@ -176,6 +184,19 @@ function TrackPeriodList({ periods }: { periods: TrackPeriod[] }) {
         ))}
       </dl>
     </section>
+  );
+}
+
+function RegionList({ regions }: { regions: string[] }) {
+  return (
+    <div>
+      <h3 className="text-hub-muted text-sm font-semibold">모집 지역</h3>
+      <ul className="mt-1 space-y-1 leading-relaxed">
+        {regions.map((region) => (
+          <li key={region}>{region}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -5,6 +5,7 @@ import type {
 } from '@/entities/housing-notices/model/housingDetail';
 
 import {
+  HomeSelection,
   HousingBlockType,
   HousingSectionId,
 } from '../../../entities/housing-notices/model/housingDetail.ts';
@@ -135,6 +136,36 @@ export function withFactGroups(
     if (group) return [group];
     return needed[id] ? [{ id, title, tab, shown: [], folded: [], pitfalls: [] }] : [];
   });
+}
+
+/** 고를 집이 없는 공고의 집 묶음. title이 null이면 제목을 바꾸지 않는다. */
+export function withHomeSelection(
+  groups: QuestionGroup[],
+  selection: HomeSelection | null,
+  title: string | null,
+): QuestionGroup[] {
+  return groups.map((group) => {
+    if (group.id !== QuestionId.HOME) return group;
+    if (selection === HomeSelection.FIND_OWN)
+      return { ...group, title: title ?? group.title, tab: '지원금' };
+    return selection === HomeSelection.ASSIGNED_LATER ? showUnitsTable(group) : group;
+  });
+}
+
+/** 지역이나 유형마다 몇 호를 뽑는지 적은 첫 표를 펼쳐 둔다. */
+function showUnitsTable(group: QuestionGroup): QuestionGroup {
+  const units = group.folded.find(({ section }) => section.id === HousingSectionId.UNITS);
+  const table = units?.blocks.find(({ type }) => type === HousingBlockType.TABLE);
+  if (!units || !table) return group;
+  const rest = units.blocks.filter((block) => block !== table);
+  return {
+    ...group,
+    shown: [...group.shown, { section: units.section, blocks: [table] }],
+    folded: group.folded.flatMap((part) => {
+      if (part !== units) return [part];
+      return rest.length ? [{ ...part, blocks: rest }] : [];
+    }),
+  };
 }
 
 function whole(section: HousingSection): SectionPart {

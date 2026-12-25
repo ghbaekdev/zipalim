@@ -1,6 +1,12 @@
 import type { NoticePlace } from '@/entities/housing-notices/lib/mergeTieredUnits';
 import type { Figure } from '@/entities/housing-notices/model/figure';
-import type { HousingFacts, SupplyTrack } from '@/entities/housing-notices/model/housingDetail';
+import type {
+  DepositOption,
+  HousingBrief,
+  HousingFacts,
+  HousingSupport,
+  SupplyTrack,
+} from '@/entities/housing-notices/model/housingDetail';
 
 import {
   amountText,
@@ -10,13 +16,21 @@ import {
   saleText,
   unitAmounts,
 } from '../../../entities/housing-notices/lib/figureText.ts';
+import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { totalUnits } from '../../../entities/housing-notices/lib/mergeTieredUnits.ts';
-import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
+import {
+  HomeSelection,
+  HousingTenure,
+} from '../../../entities/housing-notices/model/housingDetail.ts';
+import { basicDepositPercent, depositChoices } from './depositChoices.ts';
 
 /** 단지가 이만큼 되면 모집 칸에 단지 수를 함께 적는다. */
 const MANY_PLACES = 5;
 
 type TrackUnits = Pick<SupplyTrack, 'name' | 'units'>;
+
+/** 금액 칸을 바꾸는 요약의 값 */
+type AmountTerms = Partial<Pick<HousingBrief, 'depositOptions' | 'homeSelection' | 'support'>>;
 
 /** 머리에 보여줄 핵심 숫자. 모르는 값의 칸은 빼고, 금액을 아는 집이 없으면 금액 칸도 뺀다. */
 export function noticeFigures(
@@ -26,10 +40,17 @@ export function noticeFigures(
   rentCosts: HousingFacts['costs'] | null = facts.costs,
   /** 모집을 특별공급과 일반공급으로 나눌 때 쓸 공급 유형 */
   tracks: TrackUnits[] = [],
+  { depositOptions = [], homeSelection = null, support = [] }: AmountTerms = {},
 ): Figure[] {
   const { tenure, costs } = facts;
+  if (homeSelection === HomeSelection.FIND_OWN)
+    return withoutUnknown([
+      ...supportFigures(support),
+      { label: '모집', value: recruitText(facts, places) },
+    ]);
   const units = places.flatMap((place) => place.units);
   const isSale = tenure === HousingTenure.SALE;
+  const labels = rentLabels(tenure, places, depositOptions);
   const prices = isSale
     ? [
         {
@@ -39,7 +60,7 @@ export function noticeFigures(
       ]
     : [
         {
-          label: tenure === HousingTenure.JEONSE ? '전세금' : '보증금',
+          label: labels.deposit,
           value: amountText(
             units.flatMap((unit) => unitAmounts(unit, 'depositKrw')),
             rentCosts?.depositMinKrw,
@@ -47,7 +68,7 @@ export function noticeFigures(
           ),
         },
         {
-          label: '월세',
+          label: labels.rent,
           value: rentText(
             units.flatMap((unit) => unitAmounts(unit, 'monthlyRentKrw')),
             rentCosts?.monthlyRentMinKrw,
@@ -55,7 +76,7 @@ export function noticeFigures(
           ),
         },
       ];
-  return [
+  return withoutUnknown([
     ...(hasPricedHome(places) ? prices : []),
     {
       label: '면적',
@@ -67,8 +88,43 @@ export function noticeFigures(
     ...(splitRecruit(facts, places, tracks) ?? [
       { label: '모집', value: recruitText(facts, places) },
     ]),
-  ].flatMap(({ label, value }) => (value === null ? [] : [{ label, value }]));
+  ]);
 }
+
+const withoutUnknown = (figures: { label: string; value: string | null }[]): Figure[] =>
+  figures.flatMap(({ label, value }) => (value === null ? [] : [{ label, value }]));
+
+/** 보증금 비율을 고르는 공고에서는 머리의 금액이 어느 비율인지 함께 적는다. */
+function rentLabels(tenure: HousingTenure, places: NoticePlace[], options: DepositOption[]) {
+  const deposit = tenure === HousingTenure.JEONSE ? '전세금' : '보증금';
+  if (!depositChoices(options, places).length) return { deposit, rent: '월세' };
+  const percent = basicDepositPercent(options, places);
+  return percent === null
+    ? { deposit: `기본 ${deposit}`, rent: '기본 월세' }
+    : { deposit: `${deposit}(${percent}% 기준)`, rent: `월세(${deposit} ${percent}%)` };
+}
+
+/** 조건마다 다른 지원 비율과 한도. 하나도 모르면 null */
+function supportFigures(support: HousingSupport[]) {
+  const rates = support.map(({ ratePercent }) => ratePercent);
+  const limits = support.map(({ maxKrw }) => maxKrw);
+  const rate = Math.min(...known(rates));
+  const limit = Math.max(...known(limits));
+  return [
+    {
+      label: '지원 비율',
+      value: known(rates).length ? `${rate}%${isOne(rates) ? '' : '부터'}` : null,
+    },
+    {
+      label: '최대 지원금',
+      value: known(limits).length ? `${isOne(limits) ? '' : '최대 '}${formatKrw(limit)}` : null,
+    },
+  ];
+}
+
+const known = (values: (number | null)[]) => values.filter((value) => value !== null);
+
+const isOne = (values: (number | null)[]) => new Set(values).size === 1;
 
 /** 집을 세는 말. 분양은 '세대', 임대는 '호' */
 export const homeUnit = (tenure: HousingTenure) => (tenure === HousingTenure.SALE ? '세대' : '호');

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { HousingSectionId } from '../../../entities/housing-notices/model/housingDetail.ts';
-import { questionGroups, QuestionId, withFactGroups } from './questionGroups.ts';
+import { questionGroups, QuestionId, withFactGroups, withHomeSelection } from './questionGroups.ts';
 
 const source = { documentHash: 'notice', page: 1 };
 const text = (value) => ({ type: 'text', text: value });
@@ -178,4 +178,55 @@ test('이미 있는 묶음은 그대로 둔다', () => {
     section('eligibility', text('자격')),
   ]);
   assert.deepEqual(withFactGroups(groups, { who: true, home: true }), groups);
+});
+
+const selected = (sections, selection, title = null) =>
+  withHomeSelection(questionGroups(sections).groups, selection, title);
+
+test('집을 직접 구하는 공고는 집 묶음의 제목과 탭을 바꾼다', () => {
+  const sections = [section('units', table('호수')), section('schedule', text('일정'))];
+  const groups = selected(sections, 'findOwn', '얼마나 지원받나요?');
+  assert.deepEqual(
+    groups.map(({ title, tab }) => [title, tab]),
+    [
+      ['얼마나 지원받나요?', '지원금'],
+      ['언제 무엇을 하나요?', '일정'],
+    ],
+  );
+  assert.deepEqual(partIds(groups[0].folded), ['units']);
+});
+
+test('선정된 뒤에 집이 정해지는 공고는 호수 표를 펼쳐 두고 나머지는 접는다', () => {
+  // rent-21605
+  const sections = [
+    section('overview', text('개요')),
+    section('units', text('설명'), table('지역별 호수'), table('둘째 표')),
+    section('costs', text('비용')),
+  ];
+  const [home] = selected(sections, 'assignedLater');
+  assert.equal(home.title, '어떤 집이고, 얼마인가요?');
+  assert.deepEqual(
+    home.shown.map(({ section: { id }, blocks }) => [id, blocks]),
+    [['units', [table('지역별 호수')]]],
+  );
+  assert.deepEqual(
+    home.folded.map(({ section: { id }, blocks }) => [id, blocks]),
+    [
+      ['overview', [text('개요')]],
+      ['units', [text('설명'), table('둘째 표')]],
+      ['costs', [text('비용')]],
+    ],
+  );
+  // 표만 있으면 접을 것이 남지 않는다.
+  const [only] = selected([section('units', table('호수'))], 'assignedLater');
+  assert.deepEqual([partIds(only.shown), only.folded], [['units'], []]);
+});
+
+test('호수 표가 없거나 집이 적힌 공고면 묶음을 그대로 둔다', () => {
+  const sections = [section('units', text('설명')), section('costs', table('비용'))];
+  const { groups } = questionGroups(sections);
+  assert.deepEqual(selected(sections, 'assignedLater'), groups);
+  const listed = [section('units', table('호수'))];
+  for (const selection of ['listed', null])
+    assert.deepEqual(selected(listed, selection), questionGroups(listed).groups);
 });
