@@ -25,7 +25,7 @@ export function isNewlywedsOnly(targetGroups: HousingTarget[]) {
   );
 }
 
-const addYears = (date: string, years: number) =>
+export const addYears = (date: string, years: number) =>
   `${Number(date.slice(0, 4)) + years}${date.slice(4)}`;
 
 /** 태어난 해만 알아서 만 나이는 1년 범위다. 범위가 경계에 걸치면 null */

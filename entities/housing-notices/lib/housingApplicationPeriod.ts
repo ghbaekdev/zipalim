@@ -5,7 +5,8 @@ import { MyhomePdfStatus } from '../model/myhomeCatalog.ts';
 
 type Facts = Pick<HousingFacts, 'application'>;
 
-function koreanTime(value: string | null | undefined, defaultTime: string) {
+/** 한국 시각의 날짜나 날짜·시각을 밀리초로 바꾼다. 시각이 없으면 `defaultTime`이다. */
+export function koreanTime(value: string | null | undefined, defaultTime: string) {
   if (!value) return null;
   const time = value.length === 10 ? `${value}T${defaultTime}` : `${value}:00`;
   const parsed = Date.parse(`${time}+09:00`);

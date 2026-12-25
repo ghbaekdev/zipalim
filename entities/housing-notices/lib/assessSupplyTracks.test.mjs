@@ -1,0 +1,425 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { assessSupplyTracks } from './assessSupplyTracks.ts';
+
+const asOf = '2026-12-25';
+const now = Date.parse('2026-12-25T12:00:00+09:00');
+const source = { documentHash: 'x', page: 1 };
+
+// sale-1539(수원당수 B-3)의 값. 소득표의 첫 칸은 "3인 이하"다.
+const amounts = {
+  100: { 3: 7533763, 4: 8802202 },
+  120: { 3: 9040516, 4: 10562642 },
+  130: { 3: 9793892, 4: 11442863 },
+  140: { 3: 10547268, 4: 12323083 },
+  150: { 3: 11300645, 4: 13203303 },
+  200: { 3: 15067526, 4: 17604404 },
+};
+const tier = (label, percent) => ({
+  label,
+  percent,
+  basis: percent && '도시근로자 월평균소득',
+  monthlyLimitKrwByHouseholdSize: percent && amounts[percent],
+  source,
+});
+const asset = (label, totalAssetsKrw, carKrw) => ({ label, totalAssetsKrw, carKrw, source });
+const NONE = '기준 없음(기관추천·지역균형발전 특별공급, 전용면적 60㎡ 초과 일반공급)';
+const PROPERTY =
+  '부동산 기준(다자녀·신혼부부·생애최초·노부모부양·신생아 특별공급, 일반공급 전용면적 60㎡ 이하) 부동산 215,500천원 이하';
+const stagesOf = (name, stages) =>
+  stages.flatMap(([stage, one, dual]) => [
+    tier(`${name} ${stage}`, one),
+    tier(`${name} ${stage} 맞벌이`, dual),
+  ]);
+const twoStages = [
+  ['우선공급', 120, 130],
+  ['추첨공급', 120, 200],
+];
+const threeStages = [
+  ['우선공급', 100, 120],
+  ['일반공급', 130, 140],
+  ['추첨공급', 130, 200],
+];
+const incomes = {
+  multiChild: stagesOf('다자녀가구 특별공급', twoStages),
+  parents: stagesOf('노부모부양 특별공급', twoStages),
+  firstHome: stagesOf('생애최초 특별공급', threeStages),
+  newlywed: stagesOf('신혼부부 특별공급', threeStages),
+  newborn: stagesOf('신생아 특별공급', [
+    ['우선공급', 100, 120],
+    ['일반공급', 140, 150],
+    ['추첨공급', 140, 200],
+  ]),
+  small: stagesOf('일반공급 전용면적 60㎡ 이하', [
+    ['신생아 우선공급', 100, 140],
+    ['우선공급(1순위자)', 100, 140],
+    ['추첨공급', 100, 200],
+  ]),
+};
+const facts = {
+  tenure: '분양',
+  regions: [{ sido: '경기도', sigungu: '수원시 권선구' }],
+  targetGroups: ['일반', '다자녀', '신혼부부', '예비신혼부부', '한부모가족', '신생아가구', '기타'],
+  application: { opensAt: '2026-12-28T10:00', closesAt: '2026-12-30T17:00', methods: ['온라인'] },
+  recruitUnits: 394,
+  homelessRequired: true,
+  subscriptionAccount: { required: true, minPayments: null },
+  income: [...Object.values(incomes).flat(), tier(NONE, null)],
+  assets: [
+    asset(PROPERTY, null, 45_420_000),
+    asset('부동산 기준(2023.3.28. 이후 출생 자녀 1명) 부동산 237,050천원 이하', null, 49_960_000),
+    asset(NONE, null, null),
+  ],
+  ageRange: { min: 19, max: null },
+  marriage: null,
+  residency: null,
+  costs: {},
+  exclusiveAreaM2: { min: 55, max: 84 },
+};
+const track = (name, fields = {}) => ({
+  name,
+  units: 41,
+  opensAt: '2026-12-28T10:00',
+  closesAt: '2026-12-28T17:00',
+  requiresAny: [],
+  maxMarriageYears: null,
+  subscription: { months: 6, payments: 6 },
+  incomeLabels: [NONE],
+  assetLabels: [NONE],
+  selfChecks: [],
+  source,
+  ...fields,
+});
+const special = (name, income, fields) =>
+  track(name, {
+    incomeLabels: income.map(({ label }) => label),
+    assetLabels: [PROPERTY],
+    ...fields,
+  });
+const general = {
+  opensAt: '2026-12-29T10:00',
+  closesAt: '2026-12-30T17:00',
+  subscription: { months: null, payments: null },
+  selfChecks: ['신생아 우선공급 단계는 2세 미만 자녀가 있어야 해요'],
+};
+const newlywedTrack = special('신혼부부 특별공급', incomes.newlywed, {
+  requiresAny: ['신혼부부', '예비신혼부부', '6세 이하 자녀', '한부모가족'],
+  maxMarriageYears: 7,
+  selfChecks: ['한부모가족은 6세 이하 자녀가 있어야 해요'],
+});
+const newbornTrack = special('신생아 특별공급', incomes.newborn, {
+  requiresAny: ['2세 미만 자녀'],
+});
+const smallTrack = special('일반공급 · 60㎡ 이하', incomes.small, general);
+const largeTrack = track('일반공급 · 60㎡ 초과', general);
+const tracks = [
+  track('기관추천 특별공급', { requiresAny: ['기관 추천'] }),
+  track('국가유공자 특별공급', { requiresAny: ['기관 추천'], subscription: null }),
+  track('지역균형발전 특별공급', { requiresAny: ['기관 추천'], subscription: null }),
+  special('다자녀가구 특별공급', incomes.multiChild, { requiresAny: ['미성년 자녀 2명 이상'] }),
+  special('노부모부양 특별공급', incomes.parents, { requiresAny: ['부모 부양'] }),
+  special('생애최초 특별공급', incomes.firstHome, {
+    subscription: { months: 12, payments: 12 },
+    selfChecks: ['세대원 전원이 과거 주택 소유 사실이 없어야 해요', '1인 가구는 신청할 수 없어요'],
+  }),
+  newlywedTrack,
+  newbornTrack,
+  smallTrack,
+  largeTrack,
+];
+
+const couple = (conditions = {}, fields = {}) => ({
+  desired_regions: ['경기도|하남시'],
+  applicant_residence_province: '경기도',
+  applicant_residence_district: '하남시',
+  marriage_status: 'married',
+  marriage_registered_on: '2023-12-01',
+  household_size: 2,
+  housing_conditions: {
+    applicantBirthYear: 1994,
+    partnerBirthYear: 1995,
+    householdHomeOwnership: 'not_owned',
+    assessedHouseholdIncomeKrw: 6_200_000,
+    dualIncome: true,
+    totalAssetsKrw: 200_000_000,
+    hasVehicle: false,
+    children: [],
+    pregnant: false,
+    lowIncomeEligible: false,
+    hasHousingSubscription: true,
+    subscriptionPayments: 24,
+    ...conditions,
+  },
+  ...fields,
+});
+const youth = (conditions = {}) =>
+  couple(
+    {
+      applicantBirthYear: 1997,
+      partnerBirthYear: null,
+      assessedHouseholdIncomeKrw: 3_200_000,
+      dualIncome: null,
+      employmentStatus: 'employed',
+      ...conditions,
+    },
+    { marriage_status: 'other', marriage_registered_on: null, household_size: 1 },
+  );
+const assess = (profile, list = tracks, at = now, notice = facts) =>
+  assessSupplyTracks(notice, list, profile, asOf, at);
+const one = (item, profile, notice = facts) => assess(profile, [item], now, notice)[0];
+const itemOf = ({ items }, key) => items.find((item) => item.key === key);
+const verdicts = (results) =>
+  Object.fromEntries(results.map(({ track: { name }, verdict }) => [name, verdict]));
+
+test('each track is judged on its own rules and sorted by verdict', () => {
+  const results = assess(couple());
+  assert.deepEqual(
+    results.map(({ track: { name }, verdict }) => [name, verdict]),
+    [
+      ['신혼부부 특별공급', 'fits'],
+      ['일반공급 · 60㎡ 이하', 'fits'],
+      ['일반공급 · 60㎡ 초과', 'fits'],
+      ['생애최초 특별공급', 'check'],
+      ['기관추천 특별공급', 'other'],
+      ['국가유공자 특별공급', 'other'],
+      ['지역균형발전 특별공급', 'other'],
+      ['다자녀가구 특별공급', 'other'],
+      ['노부모부양 특별공급', 'other'],
+      ['신생아 특별공급', 'other'],
+    ],
+  );
+  const [newlywed, , large] = results;
+  assert.deepEqual(itemOf(newlywed, 'income').comparison, { value: 6_200_000, limit: 9_040_516 });
+  assert.deepEqual(newlywed.stages, [
+    { label: '우선공급', limitKrw: 9_040_516, mine: true },
+    { label: '일반공급', limitKrw: 10_547_268, mine: false },
+    { label: '추첨공급', limitKrw: 15_067_526, mine: false },
+  ]);
+  assert.equal(itemOf(newlywed, 'subscription').requirement, '6개월 · 6회 이상');
+  // 희망 지역과 달라도, 부동산 기준이 있어도 이 유형의 결과는 달라지지 않는다.
+  assert.equal(itemOf(newlywed, 'region'), undefined);
+  assert.equal(itemOf(newlywed, 'totalAssets'), undefined);
+  assert.equal(itemOf(newlywed, 'car').status, '적합');
+  assert.equal(itemOf(newlywed, 'target').status, '적합');
+  assert.equal(itemOf(large, 'income'), undefined);
+  assert.equal(itemOf(large, 'totalAssets'), undefined);
+  assert.deepEqual(large.stages, []);
+});
+
+test('income over the first stage falls to the next one', () => {
+  const second = one(newlywedTrack, couple({ assessedHouseholdIncomeKrw: 10_000_000 }));
+  assert.equal(second.verdict, 'fits');
+  assert.deepEqual(
+    second.stages.map(({ mine }) => mine),
+    [false, true, false],
+  );
+  assert.equal(itemOf(second, 'income').comparison.limit, 10_547_268);
+
+  const over = one(newlywedTrack, couple({ assessedHouseholdIncomeKrw: 16_000_000 }));
+  assert.equal(over.verdict, 'blocked');
+  assert.equal(
+    over.stages.some(({ mine }) => mine),
+    false,
+  );
+});
+
+test('stages follow the order of the track, not of the income table', () => {
+  const reversed = { ...facts, income: facts.income.toReversed() };
+  const { stages } = one(newlywedTrack, couple(), reversed);
+  assert.deepEqual(
+    stages.map(({ label, mine }) => [label, mine]),
+    [
+      ['우선공급', true],
+      ['일반공급', false],
+      ['추첨공급', false],
+    ],
+  );
+});
+
+test('percentages in the labels do not change the stages', () => {
+  // sale-1534는 이름에 비율까지 적는다.
+  const named = incomes.newlywed.map((entry) => ({
+    ...entry,
+    label: `${entry.label} ${entry.percent}% 이하`,
+  }));
+  const result = one(
+    { ...newlywedTrack, incomeLabels: named.map(({ label }) => label) },
+    couple(),
+    { ...facts, income: named },
+  );
+  assert.equal(result.verdict, 'fits');
+  assert.deepEqual(result.stages[0], { label: '우선공급', limitKrw: 9_040_516, mine: true });
+  assert.equal(itemOf(result, 'income').comparison.limit, 9_040_516);
+});
+
+test('a couple whose dual income is unknown gets no invented stage', () => {
+  const between = one(
+    newlywedTrack,
+    couple({ dualIncome: null, assessedHouseholdIncomeKrw: 8_000_000 }),
+  );
+  assert.deepEqual(
+    between.stages.map(({ limitKrw, mine }) => [limitKrw, mine]),
+    [
+      [null, false],
+      [null, false],
+      [null, false],
+    ],
+  );
+  // 외벌이여도 일반공급 단계에는 들어 자격은 있다.
+  assert.equal(between.verdict, 'fits');
+  // 어느 단계인지 모르면 막대도 그리지 않는다.
+  const { comparison, requirement, reason } = itemOf(between, 'income');
+  assert.deepEqual([comparison, requirement, reason], [undefined, undefined, '소득 기준에 맞아요']);
+  const high = one(
+    newlywedTrack,
+    couple({ dualIncome: null, assessedHouseholdIncomeKrw: 12_000_000 }),
+  );
+  assert.equal(high.verdict, 'check');
+  assert.equal(itemOf(high, 'income').missing, 'dualIncome');
+});
+
+test('a stage for newborns or the first rank is never called mine', () => {
+  const { verdict, stages } = one(smallTrack, couple());
+  assert.equal(verdict, 'fits');
+  assert.deepEqual(stages, [
+    { label: '신생아 우선공급', limitKrw: null, mine: false },
+    { label: '우선공급(1순위자)', limitKrw: 10_547_268, mine: false },
+    { label: '추첨공급', limitKrw: 15_067_526, mine: false },
+  ]);
+});
+
+test('a saved income is not needed to show the limits', () => {
+  const result = one(newlywedTrack, couple({ assessedHouseholdIncomeKrw: null }));
+  assert.equal(result.verdict, 'check');
+  assert.deepEqual(result.stages[0], { label: '우선공급', limitKrw: 9_040_516, mine: false });
+});
+
+test('a closed track is closed whatever my conditions are', () => {
+  const results = verdicts(assess(couple(), tracks, Date.parse('2026-12-28T18:00:00+09:00')));
+  for (const [name, verdict] of Object.entries(results))
+    assert.equal(verdict === 'closed', name.includes('특별공급'), name);
+});
+
+test('children decide the newborn track', () => {
+  const baby = (bornOn) => couple({ children: [{ bornOn }] }, { household_size: 3 });
+  assert.equal(one(newbornTrack, baby('2025-11')).verdict, 'fits');
+  const undated = one(newbornTrack, baby(null));
+  assert.equal(undated.verdict, 'check');
+  assert.equal(itemOf(undated, 'target').missing, 'children');
+  // 혼인 7년이 지나도 6세 이하 자녀가 있으면 신혼부부 유형에 든다.
+  const longMarried = { ...baby('2022-01'), marriage_registered_on: '2015-01-01' };
+  const result = one(newlywedTrack, longMarried);
+  assert.equal(result.verdict, 'fits');
+  assert.equal(itemOf(result, 'marriage'), undefined);
+});
+
+test('the savings account is judged by payments', () => {
+  const few = one(newlywedTrack, couple({ subscriptionPayments: 5 }));
+  assert.equal(few.verdict, 'blocked');
+  assert.equal(itemOf(few, 'subscription').status, '부적합');
+  // 가입 기간만 적은 유형은 납입 횟수로 확인할 수 없다.
+  const months = one({ ...newlywedTrack, subscription: { months: 6, payments: null } }, couple());
+  assert.equal(months.verdict, 'check');
+  assert.equal(itemOf(months, 'subscription').requirement, '6개월 이상');
+  assert.equal(
+    itemOf(one({ ...newlywedTrack, subscription: null }, couple()), 'subscription'),
+    undefined,
+  );
+});
+
+test('an account that can be opened before moving in does not block a track', () => {
+  const later = track('청년 계층', {
+    subscription: { months: null, payments: null },
+    selfChecks: ['입주 전까지 주택청약종합저축 가입을 증명해야 해요'],
+  });
+  const none = youth({ hasHousingSubscription: false, subscriptionPayments: null });
+  assert.equal(one(later, none).verdict, 'check');
+  assert.equal(one({ ...later, selfChecks: [] }, none).verdict, 'blocked');
+});
+
+test('a higher car limit for families with children is not ruled out', () => {
+  const car = { hasVehicle: true, vehicleValueKrw: 47_000_000 };
+  assert.equal(one(newlywedTrack, couple(car)).verdict, 'blocked');
+  const family = couple({ ...car, children: [{ bornOn: '2025-11' }] }, { household_size: 3 });
+  assert.equal(one(newlywedTrack, family).verdict, 'check');
+});
+
+// soco-6948, soco-6947: 유형 이름에만 청년이라고 적혀 있다.
+const socoFacts = {
+  ...facts,
+  tenure: '월세',
+  ageRange: { min: 19, max: 39 },
+  income: [
+    { ...tier('특별공급 1순위 100% 이하', 100), monthlyLimitKrwByHouseholdSize: { 1: 3813363 } },
+    { ...tier('특별공급 2순위 110% 이하', 110), monthlyLimitKrwByHouseholdSize: { 1: 4194699 } },
+    { ...tier('특별공급 3순위 120% 이하', 120), monthlyLimitKrwByHouseholdSize: { 1: 4576036 } },
+    tier('기준 없음(일반공급)', null),
+  ],
+  assets: [
+    asset('청년', 251_000_000, 45_420_000),
+    asset('기준 없음(일반공급)', null, null),
+    asset('일반공급 자동차', null, 45_420_000),
+  ],
+};
+const youthSpecial = track('청년 특별공급', {
+  subscription: null,
+  incomeLabels: socoFacts.income.slice(0, 3).map(({ label }) => label),
+  assetLabels: ['청년'],
+});
+const youthGeneral = track('청년 일반공급', {
+  subscription: null,
+  incomeLabels: ['기준 없음(일반공급)'],
+  assetLabels: ['기준 없음(일반공급)', '일반공급 자동차'],
+});
+
+test('youth housing is not for married couples', () => {
+  for (const item of [youthSpecial, youthGeneral]) {
+    assert.equal(one(item, couple(), socoFacts).verdict, 'other');
+    assert.equal(one(item, youth(), socoFacts).verdict, 'fits');
+  }
+  const second = one(youthSpecial, youth({ assessedHouseholdIncomeKrw: 4_000_000 }), socoFacts);
+  assert.deepEqual(second.stages, [
+    { label: '1순위', limitKrw: 3_813_363, mine: false },
+    { label: '2순위', limitKrw: 4_194_699, mine: true },
+    { label: '3순위', limitKrw: 4_576_036, mine: false },
+  ]);
+});
+
+test('general youth supply only compares the car', () => {
+  const car = (vehicleValueKrw) =>
+    youth({ hasVehicle: true, vehicleValueKrw, totalAssetsKrw: null });
+  const result = one(youthGeneral, car(30_000_000), socoFacts);
+  assert.equal(itemOf(result, 'totalAssets'), undefined);
+  assert.equal(result.verdict, 'fits');
+  // '기준 없음' 구간이 함께 있으면 자동차 기준을 넘어도 부적합이라고 하지 않는다.
+  assert.equal(one(youthGeneral, car(50_000_000), socoFacts).verdict, 'check');
+});
+
+test('a group named only in the track is never taken as mine', () => {
+  const plain = { subscription: null };
+  assert.equal(one(track('대학생 계층', plain), couple()).verdict, 'other');
+  assert.equal(one(track('대학생 계층', plain), youth()).verdict, 'check');
+  assert.equal(
+    one(track('대학생 계층', plain), youth({ employmentStatus: 'student' })).verdict,
+    'fits',
+  );
+  assert.equal(one(track('사전청약 당첨자', plain), couple()).verdict, 'other');
+  assert.equal(one(track('우선공급(주거약자용)', plain), couple()).verdict, 'check');
+  assert.equal(one(track('다자녀가구 특별공급', plain), couple()).verdict, 'check');
+  assert.equal(one(track('주거급여수급자 계층', plain), couple()).verdict, 'other');
+  const eligible = couple({ lowIncomeEligible: true });
+  assert.equal(one(track('주거급여수급자 계층', plain), eligible).verdict, 'check');
+});
+
+test('missing labels and missing conditions are left to check', () => {
+  assert.equal(
+    one(track('일반공급', { incomeLabels: [], assetLabels: [] }), couple()).verdict,
+    'check',
+  );
+  assert.equal(one(largeTrack, couple({ householdHomeOwnership: undefined })).verdict, 'check');
+  assert.equal(
+    one({ ...largeTrack, selfChecks: ['과천시에 거주해야 해요'] }, couple()).verdict,
+    'check',
+  );
+});

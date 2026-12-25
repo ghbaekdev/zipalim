@@ -106,3 +106,31 @@ test('an old notice without dates does not claim that it is closed', () => {
     badge: null,
   });
 });
+
+// sale-1539의 특별공급과 일반공급, sale-1534의 사전청약
+const track = (opensAt, closesAt) => ({ opensAt, closesAt });
+const sale = detail({ opensAt: '2026-12-28T10:00', closesAt: '2026-12-30T17:00' });
+const special = track('2026-12-28T10:00', '2026-12-28T17:00');
+const general = track('2026-12-29T10:00', '2026-12-30T17:00');
+const trackBadge = (time, tracks, extra = sale) =>
+  noticePeriod(notice(), extra, at(time), tracks).badge;
+
+test('the badge follows the supply tracks that are still open', () => {
+  assert.equal(trackBadge('2026-12-25T12:00', [special, general]), 'D-3');
+  assert.equal(trackBadge('2026-12-28T12:00', [special, general]), 'D-DAY');
+  assert.equal(trackBadge('2026-12-28T18:00', [special, general]), 'D-1');
+  assert.equal(trackBadge('2026-12-29T12:00', [special, general]), 'D-1');
+  assert.equal(trackBadge('2026-12-30T18:00', [special, general]), null);
+  const early = detail({ opensAt: '2026-12-21T10:00', closesAt: '2027-01-05T17:00' });
+  const preorder = track('2026-12-21T10:00', '2026-12-22T17:00');
+  const later = track('2027-01-04T10:00', '2027-01-04T17:00');
+  assert.equal(trackBadge('2026-12-25T12:00', [preorder, later], early), 'D-10');
+  assert.equal(noticePeriod(notice(), early, at('2026-12-25T12:00')).badge, 'D-11');
+});
+
+test('tracks without dates leave the badge to the whole notice', () => {
+  const undated = track(null, null);
+  assert.equal(trackBadge('2026-12-25T12:00', []), 'D-3');
+  assert.equal(trackBadge('2026-12-25T12:00', [undated]), 'D-3');
+  assert.equal(trackBadge('2026-12-28T18:00', [special, undated]), 'D-2');
+});

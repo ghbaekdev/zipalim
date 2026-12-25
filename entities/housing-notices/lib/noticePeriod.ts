@@ -1,10 +1,14 @@
 import { daysBetween } from '../../../shared/lib/calendarDate.ts';
 import { koreanToday } from '../../../shared/lib/koreanToday.ts';
 import { ApplicationStatus } from '../model/applicationStatus.ts';
-import type { HousingDetail, HousingFacts } from '../model/housingDetail';
+import type { HousingDetail, HousingFacts, SupplyTrack } from '../model/housingDetail';
 import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
 import { formatDate, formatHousingPeriod } from './formatHousingFacts.ts';
-import { housingApplicationDates, housingApplicationStatus } from './housingApplicationPeriod.ts';
+import {
+  housingApplicationDates,
+  housingApplicationStatus,
+  koreanTime,
+} from './housingApplicationPeriod.ts';
 import { isRollingNotice, NoticeState } from './noticeState.ts';
 
 const ROLLING_BADGE = '선착순';
@@ -23,9 +27,36 @@ export function countdownBadge(
       : status === ApplicationStatus.OPEN
         ? closesAt
         : null;
-  if (!target) return null;
+  return target ? daysLeft(target, now) : null;
+}
+
+function daysLeft(target: string, now: number) {
   const days = daysBetween(koreanToday(now), target.slice(0, 10));
   return days > 0 ? `D-${days}` : 'D-DAY';
+}
+
+type TrackDates = Pick<SupplyTrack, 'opensAt' | 'closesAt'>;
+
+/**
+ * 아직 끝나지 않은 유형 중 접수 중인 것이 있으면 가장 이른 마감일, 없으면 가장 이른 시작일까지 남은 날.
+ * 모두 끝났으면 null, 날짜를 몰라 정할 수 없으면 undefined
+ */
+function trackBadge(tracks: TrackDates[], now: number) {
+  const left = tracks.filter(({ closesAt }) => {
+    const end = koreanTime(closesAt, '23:59:59');
+    return end === null || now <= end;
+  });
+  if (!left.length) return null;
+  const hasOpened = ({ opensAt }: TrackDates) => {
+    const start = koreanTime(opensAt, '00:00:00');
+    return start !== null && now >= start;
+  };
+  const open = left.filter(hasOpened);
+  const dates = open.length
+    ? open.map(({ closesAt }) => closesAt)
+    : left.map(({ opensAt }) => opensAt);
+  const [first] = dates.filter((date) => date !== null).sort();
+  return first && daysLeft(first, now);
 }
 
 export type NoticePeriod = {
@@ -36,11 +67,12 @@ export type NoticePeriod = {
   badge: string | null;
 };
 
-/** 공고 머리의 신청 기간 문구와 배지 */
+/** 공고 머리의 신청 기간 문구와 배지. 공급 유형을 넘기면 배지는 남은 유형의 접수일을 따른다. */
 export function noticePeriod(
   notice: MyhomeCatalogItem,
   detail: HousingDetail | null | undefined,
   now: number,
+  supplyTracks: TrackDates[] = [],
 ): NoticePeriod {
   const closed = housingApplicationStatus(notice, detail?.facts, now) === ApplicationStatus.CLOSED;
   if (!closed && isRollingNotice(notice, detail)) {
@@ -49,9 +81,10 @@ export function noticePeriod(
     const text = opensAt ? `${formatDate(opensAt)}부터 · 마감일 없음` : '마감일 없음';
     return { text, badge: ROLLING_BADGE };
   }
+  const badge = closed || !supplyTracks.length ? undefined : trackBadge(supplyTracks, now);
   return {
     text: formatHousingPeriod(notice, detail?.facts) ?? '확인 필요',
-    badge: countdownBadge(notice, detail?.facts, now),
+    badge: badge === undefined ? countdownBadge(notice, detail?.facts, now) : badge,
   };
 }
 
