@@ -183,6 +183,7 @@ export function toMapNotices(input: Input): MapNotice[] {
           recruitUnits: notice.totalUnits,
           // 청약홈은 주택형마다 최고가를 저장한다.
           listsLowestOnly: false,
+          minSalePriceKrw: item.minPriceManwon === null ? null : item.minPriceManwon * MANWON,
           places: [place(notice.title, notice.address, applyhomeUnits(notice), null)],
         },
       ];

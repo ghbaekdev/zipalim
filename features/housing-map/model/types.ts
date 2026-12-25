@@ -57,6 +57,8 @@ export type MapNotice = {
   recruitUnits: number | null;
   /** 층마다 다른 분양가 중 가장 낮은 것만 저장한 공고. 금액에 '부터'를 붙인다. */
   listsLowestOnly: boolean;
+  /** 공고 전체의 가장 낮은 분양가. 청약홈은 주택형마다 최고가만 알려 줘 집의 금액보다 낮을 수 있다. */
+  minSalePriceKrw?: number | null;
   /** 임대는 '내 조건에 맞아요', 분양은 지역 표시 */
   conditionLabel: string | null;
   /** "내 조건에 맞는 공고" 필터에 남는지 */

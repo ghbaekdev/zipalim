@@ -157,3 +157,17 @@ test('recruitText says when a rental counts its reserves', () => {
   assert.equal(recruit(2, { kind: '분양' }), '6세대');
   assert.equal(recruit(2, { recruitUnits: null }), null);
 });
+
+test('a sale starts from the lowest price of the notice, below the top price of each type', () => {
+  const notice = (minSalePriceKrw) => ({
+    kind: '분양',
+    recruitUnits: 394,
+    listsLowestOnly: false,
+    minSalePriceKrw,
+    places: [
+      place('A', [unit({ salePriceKrw: 508_010_000 }), unit({ salePriceKrw: 725_150_000 })]),
+    ],
+  });
+  assert.equal(describeMapNotice(notice(467_620_000))[1], '분양가 4억 6,762만~7억 2,515만');
+  assert.equal(describeMapNotice(notice(null))[1], '분양가 5억 801만~7억 2,515만');
+});

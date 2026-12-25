@@ -75,10 +75,11 @@ export function describeMapNotice(notice: MapNotice): [string, string] {
   );
   const prices = units.map(({ salePriceKrw }) => salePriceKrw);
   const known = prices.filter((value) => value !== null);
+  const lowest = notice.minSalePriceKrw ?? null;
   const price =
     notice.listsLowestOnly && known.length
       ? `${formatKrw(Math.min(...known))}부터`
-      : range(prices, formatKrw);
+      : range(lowest === null ? prices : [lowest, ...prices], formatKrw);
   const costs = rent
     ? [deposit && `보증금 ${deposit}`, monthly && `월 ${monthly}`]
     : [price && `분양가 ${price}`];
