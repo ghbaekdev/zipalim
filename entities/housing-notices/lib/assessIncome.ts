@@ -26,6 +26,7 @@ import {
   hasCompleteSegment,
   hasOtherCondition,
   isDualTier,
+  isMadeForOtherSize,
   isMySizeTier,
   isNonDualTier,
   mayCoverOneIncome,
@@ -263,6 +264,7 @@ function compareIncome(
   // 자녀·맞벌이처럼 해당 여부를 모르는 구간은 혼자서 적합의 근거가 되지 않는다.
   const certain = known.filter(({ label, percent, limit, isOpen }) => {
     if (!isOpen || mayHideCondition({ label, limit }, known)) return false;
+    if (isMadeForOtherSize(label, size)) return false;
     if (isMySizeTier(label, size, dualIncome)) return true;
     if (hasCompleteSegment({ label, percent }, dualIncome)) return true;
     if (hasOtherCondition(label)) return false;

@@ -136,6 +136,15 @@ export function mayCoverOneIncome(label: string, size: number, profile: Househol
   return childOrDual.test(label) && (!isChildless || Boolean(pregnant));
 }
 
+/**
+ * '110% 이하(2인 가구 등)'처럼 다른 가구원 수에 맞춘 구간인지. 내 가구원 수의 금액이 함께 있어도
+ * 출산자녀 가산처럼 이름에 적지 않은 조건이 있어야 쓰는 금액이다.
+ */
+export function isMadeForOtherSize(label: string, size: number) {
+  const people = label.match(/\((\d+)인\s*가구\s*등\)/)?.[1];
+  return people !== undefined && Number(people) !== size;
+}
+
 /** 구간 이름에 하나만 적힌 면적 조건. '60㎡ 이하' */
 export function areaOf(label: string) {
   const areas = [...label.matchAll(/(\d+(?:\.\d+)?)\s*㎡\s*(이하|초과)/g)];
