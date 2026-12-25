@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 import { checkBriefNumbers, checkFactNumbers, checkTableNumbers } from './fact-numbers.mjs';
@@ -482,4 +483,33 @@ test('does not judge a count that the cited page leaves open', () => {
     [4, 'unchecked'],
   ]);
   assert.deepEqual(counts(payment([['중도금', null, null]]), '중도금 6회'), []);
+});
+
+test('an amount written in millions in a sentence is not the unit of a table', () => {
+  const asset = (totalAssetsKrw, text) =>
+    checkFactNumbers(
+      facts({ assets: [{ label: '세대', totalAssetsKrw, carKrw: null, source: cite(1) }] }),
+      documents(text),
+    )[0].status;
+  // sale-1533 7쪽: 옵션 금액표와 마이너스옵션 안내
+  const options = '계약자부담액 175 192 [단위 : 천원]\n제2호에서 정한 금액(1천5백만원)을 넘는 경우';
+  assert.equal(asset(175_000_000, options), 'missing');
+  assert.equal(asset(192_000_000, '192호\n3백만원을 넘는 경우'), 'missing');
+  // 숫자에 바로 붙은 단위는 그 숫자의 금액이다. (sh-312005)
+  assert.equal(asset(362_000_000, '차감한 금액이\n362백만원 이하'), 'found');
+  // soco-6948
+  assert.equal(asset(345_000_000, '소득 3분위 기준 적용\n251 345 단위 : 백만원'), 'found');
+});
+
+test('a long run of digits after a dash is read in linear time', () => {
+  // 되짚으면 끝나지 않으므로 따로 실행하고 멈춘다.
+  const script = `
+    const { checkBriefNumbers } = await import(${JSON.stringify(new URL('./fact-numbers.mjs', import.meta.url).href)});
+    const brief = ${JSON.stringify(brief({ lead: `계좌 1-${'1'.repeat(40)} 보증금 3~5천만원` }))};
+    console.log(checkBriefNumbers(brief, []).map(({ value }) => value).join());`;
+  const { stdout } = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    encoding: 'utf8',
+    timeout: 5_000,
+  });
+  assert.equal(stdout.trim(), '30000000,50000000');
 });

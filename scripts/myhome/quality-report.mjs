@@ -38,7 +38,7 @@ async function checkDetail(client, notice, detail) {
     ...checkTableNumbers(detail.sections, documents),
     ...(detail.brief ? checkBriefNumbers(detail.brief, documents) : []),
   ];
-  // 요약의 숫자 가운데 원문에서 확인할 수 없는 것은 합계와 확인할 것에 넣지 않는다.
+  // 요약의 숫자 가운데 원문에서 확인할 수 없는 것은 total과 issues에서 빼고 개수만 남긴다.
   const checkable = numbers.filter(({ status }) => status !== 'unchecked');
   const issues = checkable.filter(({ status }) => status !== 'found');
   const quality = {

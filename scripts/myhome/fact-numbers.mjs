@@ -15,9 +15,15 @@ function amountPatterns(value) {
   const patterns = [exactly(value)];
   if (value % 1_000 === 0) patterns.push(exactly(value / 1_000));
   if (value % 10_000 === 0) patterns.push(exactly(value / 10_000));
-  // 백만원 단위의 표. 작은 숫자는 우연히 같기 쉬워 1억원부터 본다.
-  if (value % 1_000_000 === 0 && value >= 100_000_000)
-    patterns.push(new RegExp(`^(?=[^]*백\\s*만\\s*원)[^]*?${exactly(value / 1_000_000).source}`));
+  // 작은 숫자는 우연히 같기 쉬워 백만원 단위는 1억원부터 본다.
+  if (value % 1_000_000 === 0 && value >= 100_000_000) {
+    const bare = exactly(value / 1_000_000);
+    patterns.push(
+      new RegExp(`${bare.source}\\s*백만\\s*원`),
+      // 단위 없는 숫자는 그 쪽의 표가 백만원 단위일 때만
+      { test: (plain) => bare.test(plain) && tableUnits(plain).includes('백만') },
+    );
+  }
   const hundredMillions = Math.floor(value / 100_000_000);
   const rest = value % 100_000_000;
   if (hundredMillions && rest === 0) patterns.push(new RegExp(`(?<!\\d)${hundredMillions}억`));
@@ -115,9 +121,11 @@ const writtenAmount = new RegExp(
   String.raw`(?<![\d.])(?=\d)(?:(${NUMBER})\s*억\s*)?(?:(${DIGITS})만\s*)?(?:(${DIGITS})(?=원))?`,
   'g',
 );
+/** 앞뒤로 더 이어지지 않는 숫자. 긴 숫자를 여러 갈래로 나눠 보지 않게 한다. */
+const WHOLE = String.raw`(?<!\d)${NUMBER}(?!\d)`;
 /** '300~500만원'처럼 앞 금액의 단위나 '원'을 줄인 범위 */
 const amountRange = new RegExp(
-  String.raw`(${NUMBER})\s*(억|[천백]?만|천|백)?(\s*[~∼～–-]\s*)(?=(${NUMBER})\s*((?:억|[천백]?만|천|백)?)((?:\s*${NUMBER}\s*(?:[천백]?만|천|백)?)*)\s*원)`,
+  String.raw`(${WHOLE})\s*(억|[천백]?만|천|백)?(\s*[~∼～–-]\s*)(?=(${WHOLE})\s*((?:억|[천백]?만|천|백)?)((?:\s*${WHOLE}\s*(?:[천백]?만|천|백))*(?:\s*${WHOLE})?)\s*원)`,
   'g',
 );
 
