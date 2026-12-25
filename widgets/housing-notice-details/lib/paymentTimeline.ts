@@ -40,11 +40,17 @@ export function paymentTimeline({ steps }: PaymentPlan): PaymentRow[] {
   });
 }
 
+/** 분양가에 들지 않는 돈 */
+const outsidePrice = /관리비|예치금|임대보증금|토지\s*임대료/;
+
 /** 합계를 그 시점에 드는 돈 전부로 읽지 않게 하는 안내 */
 export function separateCostText({ steps }: PaymentPlan) {
   const hasDeposit = steps.some(({ label }) => /관리비|예치금/.test(label));
   const costs = ['발코니 확장비', '세금', ...(hasDeposit ? [] : ['관리비 예치금'])];
-  return `분양가를 나눠 내는 금액이에요. ${costs.join(', ')}은 따로 낼 수 있어요.`;
+  const what = steps.some(({ label }) => outsidePrice.test(label))
+    ? '계약부터 입주까지 내는'
+    : '분양가를 나눠 내는';
+  return `${what} 금액이에요. ${costs.join(', ')}은 따로 낼 수 있어요.`;
 }
 
 /** 입주한 뒤 나눠 내는 돈과 비율 */

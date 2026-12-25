@@ -159,7 +159,22 @@ test('분양가에 들지 않는 비용을 알리고, 내역에 있는 예치금
   );
   assert.equal(
     separateCostText(plan(step('moveIn', '관리비 예치금', null))),
-    '분양가를 나눠 내는 금액이에요. 발코니 확장비, 세금은 따로 낼 수 있어요.',
+    '계약부터 입주까지 내는 금액이에요. 발코니 확장비, 세금은 따로 낼 수 있어요.',
+  );
+});
+
+test('분양가가 아닌 돈이 내역에 있으면 분양가를 나눠 낸다고 하지 않는다', () => {
+  const first = (label) =>
+    separateCostText(plan(step('contract', '계약금', 10_000_000), step('moveIn', label, 1_000_000)))
+      .split('. ')
+      .at(0);
+  for (const label of ['관리비 예치금', '선수관리비', '임대보증금', '토지임대료', '토지 임대료'])
+    assert.equal(first(label), '계약부터 입주까지 내는 금액이에요', label);
+  for (const label of ['잔금', '융자금(주택도시기금)'])
+    assert.equal(first(label), '분양가를 나눠 내는 금액이에요', label);
+  assert.equal(
+    separateCostText(shares),
+    '계약부터 입주까지 내는 금액이에요. 발코니 확장비, 세금, 관리비 예치금은 따로 낼 수 있어요.',
   );
 });
 

@@ -21,8 +21,14 @@ export type HomeSelectionNote = {
   text: string;
 };
 
-/** 금액을 보여줄 집이 없을 때의 안내. 금액을 아는 집이 있으면 null */
-export function homeSelectionNote(detail: Detail): HomeSelectionNote | null {
+/**
+ * 금액을 보여줄 집이 없을 때의 안내. 금액을 아는 집이 있으면 null
+ * showsDeposits: 같은 카드에서 보증금 비율마다 금액을 보여주는지
+ */
+export function homeSelectionNote(
+  detail: Detail,
+  { showsDeposits = false } = {},
+): HomeSelectionNote | null {
   switch (homeSelectionOf(detail)) {
     case HomeSelection.FIND_OWN:
       return {
@@ -34,7 +40,7 @@ export function homeSelectionNote(detail: Detail): HomeSelectionNote | null {
       return { title: null, text: '집과 금액은 선정된 뒤 안내돼요' };
   }
   if (!listsHomes(detail)) return { title: null, text: '공고문에 집 목록이 없어요' };
-  return hasPricedHome(detail.locations)
+  return showsDeposits || hasPricedHome(detail.locations)
     ? null
     : { title: null, text: '금액은 공고문에서 확인해 주세요' };
 }

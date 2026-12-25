@@ -420,7 +420,7 @@ function detailContent(
   const deposits = depositsOf(detail, places);
   const prices = deposits ? null : areaPrices(detail, places);
   const selection = homeSelectionOf(detail);
-  const homeNote = homeSelectionNote(detail);
+  const homeNote = homeSelectionNote(detail, { showsDeposits: Boolean(deposits) });
   const support = selection === HomeSelection.FIND_OWN ? (noticeBrief(detail)?.support ?? []) : [];
   // 비율이 정해진 공고에서 계산기를 두면 아무 금액으로나 바꿀 수 있다고 오해한다.
   const conversion = hasConversion && !homeNote && !deposits ? toRentConversion(detail) : null;

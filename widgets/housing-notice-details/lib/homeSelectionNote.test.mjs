@@ -27,6 +27,16 @@ test('집은 있는데 금액을 하나도 모르면 공고문을 보라고 한�
   });
 });
 
+test('보증금 비율마다 금액을 보여주면 금액을 공고문에서 보라고 하지 않는다', () => {
+  const shown = { showsDeposits: true };
+  assert.equal(homeSelectionNote({ locations: [{ units: [unit()] }] }, shown), null);
+  // 집을 정하는 방식을 알리는 안내는 그대로 둔다.
+  assert.equal(
+    homeSelectionNote(chosen('assignedLater', unit()), shown).text,
+    '집과 금액은 선정된 뒤 안내돼요',
+  );
+});
+
 test('금액을 하나라도 알면 알리지 않는다', () => {
   assert.equal(note(unit(), unit({ depositKrw: 1_000_000 })), null);
   assert.equal(note(unit({ salePriceKrw: 400_000_000 })), null);
