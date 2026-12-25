@@ -1991,3 +1991,36 @@ test('a tier for engaged couples alone is not for married newlyweds', () => {
     assert.equal(only(label, engaged), '적합', label);
   }
 });
+
+test('a sale table that starts at three people covers smaller households', () => {
+  // sale-1539 17쪽 표의 첫 칸은 "3인 이하"인데 3인 금액만 저장됐다.
+  const income = [
+    tier('신혼부부 특별공급 우선공급', { 3: 7533763, 4: 8802202 }),
+    tier('신혼부부 특별공급 우선공급 맞벌이', { 3: 9040516, 4: 10562642 }, 120),
+  ];
+  const incomeOf = (facts, fields, conditions) =>
+    assessHousingNotice({ ...lh, income, ...facts }, couple(fields, conditions), asOf).items.find(
+      ({ key }) => key === 'income',
+    );
+  const mine = { assessedHouseholdIncomeKrw: 9_040_516, dualIncome: true };
+  const sale = { tenure: '분양' };
+
+  const met = incomeOf(sale, { household_size: 2 }, mine);
+  assert.equal(met.status, '적합');
+  assert.equal(met.comparison.limit, 9_040_516);
+  assert.equal(
+    incomeOf(sale, { household_size: 2 }, { ...mine, assessedHouseholdIncomeKrw: 9_040_517 })
+      .status,
+    '부적합',
+  );
+  // 4인 금액은 그대로 쓴다.
+  assert.equal(incomeOf(sale, { household_size: 4 }, mine).comparison.limit, 10_562_642);
+  // 임대는 1·2인에 가산하는 다른 구간이 있어 채우지 않는다.
+  assert.equal(incomeOf({}, { household_size: 2 }, mine).status, '확인 필요');
+  // 분양이라도 2인 금액이 어딘가 적혀 있으면 표가 "3인 이하"가 아니다.
+  const split = [...income, tier('2인 가구 110% 이하', { 2: 6452897 }, 110)];
+  assert.notEqual(
+    incomeOf({ ...sale, income: split }, { household_size: 2 }, mine).comparison?.limit,
+    9_040_516,
+  );
+});

@@ -15,6 +15,7 @@ import {
   UNKNOWN,
   unknown,
 } from './assessmentResult.ts';
+import { coverSmallHouseholds } from './coverSmallHouseholds.ts';
 import { formatKrw, formatManwon } from './formatHousingFacts.ts';
 import type { InGroup } from './incomeTierGroup';
 import { isOpenTo, namedTargets, sharedHousingName, withPlainDots } from './incomeTierGroup.ts';
@@ -75,7 +76,7 @@ export function assessIncome(
   asOf: string,
 ): Result | null {
   // 배점 구간은 점수를 매기는 기준이라 신청 요건이 아니다.
-  const listed = facts.income
+  const listed = coverSmallHouseholds(facts)
     .filter(({ label }) => !label.includes('배점'))
     .map((tier) => ({ ...tier, label: withPlainDots(tier.label) }));
   if (
