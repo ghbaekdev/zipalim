@@ -6,6 +6,7 @@ import { HousingTarget } from '../model/housingDetail.ts';
 import type { MissingCondition } from '../model/housingNotice';
 import type { Result } from './assessmentResult';
 import { eligible, ineligible, unknown } from './assessmentResult.ts';
+import { hasChildrenAfter } from './childrenBornAfter.ts';
 
 /** 대상 계층을 정할 때 보는 공고의 요건 */
 export type TargetRules = Pick<HousingFacts, 'marriage' | 'ageRange'>;
@@ -98,6 +99,31 @@ function marriedWithin(profile: HouseholdProfile, maxYears: number, asOf: string
 
 type MarriageRule = NonNullable<HousingFacts['marriage']>;
 
+/**
+ * 혼인 기간은 지났지만 6세 이하 자녀가 있거나 있을 수 있는 부부인지. 그런 부부도 신혼부부로 받는
+ * 공고가 많은데 `facts`에는 혼인 기간만 있어, 부적합이라고 하지 않는다.
+ */
+function mayApplyByChild(
+  marriage: HousingFacts['marriage'],
+  profile: HouseholdProfile,
+  asOf: string,
+) {
+  if (profile.marriage_status !== MarriageStatus.MARRIED || marriage?.maxYears == null)
+    return false;
+  return (
+    marriedWithin(profile, marriage.maxYears, asOf) === false &&
+    hasChildrenAfter(profile.housing_conditions, addYears(asOf, -7), 1) !== false
+  );
+}
+
+/** 자녀가 있는지 정하려면 더 답해야 하는 조건 */
+function missingChildAnswer({
+  housing_conditions: conditions,
+}: HouseholdProfile): MissingCondition | undefined {
+  if (!conditions?.children || conditions.children.some(({ bornOn }) => !bornOn)) return 'children';
+  return !conditions.children.length && conditions.pregnant == null ? 'pregnant' : undefined;
+}
+
 function marriageRequirement(
   { maxYears, includesEngaged, unmarriedRequired }: MarriageRule,
   status: HouseholdProfile['marriage_status'],
@@ -165,6 +191,11 @@ function judgeMarriage(
   const within = marriedWithin(profile, maxYears, asOf);
   if (within === null) return unknown('혼인신고일을 저장하지 않았어요', 'marriage_registered_on');
   if (within) return eligible(`혼인 ${maxYears}년 이내`);
+  if (mayApplyByChild(marriage, profile, asOf))
+    return unknown(
+      `혼인 ${maxYears}년이 지났어요. 6세 이하 자녀로 신청할 수 있는지 확인해 주세요`,
+      missingChildAnswer(profile),
+    );
   return isNewlywedsOnly(targetGroups)
     ? ineligible(`혼인 ${maxYears}년 이내만 신청할 수 있어요`)
     : unknown(`혼인 ${maxYears}년이 지났어요. 다른 대상에 해당하는지 확인해 주세요`);
@@ -325,11 +356,15 @@ export function assessTarget(facts: HousingFacts, profile: HouseholdProfile, asO
   const decidable = targetGroups.filter((target) => !undecidableTargets.includes(target));
   const open = decidable.filter((target) => inTarget(target, facts, profile, asOf) === null);
   const hasOther = targetGroups.includes(HousingTarget.OTHER);
-  if (!decidable.length || hasOther || open.length) {
-    const [missing] = targetGroups.flatMap((target) => {
-      const canReject = !hasOther && open.every((other) => other === target);
-      return missingForTarget(target, facts, profile, asOf, canReject) ?? [];
-    });
+  const byChild =
+    targetGroups.includes(HousingTarget.NEWLYWED) && mayApplyByChild(facts.marriage, profile, asOf);
+  if (!decidable.length || hasOther || open.length || byChild) {
+    const [missing = byChild ? missingChildAnswer(profile) : undefined] = targetGroups.flatMap(
+      (target) => {
+        const canReject = !hasOther && open.every((other) => other === target);
+        return missingForTarget(target, facts, profile, asOf, canReject) ?? [];
+      },
+    );
     const reason = names
       ? `${names} 중 해당하는지 확인해 주세요`
       : '신청 대상을 공고에서 확인해 주세요';

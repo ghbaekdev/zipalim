@@ -273,6 +273,7 @@ test('조건 일치는 지도와 같다', () => {
       assessedHouseholdIncomeKrw: 9000000,
       totalAssetsKrw: 100000000,
       hasVehicle: false,
+      pregnant: false,
     },
   });
   const [ineligible] = toCalendarNotices(

@@ -4,8 +4,8 @@ import { HousingBlockType } from '../model/housingDetail.ts';
 import type { AssessmentItem } from '../model/housingNotice';
 import { assessIncome } from './assessIncome.ts';
 import { INELIGIBLE, unknown } from './assessmentResult.ts';
+import { countBornAfter } from './childrenBornAfter.ts';
 import { mayCoverMyIncomes } from './incomeTierLabel.ts';
-import { countBornAfter } from './trackRequirements.ts';
 
 const BIRTH = /출생|출산/;
 const RAISES = /가산(?!점|금)|완화|상향|올라/;
@@ -85,14 +85,14 @@ function hasBirthTier(income: HousingFacts['income'], size: number, profile: Hou
 
 /**
  * 출생 자녀로 올린 한도 안일 수 있으면 소득 부적합을 확인 필요로 바꾼다. 적합이라고 하지는 않는다.
- * `facts.income`은 한 유형의 구간이다. 우리 가구의 올린 구간이 이미 적혀 있으면 그대로 둔다.
+ * `facts.income`은 한 유형이나 공고 전체의 구간이다. 우리 가구의 올린 구간이 이미 적혀 있으면 그대로 둔다.
  */
-export function withBirthRelief(
-  item: AssessmentItem,
+export function withBirthRelief<T extends Omit<AssessmentItem, 'key' | 'label'>>(
+  item: T,
   facts: HousingFacts,
   profile: HouseholdProfile,
   asOf: string,
-): AssessmentItem {
+): T {
   const { household_size: size, housing_conditions: conditions } = profile;
   const income = conditions?.assessedHouseholdIncomeKrw ?? null;
   if (item.status !== INELIGIBLE || income === null || size === null) return item;

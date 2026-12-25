@@ -297,12 +297,16 @@ function compareIncome(
     };
   if (mayBeExempt(profile))
     return { ...unknown('소득 검증을 면제받는지 공고에서 확인해 주세요'), requirement };
-  // 태아를 가구원으로 세면 한도가 올라간다.
-  if (
-    profile.housing_conditions?.pregnant &&
-    pregnantLimits.some((limit) => limit === undefined || income <= limit)
-  )
-    return unknown('태아를 포함한 가구원 수로 확인해 주세요');
+  // 태아를 가구원으로 세면 한도가 올라간다. 부부가 임신 여부를 답하지 않았으면 먼저 묻는다.
+  const pregnant =
+    profile.housing_conditions?.pregnant ?? (hasPartner(profile.marriage_status) ? null : false);
+  if (pregnant !== false && pregnantLimits.some((limit) => limit === undefined || income <= limit))
+    return pregnant
+      ? unknown('태아를 포함한 가구원 수로 확인해 주세요')
+      : {
+          ...unknown('임신 중이면 소득 기준이 올라가요. 임신 여부를 알려주세요', 'pregnant'),
+          requirement,
+        };
   return {
     ...ineligible(`${describe(highest.limit)}만 신청할 수 있어요`),
     requirement: incomeRequirement(highest, size, profile),

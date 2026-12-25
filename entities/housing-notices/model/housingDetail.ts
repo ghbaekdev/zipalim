@@ -136,6 +136,8 @@ export type HousingFacts = {
   exclusiveAreaM2: { min: number | null; max: number | null };
   /** 없거나 null이면 공고문에서 전환 조건을 확인하지 못했다. */
   conversion?: HousingConversion | null;
+  /** 출생 자녀가 있으면 소득 기준을 올리는 공고인지. 게시한 자료에는 없고 읽을 때 본문에서 구한다. */
+  raisesIncomeForBirths?: boolean;
 };
 
 /** 이 규격 버전보다 낮은 상세는 `locations`가 없어 다시 정리한다. */

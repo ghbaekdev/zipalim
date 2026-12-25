@@ -98,6 +98,8 @@ function assessTrack(
   const income = withoutTrackName(listed, track.name);
   const trackFacts: HousingFacts = {
     ...facts,
+    // 단계로 나눈 유형은 아래에서 따로 본다.
+    raisesIncomeForBirths: false,
     income,
     assets: assetsOf(facts, track, tracks, profile),
     marriage: facts.marriage?.unmarriedRequired

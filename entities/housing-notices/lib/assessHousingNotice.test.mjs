@@ -79,6 +79,7 @@ const couple = (fields, conditions) => ({
     dualIncome: false,
     totalAssetsKrw: 100_000_000,
     hasVehicle: false,
+    pregnant: false,
     ...conditions,
   },
 });
@@ -231,7 +232,7 @@ test('age from a birth year stays open when the birthday decides', () => {
 });
 
 test('an exceeded marriage period rejects only notices for newlyweds alone', () => {
-  const old = couple({ marriage_registered_on: '2018-12-03' });
+  const old = couple({ marriage_registered_on: '2018-12-03' }, { children: [] });
   const only = { targetGroups: ['신혼부부', '예비신혼부부'] };
   assert.equal(assessHousingNotice({ ...lh, ...only }, old, asOf).status, '부적합');
   assert.equal(status('marriage', only, old), '부적합');
@@ -267,7 +268,7 @@ test('targets match any group the household can be recognized in', () => {
     target(
       ['청년', '신혼부부'],
       nineYears,
-      { applicantBirthYear: 1981, partnerBirthYear: 1981 },
+      { applicantBirthYear: 1981, partnerBirthYear: 1981, children: [] },
       { ageRange: { min: 19, max: 39 } },
     ),
     '부적합',
@@ -297,7 +298,7 @@ test('a target is never rejected by a standard the notice does not state', () =>
   const openYears = { maxYears: null, includesEngaged: null, unmarriedRequired: null };
   assert.equal(target(['신혼부부'], { marriage: openYears }, nineYears), '확인 필요');
   assert.equal(target(['신혼부부'], { marriage: null }, nineYears), '확인 필요');
-  assert.equal(target(['신혼부부'], {}, nineYears), '부적합');
+  assert.equal(target(['신혼부부'], {}, nineYears, { children: [] }), '부적합');
   assert.equal(target(['청년'], { ageRange: null }, {}, born(1980)), '확인 필요');
   assert.equal(target(['고령자'], { ageRange: null }, {}, born(1965)), '확인 필요');
   const single = { marriage_status: 'other' };
@@ -775,7 +776,7 @@ test('the age row names the birth year that is missing', () => {
 
 test('the marriage row counts the year of marriage', () => {
   const married = (marriage_registered_on, marriage = lh.marriage) =>
-    pick('marriage', { marriage }, couple({ marriage_registered_on }));
+    pick('marriage', { marriage }, couple({ marriage_registered_on }, { children: [] }));
   assert.deepEqual(married('2023-12-01'), ['7년 이내', '4년째', undefined]);
   // 7년이 되는 날까지는 7년 이내다
   assert.deepEqual(married('2019-12-04'), ['7년 이내', '7년째', undefined]);
@@ -812,14 +813,14 @@ test('the target row names my group or the answer that decides it', () => {
   assert.equal(missing(['예비신혼부부'], { marriage_status: null }), 'marriage_status');
   assert.equal(missing(['신생아가구']), 'children');
   assert.equal(missing(['신생아가구'], {}, { children: [{ bornOn: null }] }), 'children');
-  assert.equal(missing(['신생아가구'], {}, { children: [] }), 'pregnant');
+  assert.equal(missing(['신생아가구'], {}, { children: [], pregnant: null }), 'pregnant');
   assert.equal(
     missing(['신생아가구'], {}, { children: [{ bornOn: '2024-12' }], pregnant: false }),
     undefined,
   );
   assert.equal(missing(['다자녀']), 'children');
   const two = [{ bornOn: '2017-01-01' }, { bornOn: '2020-01-01' }];
-  assert.equal(missing(['다자녀'], {}, { children: two }), 'pregnant');
+  assert.equal(missing(['다자녀'], {}, { children: two, pregnant: null }), 'pregnant');
   assert.equal(missing(['다자녀'], {}, { children: two, pregnant: false }), undefined);
   assert.equal(missing(['청년'], single), 'applicantBirthYear');
   assert.equal(

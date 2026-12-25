@@ -4,8 +4,9 @@ import 'server-only';
 import { missingTable } from '@/shared/lib/supabase/missingTable';
 import { createServerSupabase } from '@/shared/lib/supabase/serverClient';
 
+import { withBirthNote } from '../lib/withBirthNote';
 import { HousingCacheTag } from '../model/cacheTags';
-import type { HousingFacts } from '../model/housingDetail';
+import type { HousingDetail, HousingFacts } from '../model/housingDetail';
 
 const UNDEFINED_COLUMN = '42703';
 
@@ -22,6 +23,8 @@ export type HousingDetailRow = {
   brief_lead?: unknown;
   organized_at: string;
 };
+
+type StoredRow = HousingDetailRow & { sections: HousingDetail['sections'] | null };
 
 /**
  * 목록에 쓰는 검색용 값. 최근에 정리한 1,000건이면 접수 중·예정 공고를 모두 덮는다.
@@ -54,9 +57,9 @@ async function readDetails(forQueue = false) {
       .select(columns)
       .order('organized_at', { ascending: false })
       .limit(1000)
-      .overrideTypes<HousingDetailRow[], { merge: false }>();
+      .overrideTypes<StoredRow[], { merge: false }>();
   const columns = [
-    'notice_slug, document_version, organized_at, facts:result->facts',
+    'notice_slug, document_version, organized_at, facts:result->facts, sections:result->sections',
     ...(forQueue
       ? [
           'tenure, first_location:result->locations->0, unresolved:result->unresolved',
@@ -69,5 +72,9 @@ async function readDetails(forQueue = false) {
   if (error?.code === UNDEFINED_COLUMN) ({ data, error } = await read(columns));
   if (missingTable(error)) return [];
   if (error) throw new Error(`공고 상세 목록 조회 실패: ${error.message}`);
-  return data ?? [];
+  // 본문은 크고 목록에서 쓰지 않아 필요한 값만 남긴다.
+  return (data ?? []).map(({ sections, ...row }) => ({
+    ...row,
+    facts: withBirthNote({ facts: row.facts, sections: sections ?? [] }),
+  }));
 }
