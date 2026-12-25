@@ -1,7 +1,12 @@
 import type { HousingDocument } from '@/entities/housing-notices/lib/housingDocuments';
 import type { HousingBrief, PaymentPlan } from '@/entities/housing-notices/model/housingDetail';
 
-import { orderPaymentPlans, paymentTimeline, resalePoints } from '../lib/paymentTimeline';
+import {
+  orderPaymentPlans,
+  paymentTimeline,
+  resalePoints,
+  separateCostText,
+} from '../lib/paymentTimeline';
 import type { PaymentRow } from '../lib/paymentTimeline';
 import HousingSourceLink from './HousingSourceLink';
 import PaymentPlanPicker from './PaymentPlanPicker';
@@ -52,9 +57,10 @@ function PlanPanel({ plan, documents }: { plan: PaymentPlan } & Pick<Props, 'doc
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <p className="text-hub-muted text-[0.9375rem]">{plan.example} 기준</p>
+        <p className="text-[0.9375rem]">예시: {plan.example} 기준, 집마다 달라요</p>
         <HousingSourceLink source={plan.source} documents={documents} />
       </div>
+      <p className="text-hub-muted mb-3 text-sm leading-relaxed">{separateCostText(plan)}</p>
       <ul className="bg-hub-canvas divide-hub-line divide-y rounded-2xl px-4 tabular-nums">
         {paymentTimeline(plan).map((row) => (
           <TimelineRow key={row.when} row={row} />
@@ -70,24 +76,26 @@ function TimelineRow({ row: { title, total, lines } }: { row: PaymentRow }) {
     <li className="py-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h4 className="font-bold">{title}</h4>
-        {total && <p className="text-[1.0625rem] font-extrabold">{total}</p>}
+        {total ? (
+          <p className="text-[1.0625rem] font-extrabold">{total}</p>
+        ) : (
+          <p className="text-hub-muted text-sm font-semibold">합계 확인 필요</p>
+        )}
       </div>
-      {lines.length > 0 && (
-        <ul className="mt-1.5 space-y-1.5 text-sm leading-relaxed">
-          {lines.map(({ label, amount, note }, index) => (
-            <li key={index}>
-              <p className="flex flex-wrap justify-between gap-x-3">
-                <span>{label}</span>
-                {/* 한 번만 내는 돈 하나뿐이면 합계가 곧 그 금액이다. */}
-                {(lines.length > 1 || amount !== total) && (
-                  <span className="font-semibold">{amount}</span>
-                )}
-              </p>
-              {note && <p className="text-hub-muted">{note}</p>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="mt-1.5 space-y-1.5 text-sm leading-relaxed">
+        {lines.map(({ label, amount, note }, index) => (
+          <li key={index}>
+            <p className="flex flex-wrap justify-between gap-x-3">
+              <span>{label}</span>
+              {/* 한 번만 내는 돈 하나뿐이면 합계가 곧 그 금액이다. */}
+              {(lines.length > 1 || amount !== total) && (
+                <span className="font-semibold">{amount}</span>
+              )}
+            </p>
+            {note && <p className="text-hub-muted">{note}</p>}
+          </li>
+        ))}
+      </ul>
     </li>
   );
 }

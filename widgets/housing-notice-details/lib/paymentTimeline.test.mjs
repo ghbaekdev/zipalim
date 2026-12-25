@@ -5,6 +5,7 @@ import {
   orderPaymentPlans,
   paymentTimeline,
   resalePoints,
+  separateCostText,
   shareSchedule,
 } from './paymentTimeline.ts';
 
@@ -20,8 +21,10 @@ const totals = (value) => paymentTimeline(value).map(({ title, total }) => [titl
 const row = (value, title) =>
   paymentTimeline(value).find((item) => item.title === title) ?? { lines: [] };
 const won = (text) => {
-  const [, eok = '0', man = '0'] = text.match(/^(?:(\d+)억 ?)?(?:([\d,]+)만)?원$/);
-  return Number(eok) * 100_000_000 + Number(man.replace(',', '')) * 10_000;
+  const [, eok = '0', man = '0', rest = '0'] =
+    text.match(/^(?:(\d+)억 ?)?(?:([\d,]+)만 ?)?([\d,]+)?원$/) ?? [];
+  const number = (part) => Number(part.replace(',', ''));
+  return number(eok) * 100_000_000 + number(man) * 10_000 + number(rest);
 };
 
 // sale-1539
@@ -62,13 +65,12 @@ const shares = plan(
 
 test('시점 순서로 묶고 같은 시점의 금액을 더한다', () => {
   assert.deepEqual(totals(suwon), [
-    ['계약할 때', '4,676만원'],
-    ['공사 중', '2억 8,057만원'],
-    ['입주할 때', '1억 4,028만원'],
-    ['매달', '없음'],
+    ['계약할 때', '4,676만 2,000원'],
+    ['공사 중', '2억 8,057만 2,000원'],
+    ['입주할 때', '1억 4,028만 6,000원'],
   ]);
   assert.deepEqual(row(suwon, '공사 중').lines, [
-    { label: '중도금', amount: '4,676만원씩 6번', note: null },
+    { label: '중도금', amount: '4,676만 2,000원씩 6번', note: null },
   ]);
 });
 
@@ -78,9 +80,8 @@ test('시점별 합계를 모두 더하면 예시 주택의 분양가다', () =>
     [siheung[0], 373_230_000],
     [siheung[1], 373_230_000],
   ]) {
-    const paid = totals(value).filter(([title]) => title !== '매달');
-    const sum = paid.reduce((all, [, total]) => all + won(total), 0);
-    assert.ok(Math.abs(sum - price) <= 10_000, `${sum} ≠ ${price}`);
+    const sum = totals(value).reduce((all, [, total]) => all + won(total), 0);
+    assert.equal(sum, price);
   }
 });
 
@@ -98,11 +99,11 @@ test('지분적립형: 임대보증금은 입주할 때 더하고 나중에 내�
   assert.equal(row(shares, '공사 중').lines[0].amount, '9,489만원씩 6번');
   assert.deepEqual(
     paymentTimeline(shares).map(({ when }) => when),
-    ['construction', 'moveIn', 'monthly'],
+    ['construction', 'moveIn'],
   );
 });
 
-test('토지임대부: 매달 내는 돈은 천원까지 적고 없는 시점은 뺀다', () => {
+test('토지임대부: 매달 내는 돈은 한 달치를 적고 없는 시점은 뺀다', () => {
   const land = plan(
     step('contract', '계약금', 30_000_000),
     step('monthly', '토지임대료', 426_000, null),
@@ -113,7 +114,7 @@ test('토지임대부: 매달 내는 돈은 천원까지 적고 없는 시점은
   ]);
 });
 
-test('금액이나 횟수를 하나라도 모르면 그 시점의 합계를 적지 않는다', () => {
+test('금액을 하나라도 모르면 그 시점의 합계를 적지 않는다', () => {
   const unknown = (note) =>
     row(
       plan(step('moveIn', '잔금', 112_950_000), step('moveIn', '관리비 예치금', null, 1, note)),
@@ -130,19 +131,70 @@ test('금액이나 횟수를 하나라도 모르면 그 시점의 합계를 적�
   // sale-1434: 언제 안내하는지 적혀 있지 않다.
   assert.equal(amount('잔금 납부 시 함께 납부하고 세대별로 별도 안내해요.'), '금액 확인 필요');
   assert.equal(amount(null), '금액 확인 필요');
-  assert.equal(row(plan(step('construction', '중도금', 50_000_000, null)), '공사 중').total, null);
 });
 
-test('이자가 붙는 금액과 그 합계에 이자를 표시한다', () => {
+test('몇 번 내는지 모르면 한 번의 금액만 적고 더하지 않는다', () => {
+  for (const times of [null, 0]) {
+    const { total, lines } = row(
+      plan(step('construction', '중도금', 50_000_000, times)),
+      '공사 중',
+    );
+    assert.equal(lines[0]?.amount, '한 번에 5,000만원 · 횟수 확인 필요');
+    assert.equal(total, null);
+    const [share] = shareSchedule(plan(step('later', '지분 20%', 50_000_000, times)));
+    assert.equal(share?.amount, '한 번에 5,000만원 · 횟수 확인 필요');
+  }
+});
+
+test('0원은 0원으로 적는다', () => {
+  const free = row(plan(step('contract', '계약금', 0)), '계약할 때');
+  assert.equal(free.total, '0원');
+  assert.equal(free.lines[0].amount, '0원');
+});
+
+test('분양가에 들지 않는 비용을 알리고, 내역에 있는 예치금은 뺀다', () => {
+  assert.equal(
+    separateCostText(suwon),
+    '분양가를 나눠 내는 금액이에요. 발코니 확장비, 세금, 관리비 예치금은 따로 낼 수 있어요.',
+  );
+  assert.equal(
+    separateCostText(plan(step('moveIn', '관리비 예치금', null))),
+    '분양가를 나눠 내는 금액이에요. 발코니 확장비, 세금은 따로 낼 수 있어요.',
+  );
+});
+
+test('사는 사람이 더 내는 이자만 금액과 합계에 표시한다', () => {
   const total = (note) =>
     row(
       plan(step('moveIn', '잔금', 100_000_000), step('moveIn', '융자금', 50_000_000, 1, note)),
       '입주할 때',
     ).total;
-  assert.equal(total('이자가 붙어요'), '1억 5,000만원 + 이자');
-  assert.equal(total('무이자로 나눠 내요'), '1억 5,000만원');
-  assert.equal(total('이자는 없어요'), '1억 5,000만원');
-  assert.equal(total('기한을 넘기면 연체이자를 내요'), '1억 5,000만원');
+  for (const note of [
+    '가산이자가 붙어요',
+    '가산이자가 붙고 연체이자는 없어요',
+    '연체이자는 없고 가산이자가 붙어요',
+    '2035년 1월 예정, 가산이자가 붙어요. 선납 할인은 없어요.',
+    '공사 중 이자가 붙어요',
+    '이자를 함께 내요',
+  ])
+    assert.equal(total(note), '1억 5,000만원 + 이자', note);
+  for (const note of [
+    '이자가 붙지 않아요',
+    '이자가 안 붙어요',
+    '이자 부담이 없어요',
+    '이자는 시행사가 내요',
+    '이자가 붙지만 시행사가 내요',
+    '이자가 붙고 시행사가 부담해요',
+    '늦게 내면 이자가 붙어요',
+    '기한을 넘기면, 이자가 붙어요',
+    '연체하면 이자를 내요',
+    '이자 포함 금액이에요',
+    '이자가 붙은 금액이에요',
+    '무이자로 나눠 내요',
+    '이자율은 따로 안내해요',
+    null,
+  ])
+    assert.equal(total(note), '1억 5,000만원', String(note));
 });
 
 test('나중에 사는 지분의 비율을 이름에서 읽는다', () => {
@@ -166,6 +218,12 @@ test('비율을 하나라도 읽지 못하거나 합이 100을 넘으면 비율�
   assert.deepEqual(percents('2회차 20%', '3회차'), [null, null]);
   assert.deepEqual(percents('2회차 20%(누적 40%)'), [null]);
   assert.deepEqual(percents('2회차 60%', '3회차 60%'), [null, null]);
+  assert.deepEqual(percents('2회차 0%', '3회차 20%'), [null, 20]);
+  const each = (percent, times) =>
+    shareSchedule(plan(step('later', `지분 각 ${percent}%`, 1_000_000, times)))[0]?.percent;
+  assert.equal(each(30, 4), null);
+  assert.equal(each(20, 4), 20);
+  assert.equal(each(20, null), null);
 });
 
 test('사전청약 당첨자의 방식만 뒤로 보낸다', () => {
@@ -183,6 +241,17 @@ test('사전청약 당첨자의 방식만 뒤로 보낸다', () => {
   assert.deepEqual(names('사전청약 당첨자', '본청약(사전청약 당첨자 제외)'), [
     '본청약(사전청약 당첨자 제외)',
     '사전청약 당첨자',
+  ]);
+  for (const other of [
+    '사전청약 미당첨자',
+    '사전청약 비당첨자',
+    '사전청약 이력 없음',
+    '사전청약 당첨자외',
+  ])
+    assert.deepEqual(names('사전청약 당첨자', other), [other, '사전청약 당첨자']);
+  assert.deepEqual(names('사전청약 당첨자 외국인', '일반 분양'), [
+    '일반 분양',
+    '사전청약 당첨자 외국인',
   ]);
 });
 

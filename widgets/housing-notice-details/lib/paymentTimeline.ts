@@ -1,9 +1,6 @@
 import type { HousingBrief, PaymentPlan } from '@/entities/housing-notices/model/housingDetail';
 
-import {
-  formatKrw,
-  formatManwon,
-} from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
+import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import {
   BriefPointLabel,
   PaymentWhen,
@@ -14,14 +11,14 @@ type PaymentStep = PaymentPlan['steps'][number];
 export type PaymentRow = {
   when: PaymentWhen;
   title: string;
-  /** 이 시점에 내는 돈의 합. 모르는 금액이 하나라도 있으면 null */
+  /** 이 시점에 내는 돈의 합. 금액이나 횟수를 하나라도 모르면 null */
   total: string | null;
   lines: { label: string; amount: string; note: string | null }[];
 };
 
 export type ShareStep = {
   label: string;
-  /** 이번에 내는 몫. 하나라도 읽지 못했거나 합이 100을 넘으면 모두 null */
+  /** 막대로 그릴 한 번의 몫. 0이면 null, 하나라도 읽지 못했거나 합이 100을 넘으면 모두 null */
   percent: number | null;
   amount: string;
   note: string | null;
@@ -35,25 +32,33 @@ const TIMES = [
   { when: PaymentWhen.MONTHLY, title: '매달' },
 ];
 
-/** 언제 얼마를 내는지. 분양이라 매달 내는 돈이 없으면 없다고 적는다. */
+/** 언제 얼마를 내는지. 공고에 적히지 않은 시점은 뺀다. */
 export function paymentTimeline({ steps }: PaymentPlan): PaymentRow[] {
-  return TIMES.flatMap(({ when, title }): PaymentRow[] => {
+  return TIMES.flatMap(({ when, title }) => {
     const mine = steps.filter((step) => step.when === when);
-    if (mine.length) return [{ when, title, total: totalText(mine), lines: mine.map(toLine) }];
-    return when === PaymentWhen.MONTHLY ? [{ when, title, total: '없음', lines: [] }] : [];
+    return mine.length ? [{ when, title, total: totalText(mine), lines: mine.map(toLine) }] : [];
   });
+}
+
+/** 합계를 그 시점에 드는 돈 전부로 읽지 않게 하는 안내 */
+export function separateCostText({ steps }: PaymentPlan) {
+  const hasDeposit = steps.some(({ label }) => /관리비|예치금/.test(label));
+  const costs = ['발코니 확장비', '세금', ...(hasDeposit ? [] : ['관리비 예치금'])];
+  return `분양가를 나눠 내는 금액이에요. ${costs.join(', ')}은 따로 낼 수 있어요.`;
 }
 
 /** 입주한 뒤 나눠 내는 돈과 비율 */
 export function shareSchedule({ steps }: PaymentPlan): ShareStep[] {
   const later = steps.filter(({ when }) => when === PaymentWhen.LATER);
   const percents = later.map(({ label }) => labelPercent(label));
-  const readable =
-    percents.every((percent) => percent !== null) &&
-    percents.reduce((sum, percent) => sum + percent, 0) <= 100;
+  // 하나라도 모르면 합이 NaN이 되어 막대를 그리지 않는다.
+  const sum = later.reduce(
+    (all, step, index) => all + (percents[index] ?? NaN) * (payCount(step) ?? NaN),
+    0,
+  );
   return later.map((step, index) => ({
     ...toLine(step),
-    percent: readable ? percents[index] : null,
+    percent: sum <= 100 ? percents[index] || null : null,
   }));
 }
 
@@ -75,7 +80,9 @@ export function resalePoints<T extends Pick<HousingBrief['points'][number], 'lab
 
 /** '사전청약 당첨자 외 당첨자'처럼 사전청약 당첨자를 뺀 이름은 아니다. */
 function isForEarlyWinners(name: string) {
-  return /사전\s*청약/.test(name) && !/사전\s*청약.*(\s외|이외|제외|아닌)/.test(name);
+  return (
+    /사전\s*청약/.test(name) && !/사전\s*청약.*(외(?!국인)|아닌|미당첨|비당첨|없음|없는)/.test(name)
+  );
 }
 
 function toLine(step: PaymentStep) {
@@ -83,37 +90,60 @@ function toLine(step: PaymentStep) {
   return { label, amount: amountText(step), note };
 }
 
-function amountText({ when, amountKrw, times, note }: PaymentStep) {
+function amountText(step: PaymentStep) {
+  const { amountKrw, note } = step;
   if (amountKrw === null) {
     return note && /계약(할 때|\s*시)[^.]*안내/.test(note)
       ? '금액은 계약할 때 안내'
       : '금액 확인 필요';
   }
-  const repeated = when !== PaymentWhen.MONTHLY && times !== null && times > 1;
-  return `${money(amountKrw, when)}${repeated ? `씩 ${times}번` : ''}${interestText([note])}`;
+  const amount = formatKrw(amountKrw);
+  const count = payCount(step);
+  const interest = addsInterest(note) ? INTEREST : '';
+  if (count === null) return `한 번에 ${amount}${interest} · 횟수 확인 필요`;
+  return `${amount}${count > 1 ? `씩 ${count}번` : ''}${interest}`;
 }
 
 function totalText(steps: PaymentStep[]) {
   let sum = 0;
-  for (const { when, amountKrw, times } of steps) {
-    // 매달 내는 돈은 한 달치를 적는다. 다른 돈은 몇 번 내는지 모르면 더하지 않는다.
-    const count = when === PaymentWhen.MONTHLY ? 1 : times;
-    if (amountKrw === null || count === null) return null;
-    sum += amountKrw * count;
+  for (const step of steps) {
+    const count = payCount(step);
+    if (step.amountKrw === null || count === null) return null;
+    sum += step.amountKrw * count;
   }
-  return `${money(sum, steps[0].when)}${interestText(steps.map(({ note }) => note))}`;
+  return `${formatKrw(sum)}${steps.some(({ note }) => addsInterest(note)) ? INTEREST : ''}`;
 }
 
-/** 매달 내는 돈은 만원 아래도 적는다. */
-function money(value: number, when: PaymentWhen) {
-  return when === PaymentWhen.MONTHLY ? formatKrw(value) : formatManwon(value);
+/** 내는 횟수. 매달 내는 돈은 한 달치만 세고, 모르면 null */
+function payCount({ when, times }: PaymentStep) {
+  return when === PaymentWhen.MONTHLY ? 1 : times || null;
 }
 
-function interestText(notes: (string | null)[]) {
-  const hasInterest = notes.some(
-    (note) => note && /(?<!무|연체\s?)이자/.test(note) && !/이자[는가도]?\s*없/.test(note),
+const INTEREST = ' + 이자';
+/** '이자가 붙어요', '이자를 함께 내요' */
+const addedInterest = /이자.*(붙|더해|가산|추가|(더|함께|같이|따로)\s*내)/;
+/** 붙지 않거나, 늦을 때만 붙거나, 이미 든 이자 */
+const otherInterest =
+  /무이자|없|않|안\s|아니|면제|제외|포함|연체|늦|지연|넘기|넘으|지나|밀리|[은진한] 금액/;
+/** 사는 사람이 아닌 쪽이 내는 이자 */
+const otherPayer =
+  /(시행|시공|건설|사업|공사|LH|SH|GH|정부|지자체|국가|회사|은행|기금)\S*(이|가|에서)\s|대신|지원|대납/;
+
+/** 사는 사람이 이자를 더 낸다고 분명히 적힌 절이 있는지. 애매하면 아니라고 본다. 메모는 늘 그대로 보인다. */
+function addsInterest(note: string | null) {
+  if (!note) return false;
+  return (
+    note
+      // '기한을 넘기면, 이자가 …'의 조건은 뒤와 한 절이다.
+      .replace(/(면|때|시|경우)(에는|에|는)?,/g, '$1$2 ')
+      .split(/[.,;·\n]/)
+      .some((sentence) => {
+        if (otherPayer.test(sentence)) return false;
+        return sentence
+          .split(/(?<=[고며])\s/)
+          .some((clause) => addedInterest.test(clause) && !otherInterest.test(clause));
+      })
   );
-  return hasInterest ? ' + 이자' : '';
 }
 
 /** 이름에 비율이 하나만 적혀 있을 때만 읽는다. */
