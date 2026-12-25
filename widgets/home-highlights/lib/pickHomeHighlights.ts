@@ -1,4 +1,5 @@
 import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
+import type { HousingBriefRow } from '@/entities/housing-notices/api/getHousingBriefs';
 import type { HousingDetailRow } from '@/entities/housing-notices/api/getHousingDetails';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import type { SaleSnapshot } from '@/entities/sale-notices/model/types';
@@ -12,6 +13,7 @@ import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/to
 import { ApplicationStatus } from '../../../entities/housing-notices/model/applicationStatus.ts';
 import { HousingTarget } from '../../../entities/housing-notices/model/housingDetail.ts';
 import { listSales } from '../../../entities/sale-notices/lib/listSales.ts';
+import { saleItemKey } from '../../../entities/sale-notices/lib/saleSaveKey.ts';
 import { SaleStatus } from '../../../entities/sale-notices/model/types.ts';
 import { DAY_MS } from '../../../shared/lib/calendarDate.ts';
 import { koreanToday } from '../../../shared/lib/koreanToday.ts';
@@ -27,6 +29,8 @@ type Input = {
   /** 못 불러왔으면 null */
   catalog: MyhomeCatalogItem[] | null;
   facts: HousingDetailRow[];
+  /** 정리된 상세가 있는 공고. 청약홈 공고의 주소만 바꾼다. 없으면 청약홈 화면을 연다. */
+  briefs?: HousingBriefRow[];
   /** 청약홈 공고를 불러오지 못했으면 null */
   snapshot: SaleSnapshot | null;
   household: HouseholdProfile | null;
@@ -137,12 +141,12 @@ function rentals({ catalog, facts: detailRows, now }: Input): Candidate[] {
   });
 }
 
-function sales({ catalog, snapshot, household, now }: Input): Candidate[] {
-  return listSales({ snapshot, catalog: catalog ?? [], household, now })
+function sales({ catalog, briefs, snapshot, household, now }: Input): Candidate[] {
+  return listSales({ snapshot, catalog: catalog ?? [], briefs, household, now })
     .filter(({ status }) => status !== SaleStatus.CLOSED)
     .map((sale) => ({
       notice: {
-        key: sale.href,
+        key: saleItemKey(sale.source),
         href: sale.href,
         title: sale.title,
         kind: HighlightKind.SALE,

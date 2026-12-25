@@ -5,6 +5,7 @@ import SaleNoticesView from '@/views/sale-notices/ui/SaleNoticesView';
 
 import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
 import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/getViewerHouseholdProfile';
+import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
 import { listSales } from '@/entities/sale-notices/lib/listSales';
@@ -30,16 +31,17 @@ async function Sales() {
   // 공고 목록이 페이지 캐시에 하루 동안 굳지 않게, 요청을 받은 뒤에 읽는다.
   const now = await requestTime();
   // 청약홈과 공급기관 공고 가운데 한쪽만 불러와도 목록을 보여준다.
-  const [snapshot, catalog, household] = await Promise.all([
+  const [snapshot, catalog, briefs, household] = await Promise.all([
     getSaleSnapshot().catch(() => null),
     getMyhomeCatalog().catch(() => null),
+    getHousingBriefs().catch(() => []),
     currentHousehold(),
   ]);
   if (!snapshot && !catalog) throw new Error('분양 공고 목록이 없어요.');
 
   return (
     <SaleNoticesView
-      sales={listSales({ snapshot, catalog: catalog?.notices ?? [], household, now })}
+      sales={listSales({ snapshot, catalog: catalog?.notices ?? [], briefs, household, now })}
       applyhomeMissing={!snapshot}
     />
   );

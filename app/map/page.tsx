@@ -11,6 +11,7 @@ import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
 import { getGeocodedAddresses } from '@/entities/geocoded-addresses/api/getGeocodedAddresses';
 import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/getViewerHouseholdProfile';
 import { hasPartner } from '@/entities/household-profiles/lib/hasPartner';
+import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
 import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
 import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLocations';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
@@ -66,9 +67,10 @@ async function HousingMap() {
   // 공고 목록이 페이지 캐시에 하루 동안 굳지 않게, 요청을 받은 뒤에 읽는다.
   const now = await requestTime();
   // 상세·위치·분양·주소 사전을 못 불러와도 카탈로그만으로 화면은 연다.
-  const [catalog, details, locations, snapshot, geocoded, account] = await Promise.all([
+  const [catalog, details, briefs, locations, snapshot, geocoded, account] = await Promise.all([
     getMyhomeCatalog(),
     getHousingDetails().catch(() => []),
+    getHousingBriefs().catch(() => []),
     getHousingLocations().catch(() => []),
     getSaleSnapshot().catch(() => null),
     getGeocodedAddresses().catch(() => []),
@@ -84,6 +86,7 @@ async function HousingMap() {
   const notices = toMapNotices({
     catalog: catalog.notices,
     facts: details,
+    briefs,
     locations,
     snapshot,
     geocoded,

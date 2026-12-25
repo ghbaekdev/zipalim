@@ -22,6 +22,8 @@ import { showsCompetition } from '../lib/saleDetailToc';
 type Props = {
   notice: SaleNotice;
   status: SaleStatus;
+  /** 같은 공고의 공고문을 정리한 상세. 없으면 null */
+  organizedHref: string | null;
   /** 저장한 조건으로 붙이는 희망 지역·거주 지역 표시 */
   regionMarks: ReactNode;
   /** 주택 위치 미리보기. 주소와 지도를 함께 보여주므로 있으면 주소 줄을 대신한다. */
@@ -49,10 +51,14 @@ function rankRows(label: string, periods: SaleRankPeriod[]) {
 export default function SaleDetailSections({
   notice,
   status,
+  organizedHref,
   regionMarks,
   locationPreview,
 }: Props) {
   const town = notice.kind === SaleKind.NEWLYWED_TOWN;
+  const eligibilityHref =
+    organizedHref ??
+    (notice.catalogSlugs[0] ? `/housing/${encodeURIComponent(notice.catalogSlugs[0])}` : null);
   const schedule = [
     ...(notice.special ? [{ label: '특별공급', value: formatSalePeriod(notice.special) }] : []),
     ...rankRows('1순위', notice.firstRank),
@@ -134,9 +140,9 @@ export default function SaleDetailSections({
       content: (
         <>
           <p>소득·자산 기준은 공고문에서 확인해 주세요.</p>
-          {notice.catalogSlugs[0] && (
+          {eligibilityHref && (
             <Link
-              href={`/housing/${encodeURIComponent(notice.catalogSlugs[0])}`}
+              href={eligibilityHref}
               className="text-hub-blue-ink inline-flex min-h-11 items-center text-[0.9375rem] font-bold hover:underline"
             >
               공고문 기준 자격 보기

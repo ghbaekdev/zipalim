@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { formatManwon } from '@/entities/sale-notices/lib/formatSale';
+import { saleItemKey } from '@/entities/sale-notices/lib/saleSaveKey';
 import { SaleStatus } from '@/entities/sale-notices/model/types';
 import type { SaleListItem } from '@/entities/sale-notices/model/types';
 
@@ -71,7 +72,7 @@ export default function SaleNoticeList({ sales }: Props) {
   const showAd = visible.length >= LIST_AD_MIN_RESULTS;
   const adIndex = showAd ? LIST_AD_AFTER : visible.length;
   const rows = visible.map((sale) => (
-    <li key={sale.href} className="hub-row">
+    <li key={saleItemKey(sale.source)} className="hub-row">
       <Link
         href={`${sale.href}${view.size ? `?${view}` : ''}`}
         prefetch={false}

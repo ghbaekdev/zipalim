@@ -1,3 +1,5 @@
+import type { SaleListItem } from '../model/types';
+
 /** 청약홈 분양 공고를 관심 공고로 저장할 때 `notice_slug`에 붙이는 앞부분. 임대·카탈로그 분양은 slug 그대로다. */
 export const APPLYHOME_KEY_PREFIX = 'applyhome-';
 
@@ -36,4 +38,9 @@ export function catalogSaveKeys(
     if (id !== undefined) for (const key of savedSaleKeys(id, links)) keys.add(key);
   }
   return [...keys];
+}
+
+/** 목록 줄의 키. 청약홈 공고 둘이 한 상세를 열 수 있어 주소를 키로 쓰지 않는다. */
+export function saleItemKey(source: SaleListItem['source']): string {
+  return 'applyhomeId' in source ? saleSaveKey(source.applyhomeId) : source.catalogSlug;
 }

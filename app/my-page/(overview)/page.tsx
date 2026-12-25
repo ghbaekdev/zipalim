@@ -15,6 +15,7 @@ import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
 import { getCalendarFeedToken } from '@/entities/calendar-feeds/api/getCalendarFeedToken';
 import { getHouseholdConditionDraft } from '@/entities/household-profiles/api/getHouseholdConditionDraft';
 import { getHouseholdProfile } from '@/entities/household-profiles/api/getHouseholdProfile';
+import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
 import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getAlertSettings } from '@/entities/push-alerts/api/getAlertSettings';
@@ -40,18 +41,18 @@ export default async function AccountPage() {
   if (!account) redirect(loginPath());
   if (await isWithdrawalPending()) redirect(withdrawalStatusPath);
 
-  const [household, saved, catalog, draft, details, sales, alerts, feed] = await Promise.allSettled(
-    [
+  const [household, saved, catalog, draft, details, briefs, sales, alerts, feed] =
+    await Promise.allSettled([
       getHouseholdProfile(account.id),
       getSavedHousingNotices(account.id),
       getMyhomeCatalog(),
       getHouseholdConditionDraft<ConditionDraft>(account.id),
       getHousingDetails(),
+      getHousingBriefs(),
       getSaleSnapshot(),
       getAlertSettings(account.id),
       getCalendarFeedToken(account.id),
-    ],
-  );
+    ]);
 
   const snapshot = catalog.status === 'fulfilled' ? catalog.value : undefined;
   const savedNotices = saved.status === 'fulfilled' ? saved.value : undefined;
@@ -64,6 +65,7 @@ export default async function AccountPage() {
       details.status === 'fulfilled' ? details.value : [],
       now,
       sales.status === 'fulfilled' ? sales.value : undefined,
+      briefs.status === 'fulfilled' ? briefs.value : [],
     );
 
   const feedToken = feed.status === 'fulfilled' ? feed.value : undefined;

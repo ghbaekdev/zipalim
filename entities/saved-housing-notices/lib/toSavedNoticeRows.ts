@@ -1,10 +1,12 @@
 import { koreanToday } from '../../../shared/lib/koreanToday.ts';
+import type { HousingBriefRow } from '../../housing-notices/api/getHousingBriefs';
 import { currentHousingDetail } from '../../housing-notices/lib/currentHousingDetail.ts';
 import { housingApplicationStatus } from '../../housing-notices/lib/housingApplicationPeriod.ts';
 import { indexHousingRecruitments } from '../../housing-notices/lib/indexHousingRecruitments.ts';
 import type { HousingFacts } from '../../housing-notices/model/housingDetail';
 import type { MyhomeCatalog } from '../../housing-notices/model/myhomeCatalog';
 import { MyhomePdfStatus } from '../../housing-notices/model/myhomeCatalog.ts';
+import { saleNoticeHrefs } from '../../sale-notices/lib/saleNoticeHref.ts';
 import { parseSaleSaveKey, saleSaveKey } from '../../sale-notices/lib/saleSaveKey.ts';
 import { saleSaveLinks } from '../../sale-notices/lib/saleSaveLinks.ts';
 import { saleStatus } from '../../sale-notices/lib/saleStatus.ts';
@@ -23,6 +25,7 @@ type DetailRow = { notice_slug: string; document_version: string; facts: Housing
  * 저장한 공고를 지금 카탈로그와 맞춰 한 줄씩 만든다.
  * 같은 모집으로 합쳐진 공고(정정·중복)는 한 줄로 묶고, 공식 링크와 원문 변경은 묶은 기록 모두에서 찾는다.
  * 청약홈 분양 공고(또는 그에 묶인 카탈로그 공고)는 `sales`로 지금 공고를 찾아 청약홈 줄로 만든다.
+ * 청약홈 줄은 목록처럼 `briefs`에 정리된 상세가 있으면 그 상세를 연다.
  * `sales`를 못 읽었으면(null·undefined) 청약홈 줄은 확인 필요로, 카탈로그 공고는 카탈로그 줄로 남는다.
  */
 export function toSavedNoticeRows(
@@ -31,9 +34,11 @@ export function toSavedNoticeRows(
   details: DetailRow[],
   now: number,
   sales?: SaleSnapshot | null,
+  briefs: HousingBriefRow[] = [],
 ): SavedNoticeRow[] {
   const recruitments = indexHousingRecruitments(catalog?.notices ?? []);
   const links = saleSaveLinks(sales?.notices ?? [], catalog?.notices ?? []);
+  const hrefOf = saleNoticeHrefs(catalog?.notices ?? [], briefs);
   const groups = new Map<string, SavedHousingNotice[]>();
   for (const notice of savedNotices) {
     const current = recruitments.get(notice.notice_slug);
@@ -62,7 +67,7 @@ export function toSavedNoticeRows(
         status: saleStatus(applyhome.application, koreanToday(now)),
         kindLabel: applyhome.kind,
         changed: false,
-        detailHref: `/housing/sales/${applyhome.id}`,
+        detailHref: hrefOf(applyhome),
       };
     }
     const current = recruitments.get(notice.notice_slug);

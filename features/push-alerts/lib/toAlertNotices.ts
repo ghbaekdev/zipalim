@@ -38,6 +38,7 @@ export function toAlertNotices(input: Input): AlertNotice[] {
   const currentKey = currentNoticeKeys(catalog, input.snapshot);
   const hasRegions = Boolean(household?.desired_regions.length);
 
+  // 알림이 여는 주소는 바꾸지 않아 `briefs`를 넘기지 않는다.
   return toCalendarNotices({
     catalog,
     facts: input.facts,

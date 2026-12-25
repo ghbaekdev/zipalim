@@ -20,8 +20,10 @@ import SaveNoticeButton from '@/features/saved-housing-notices/ui/SaveNoticeButt
 import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
 import { getGeocodedAddresses } from '@/entities/geocoded-addresses/api/getGeocodedAddresses';
 import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/getViewerHouseholdProfile';
+import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
+import { organizedSaleHrefs } from '@/entities/sale-notices/lib/saleNoticeHref';
 import { saleNoticeJsonLd } from '@/entities/sale-notices/lib/saleNoticeJsonLd';
 import { saleRegionMarks } from '@/entities/sale-notices/lib/saleRegionMarks';
 import { saleSaveKey, savedSaleKeys } from '@/entities/sale-notices/lib/saleSaveKey';
@@ -74,12 +76,14 @@ export default async function Page({ params, searchParams }: Props) {
     path: saleNoticePath(notice.id),
     appKey: process.env.KAKAO_JAVASCRIPT_KEY,
   };
+  const organizedHref = await organizedDetailHref(notice, searchParams);
   const structured = structuredPage(saleNoticePath(notice.id));
   return (
     <>
       {structured && <JsonLd data={saleNoticeJsonLd(notice, structured)} />}
       <SaleNoticeView
         notice={notice}
+        organizedHref={organizedHref}
         status={saleStatus(notice.application, today)}
         backLink={
           <Suspense fallback={<SaleListLink href="/housing/sales" />}>
@@ -155,11 +159,28 @@ async function saleMapState({ notice, now }: SaleMapProps) {
   });
 }
 
-async function SaleListReturn({ searchParams }: Pick<Props, 'searchParams'>) {
+/** 보던 목록의 필터 */
+async function readListParams(searchParams: Props['searchParams']) {
   const query = await searchParams;
-  const params = saleSearchParams({
+  return saleSearchParams({
     get: (key) => (typeof query[key] === 'string' ? query[key] : null),
   });
+}
+
+/** 같은 공고의 공고문을 정리한 상세 주소. 없거나 읽지 못하면 null. 목록으로 돌아갈 필터를 이어 준다. */
+async function organizedDetailHref(notice: SaleNotice, searchParams: Props['searchParams']) {
+  if (!notice.catalogSlugs.length) return null;
+  const [catalog, briefs, params] = await Promise.all([
+    getMyhomeCatalog().catch(() => null),
+    getHousingBriefs().catch(() => []),
+    readListParams(searchParams),
+  ]);
+  const href = organizedSaleHrefs(catalog?.notices ?? [], briefs)(notice);
+  return href && params.size ? `${href}?${params}` : href;
+}
+
+async function SaleListReturn({ searchParams }: Pick<Props, 'searchParams'>) {
+  const params = await readListParams(searchParams);
   return <SaleListLink href={params.size ? `/housing/sales?${params}` : '/housing/sales'} />;
 }
 

@@ -1,4 +1,5 @@
 import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
+import type { HousingBriefRow } from '@/entities/housing-notices/api/getHousingBriefs';
 import type { HousingDetailRow } from '@/entities/housing-notices/api/getHousingDetails';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import type { SaleSnapshot } from '@/entities/sale-notices/model/types';
@@ -21,6 +22,8 @@ import { saleStages } from './saleStages.ts';
 type Input = {
   catalog: MyhomeCatalogItem[];
   facts: HousingDetailRow[];
+  /** 정리된 상세가 있는 공고. 청약홈 공고의 주소만 바꾼다. 없으면 청약홈 화면을 연다. */
+  briefs?: HousingBriefRow[];
   /** 청약홈 공고를 불러오지 못했으면 null */
   snapshot: SaleSnapshot | null;
   household: HouseholdProfile | null;
@@ -92,6 +95,7 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
   const sales = listSales({
     snapshot: input.snapshot,
     catalog,
+    briefs: input.briefs,
     household,
     now,
     closedDays: null,

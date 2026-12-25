@@ -1,5 +1,6 @@
 import type { GeocodedAddress } from '@/entities/geocoded-addresses/model/types';
 import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
+import type { HousingBriefRow } from '@/entities/housing-notices/api/getHousingBriefs';
 import type { HousingDetailRow } from '@/entities/housing-notices/api/getHousingDetails';
 import type { HousingLocationRow } from '@/entities/housing-notices/api/getHousingLocations';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
@@ -32,6 +33,8 @@ import { toMapPlace } from './toMapPlace.ts';
 type Input = {
   catalog: MyhomeCatalogItem[];
   facts: HousingDetailRow[];
+  /** 정리된 상세가 있는 공고. 청약홈 공고의 주소만 바꾼다. 없으면 청약홈 화면을 연다. */
+  briefs?: HousingBriefRow[];
   locations: HousingLocationRow[];
   /** 청약홈 공고를 불러오지 못했으면 null */
   snapshot: SaleSnapshot | null;
@@ -148,6 +151,7 @@ export function toMapNotices(input: Input): MapNotice[] {
   const sales = listSales({
     snapshot: input.snapshot,
     catalog,
+    briefs: input.briefs,
     household,
     now,
     closedDays: null,

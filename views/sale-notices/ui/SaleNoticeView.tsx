@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import HousingNoticeHeader from '@/widgets/housing-notice-headers/ui/HousingNoticeHeader';
@@ -17,6 +18,8 @@ import PageToc from '@/shared/ui/PageToc';
 type Props = {
   notice: SaleNotice;
   status: SaleStatus;
+  /** 같은 공고의 공고문을 정리한 상세. 없으면 null */
+  organizedHref: string | null;
   backLink: ReactNode;
   regionMarks: ReactNode;
   /** 주택 위치 미리보기. 좌표가 없으면 비워 둔다. */
@@ -35,6 +38,7 @@ type Props = {
 export default function SaleNoticeView({
   notice,
   status,
+  organizedHref,
   backLink,
   regionMarks,
   locationPreview,
@@ -68,10 +72,23 @@ export default function SaleNoticeView({
               newlywedSupply(notice),
             ]}
             official={official}
-          />
+          >
+            {organizedHref && (
+              <div className="bg-hub-filter-blue-surface mt-4 flex flex-wrap items-center justify-between gap-x-4 rounded-2xl px-4 py-2 text-[0.9375rem] sm:px-6">
+                <p className="py-1.5 font-semibold">자격·소득 기준·서류까지 정리한 화면이 있어요</p>
+                <Link
+                  href={organizedHref}
+                  className="text-hub-blue-ink inline-flex min-h-11 items-center font-bold hover:underline"
+                >
+                  자세히 보기
+                </Link>
+              </div>
+            )}
+          </HousingNoticeHeader>
           <SaleDetailSections
             notice={notice}
             status={status}
+            organizedHref={organizedHref}
             regionMarks={regionMarks}
             locationPreview={locationPreview}
           />

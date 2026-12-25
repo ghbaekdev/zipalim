@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { housingDocumentVersion } from '../../housing-notices/lib/housingDocuments.ts';
 import { ApplicationStatus } from '../../housing-notices/model/applicationStatus.ts';
 import { MyhomePdfStatus } from '../../housing-notices/model/myhomeCatalog.ts';
 import { SaleStatus } from '../../sale-notices/model/types.ts';
@@ -205,4 +206,23 @@ test('묶인 카탈로그 slug로만 저장했고 스냅숏을 못 읽었으면 
 test('임대 줄의 kindLabel은 공공임대다', () => {
   const [row] = toSavedNoticeRows([saved('a')], { notices: [item('a')] }, [], NOW);
   assert.equal(row.kindLabel, '공공임대');
+});
+
+test('정리된 상세가 있는 청약홈 분양은 그 상세를 열고 저장 키는 그대로다', () => {
+  const organized = {
+    ...catalog.notices[0],
+    pdfStatus: 'parsed',
+    pdfUrl: 'https://example.test/a.pdf',
+    pdfHash: 'a'.repeat(64),
+  };
+  const [row] = toSavedNoticeRows(
+    [savedSale],
+    { notices: [organized] },
+    [],
+    now,
+    { fetchedAt: '', notices: [sale] },
+    [{ notice_slug: 'sale-7', document_version: housingDocumentVersion(organized) }],
+  );
+  assert.equal(row.detailHref, '/housing/sale-7');
+  assert.equal(row.notice_slug, 'applyhome-100');
 });

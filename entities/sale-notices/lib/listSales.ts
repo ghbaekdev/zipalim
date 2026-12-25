@@ -2,6 +2,7 @@ import { DAY_MS } from '../../../shared/lib/calendarDate.ts';
 import { isNewAnnouncement } from '../../../shared/lib/isNewAnnouncement.ts';
 import { koreanToday } from '../../../shared/lib/koreanToday.ts';
 import type { HouseholdProfile } from '../../household-profiles/model/types';
+import type { HousingBriefRow } from '../../housing-notices/api/getHousingBriefs';
 import { formatHousingLocations } from '../../housing-notices/lib/formatHousingLocations.ts';
 import { isHousingDetailTarget } from '../../housing-notices/lib/isHousingDetailTarget.ts';
 import { toHousingNoticeSummary } from '../../housing-notices/lib/toHousingNoticeSummary.ts';
@@ -12,6 +13,7 @@ import { SaleKind, SaleStatus } from '../model/types.ts';
 import { applyhomeLinks } from './applyhomeLinks.ts';
 import { formatMonthDay, hasNewlywedSupply, newlywedSupply } from './formatSale.ts';
 import { latestCatalogSales } from './saleCorrections.ts';
+import { saleNoticeHrefs } from './saleNoticeHref.ts';
 import { saleRegionMarks } from './saleRegionMarks.ts';
 import { saleStatus } from './saleStatus.ts';
 
@@ -22,6 +24,8 @@ type Input = {
   /** 청약홈 공고를 불러오지 못했으면 null */
   snapshot: SaleSnapshot | null;
   catalog: MyhomeCatalogItem[];
+  /** 정리된 상세가 있는 공고. 청약홈 공고의 주소만 바꾼다. 없으면 청약홈 화면을 연다. */
+  briefs?: HousingBriefRow[];
   household: HouseholdProfile | null;
   now: number;
   /** 마감한 공고를 남겨 두는 날 수. null이면 기한 없이 남긴다. 기본은 목록 화면의 60일 */
@@ -42,6 +46,7 @@ const closedRecently = (closesOn: string, today: string, closedDays: number | nu
 export function listSales({
   snapshot,
   catalog,
+  briefs = [],
   household,
   now,
   closedDays = CLOSED_DAYS,
@@ -50,10 +55,11 @@ export function listSales({
   const sales = snapshot?.notices ?? [];
   // 청약홈 공고와 묶인 카탈로그 공고는 청약홈 공고로만 보여준다.
   const linked = applyhomeLinks(sales, catalog);
+  const hrefOf = saleNoticeHrefs(catalog, briefs);
   return [
     ...sales
       .filter(({ application }) => closedRecently(application.endsOn, today, closedDays))
-      .map((notice) => fromApplyhome(notice, today)),
+      .map((notice) => fromApplyhome(notice, today, hrefOf(notice))),
     ...[...latestCatalogSales(catalog.filter(({ slug }) => !linked.has(slug))).values()].flatMap(
       (notice) => fromCatalog(notice, now, today, closedDays),
     ),
@@ -66,11 +72,11 @@ export function listSales({
 
 type UnmarkedItem = Omit<SaleListItem, 'isNew' | 'marks'>;
 
-function fromApplyhome(notice: SaleNotice, today: string): UnmarkedItem {
+function fromApplyhome(notice: SaleNotice, today: string, href: string): UnmarkedItem {
   const prices = notice.houseTypes.flatMap(({ topPriceManwon }) => topPriceManwon ?? []);
   const firstRank = notice.firstRank.map(({ startsOn }) => startsOn).sort()[0];
   return {
-    href: `/housing/sales/${notice.id}`,
+    href,
     source: { applyhomeId: notice.id },
     title: notice.title,
     kind: notice.kind,

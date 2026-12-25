@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { catalogSaveKeys, parseSaleSaveKey, saleSaveKey, savedSaleKeys } from './saleSaveKey.ts';
+import {
+  catalogSaveKeys,
+  parseSaleSaveKey,
+  saleItemKey,
+  saleSaveKey,
+  savedSaleKeys,
+} from './saleSaveKey.ts';
 
 test('청약홈 id와 저장 키를 오간다', () => {
   assert.equal(saleSaveKey('2026000123'), 'applyhome-2026000123');
@@ -38,4 +44,10 @@ test('카탈로그 공고의 저장 키는 입력 slug를 앞세우고 묶인 �
   // 묶인 공고가 없으면 입력 그대로, 중복은 한 번만.
   assert.deepEqual(catalogSaveKeys(['sale-1', 'sale-1'], links), ['sale-1']);
   assert.deepEqual(catalogSaveKeys(['sale-1'], new Map()), ['sale-1']);
+});
+
+test('목록 줄의 키는 주소가 같아도 공고마다 다르다', () => {
+  assert.equal(saleItemKey({ applyhomeId: '1' }), 'applyhome-1');
+  assert.equal(saleItemKey({ applyhomeId: '2' }), 'applyhome-2');
+  assert.equal(saleItemKey({ catalogSlug: 'lh-1' }), 'lh-1');
 });

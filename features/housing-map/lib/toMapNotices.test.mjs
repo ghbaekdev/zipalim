@@ -532,3 +532,17 @@ test('rentals and applyhome sales never list only the lowest price', () => {
   const [sale] = saleOf({ sales: [applyhome] });
   assert.equal(sale.listsLowestOnly, false);
 });
+
+test('a linked Applyhome notice opens its organized detail and keeps its key', () => {
+  const fields = {
+    rentals: [catalogSale],
+    sales: [{ ...applyhome, catalogSlugs: [catalogSale.slug] }],
+    savedSlugs: [catalogSale.slug],
+  };
+  const briefs = [
+    { notice_slug: catalogSale.slug, document_version: housingDocumentVersion(catalogSale) },
+  ];
+  const [before] = saleOf(fields);
+  assert.equal(before.href, '/housing/sales/1');
+  assert.deepEqual(saleOf({ ...fields, briefs }), [{ ...before, href: '/housing/lh-1' }]);
+});

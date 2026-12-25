@@ -84,6 +84,7 @@ import { getGeocodedAddresses } from '@/entities/geocoded-addresses/api/getGeoco
 import { getHouseholdProfile } from '@/entities/household-profiles/api/getHouseholdProfile';
 import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/getViewerHouseholdProfile';
 import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
+import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
 import { getHousingDetail } from '@/entities/housing-notices/api/getHousingDetail';
 import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
 import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLocations';
@@ -118,6 +119,7 @@ import { MyhomePdfStatus } from '@/entities/housing-notices/model/myhomeCatalog'
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 import { MyhomeKind } from '@/entities/housing-notices/model/types';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
+import { salesOpeningNotice } from '@/entities/sale-notices/lib/saleNoticeHref';
 import { catalogSaveKeys } from '@/entities/sale-notices/lib/saleSaveKey';
 import { saleSaveLinks } from '@/entities/sale-notices/lib/saleSaveLinks';
 import { getSavedHousingNotices } from '@/entities/saved-housing-notices/api/getSavedHousingNotices';
@@ -134,6 +136,7 @@ import {
   canonicalHousingNoticePath,
   housingNoticePath,
   pageMetadata,
+  saleNoticePath,
   structuredPage,
 } from '../../_lib/seo';
 
@@ -233,6 +236,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
       </div>
     </details>
   );
+  const applyhomeSales = await findApplyhomeSales(notice, detail);
   const structured = structuredPage(canonicalHousingNoticePath(notice));
   return (
     <>
@@ -284,6 +288,13 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
           <Suspense>
             <NoticeCalendarButton slug={notice.slug} now={now} />
           </Suspense>
+        }
+        applyhomeLinks={
+          applyhomeSales.length > 0 && (
+            <Suspense fallback={<ApplyhomeLinks sales={applyhomeSales} />}>
+              <ApplyhomeLinksWithList sales={applyhomeSales} searchParams={searchParams} />
+            </Suspense>
+          )
         }
         matchLine={
           comparable &&
@@ -382,6 +393,53 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         benefitControl={benefitControl}
       />
     </>
+  );
+}
+
+/** 목록에서 이 상세를 여는 청약홈 공고. 정리된 상세가 아니거나 읽지 못하면 비어 있다. */
+async function findApplyhomeSales(notice: MyhomeCatalogItem, detail: HousingDetail | undefined) {
+  if (!isSale(notice) || !detail || !noticeBrief(detail)) return [];
+  const [snapshot, catalog, briefs] = await Promise.all([
+    getSaleSnapshot().catch(() => null),
+    getMyhomeCatalog().catch(() => null),
+    getHousingBriefs().catch(() => []),
+  ]);
+  return salesOpeningNotice(
+    notice.slug,
+    snapshot?.notices ?? [],
+    catalog?.notices ?? [],
+    briefs,
+  ).map(({ id, title }) => ({ id, title }));
+}
+
+type ApplyhomeLinksProps = {
+  sales: { id: string; title: string }[];
+  /** 보던 목록의 필터 */
+  params?: URLSearchParams;
+};
+
+function ApplyhomeLinks({ sales, params }: ApplyhomeLinksProps) {
+  const query = params?.size ? `?${params}` : '';
+  return sales.map(({ id, title }) => (
+    <li key={id}>
+      <Link
+        href={`${saleNoticePath(id)}${query}`}
+        className="hub-source-link inline-flex min-h-11 items-center"
+      >
+        청약홈 물량·경쟁 정보 보기
+        {/* 한 공고문에 청약홈 공고가 여럿이면 어느 것인지 적는다. */}
+        {sales.length > 1 && ` (${title})`}
+      </Link>
+    </li>
+  ));
+}
+
+async function ApplyhomeLinksWithList({
+  searchParams,
+  ...links
+}: ApplyhomeLinksProps & ListReturnProps) {
+  return (
+    <ApplyhomeLinks {...links} params={await readListParams(searchParams, saleSearchParams)} />
   );
 }
 

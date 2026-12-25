@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { housingDocumentVersion } from '../../housing-notices/lib/housingDocuments.ts';
 import { listSales } from './listSales.ts';
 
 const noon = Date.parse('2026-12-13T12:00:00+09:00');
@@ -210,4 +211,14 @@ test('carries the day applications open', () => {
   assert.equal(catalog.opensOn, '2026-12-10');
   const [undated] = list({ catalog: [item('lh-2', { startsOn: null })] });
   assert.equal(undated.opensOn, null);
+});
+
+test('a linked notice with an organized detail changes only its address', () => {
+  const linked = snapshot(sale({ kind: '공공분양', catalogSlugs: ['lh-1'] }));
+  const catalog = [item('lh-1', { pdfUrl: 'https://example.test/a.pdf', pdfHash: 'a'.repeat(64) })];
+  const briefs = [{ notice_slug: 'lh-1', document_version: housingDocumentVersion(catalog[0]) }];
+  const [before] = list({ snapshot: linked, catalog });
+  assert.deepEqual(list({ snapshot: linked, catalog, briefs }), [
+    { ...before, href: '/housing/lh-1' },
+  ]);
 });

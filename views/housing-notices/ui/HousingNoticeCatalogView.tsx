@@ -85,6 +85,8 @@ type Props = {
   mapLink?: ReactNode;
   /** "캘린더에서 보기". 캘린더에 없는 공고면 비운다. */
   calendarLink?: ReactNode;
+  /** 연결된 공고 목록에 넣는, 같은 공고의 청약홈 화면 링크(`<li>`). 없으면 비운다. */
+  applyhomeLinks?: ReactNode;
   /** 좁은 화면의 머리에 두는 내 조건 한 줄 */
   matchLine?: ReactNode;
   /** 머리의 핵심 숫자. 상세가 없으면 비운다. */
@@ -128,6 +130,7 @@ export default function HousingNoticeCatalogView({
   barControls,
   mapLink,
   calendarLink,
+  applyhomeLinks,
   matchLine,
   figures,
   matchAndFinder,
@@ -297,7 +300,7 @@ export default function HousingNoticeCatalogView({
                   <p className="text-hub-muted mt-1 leading-relaxed">{locations.join(', ')}</p>
                 </details>
               )}
-              {sources.size > 0 && (
+              {(sources.size > 0 || applyhomeLinks) && (
                 <ul aria-label="연결된 공고" className="mt-2 flex flex-wrap gap-x-4 text-sm">
                   {[...sources].map(([url, slug]) => (
                     <li key={url}>
@@ -313,6 +316,7 @@ export default function HousingNoticeCatalogView({
                       </a>
                     </li>
                   ))}
+                  {applyhomeLinks}
                 </ul>
               )}
             </NoticeHero>

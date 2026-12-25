@@ -1,0 +1,49 @@
+import type { HousingBriefRow } from '../../housing-notices/api/getHousingBriefs';
+import { currentHousingDetail } from '../../housing-notices/lib/currentHousingDetail.ts';
+import { indexHousingRecruitments } from '../../housing-notices/lib/indexHousingRecruitments.ts';
+import type { MyhomeCatalogItem } from '../../housing-notices/model/myhomeCatalog';
+import type { SaleNotice } from '../model/types';
+
+type LinkedSale = Pick<SaleNotice, 'id' | 'catalogSlugs'>;
+
+const noticeHref = (slug: string) => `/housing/${encodeURIComponent(slug)}`;
+
+/**
+ * 청약홈 공고 → 같은 공고의 공고문을 정리한 상세 주소. 정리된 상세가 없으면 null.
+ * 묶인 공고가 여럿이면 앞선(대표) 공고가 먼저다. 정정으로 원문이 바뀐 상세는 화면에 나오지 않으므로 없는 것으로 본다.
+ */
+export function organizedSaleHrefs(
+  catalog: MyhomeCatalogItem[],
+  briefs: HousingBriefRow[],
+): (sale: LinkedSale) => string | null {
+  const recruitments = indexHousingRecruitments(catalog);
+  const rows = new Map(briefs.map((row) => [row.notice_slug, row]));
+  return ({ catalogSlugs }) => {
+    for (const slug of catalogSlugs) {
+      const notice = recruitments.get(slug);
+      if (notice && currentHousingDetail(notice, rows.get(notice.slug)))
+        return noticeHref(notice.slug);
+    }
+    return null;
+  };
+}
+
+/** 목록·지도·캘린더에서 청약홈 공고를 누르면 여는 주소. 정리된 상세가 없으면 청약홈 화면이다. */
+export function saleNoticeHrefs(
+  catalog: MyhomeCatalogItem[],
+  briefs: HousingBriefRow[],
+): (sale: LinkedSale) => string {
+  const organizedHref = organizedSaleHrefs(catalog, briefs);
+  return (sale) => organizedHref(sale) ?? `/housing/sales/${sale.id}`;
+}
+
+/** 목록에서 이 상세를 여는 청약홈 공고. 상세에서 물량·경쟁 정보로 가는 길에 쓴다. */
+export function salesOpeningNotice<T extends LinkedSale>(
+  slug: string,
+  sales: T[],
+  catalog: MyhomeCatalogItem[],
+  briefs: HousingBriefRow[],
+): T[] {
+  const organizedHref = organizedSaleHrefs(catalog, briefs);
+  return sales.filter((sale) => organizedHref(sale) === noticeHref(slug));
+}

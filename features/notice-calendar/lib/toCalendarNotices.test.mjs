@@ -298,3 +298,17 @@ test('지도에 있는 공고만 mapHref를 갖는다', () => {
     ],
   );
 });
+
+test('정리된 상세가 있는 청약홈 공고는 그 상세를 열고 나머지는 그대로다', () => {
+  const fields = {
+    catalog: [catalogSale],
+    sales: [{ ...applyhome, catalogSlugs: ['lh-1'] }],
+    savedSlugs: ['lh-1'],
+  };
+  const briefs = [{ notice_slug: 'lh-1', document_version: housingDocumentVersion(catalogSale) }];
+  const [before] = toCalendarNotices(input(fields));
+  assert.equal(before.href, '/housing/sales/100');
+  assert.deepEqual(toCalendarNotices(input({ ...fields, briefs })), [
+    { ...before, href: '/housing/lh-1' },
+  ]);
+});
