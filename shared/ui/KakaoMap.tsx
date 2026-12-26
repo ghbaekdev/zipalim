@@ -5,18 +5,11 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'rea
 
 import { cn } from '@/shared/lib/cn';
 import type { Bounds } from '@/shared/lib/geo/bounds';
-import { clusterPoints } from '@/shared/lib/kakao/clusterPoints';
-import { declutterPoints } from '@/shared/lib/kakao/declutterPoints';
+import { arrangePoints } from '@/shared/lib/kakao/arrangePoints';
 import { holdWheelWhileZooming } from '@/shared/lib/kakao/holdWheelWhileZooming';
 import { loadKakaoMap } from '@/shared/lib/kakao/loadKakaoMap';
-import { type MapPoint, MapPointTone, pinSize } from '@/shared/lib/kakao/mapPoint';
-import {
-  MAX_CLUSTER_FREE_LEVEL,
-  moveTo,
-  readView,
-  toBounds,
-  type View,
-} from '@/shared/lib/kakao/mapViewport';
+import { type MapPoint, MapPointTone } from '@/shared/lib/kakao/mapPoint';
+import { moveTo, readView, toBounds, type View } from '@/shared/lib/kakao/mapViewport';
 
 import Button from './Button';
 import KakaoMapOverlay from './KakaoMapOverlay';
@@ -35,7 +28,7 @@ type Props = {
    * 불러오지 못해도 다시 시도 버튼을 두지 않는다.
    */
   interactive?: boolean;
-  /** 멀리서 볼 때 가까운 기본 핀을 숫자 원으로 합친다. 강조·흐린 점은 합치지 않는다. */
+  /** 멀리서 볼 때 가까운 기본 핀을 숫자 원으로 합친다. 강조한 핀이 든 숫자 원은 진하게 그린다. */
   cluster?: boolean;
   /** 묶지 않을 때 겹치는 핀을 점으로 줄인다. 강조한 핀과 앞에 있는 핀이 자리를 먼저 차지한다. */
   declutter?: boolean;
@@ -57,7 +50,8 @@ const OverlayZ = { MUTED: 1, DEFAULT: 2, CLUSTER: 3, ACTIVE: 4 } as const;
 const CLUSTER_CLASS =
   'bg-primary relative grid size-10 place-items-center rounded-full text-sm font-bold text-white tabular-nums shadow-[0_0_0_6px_rgb(49_130_246/0.2)]';
 
-const pinRank = ({ tone }: MapPoint) => Number(tone !== MapPointTone.ACTIVE);
+/** 목록에서 가리킨 공고의 단지가 들어 있는 묶음. 고른 핀과 같은 진한 색이다. */
+const ACTIVE_CLUSTER_CLASS = 'bg-hub-ink shadow-[0_0_0_6px_rgb(25_31_40/0.18)]';
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -176,23 +170,7 @@ export default function KakaoMap({
     moveTo(sdk, map, bounds, animate);
   }
 
-  const dots =
-    declutter && view
-      ? declutterPoints(
-          points.toSorted((a, b) => pinRank(a) - pinRank(b)),
-          view.metersPerPixel,
-          pinSize,
-        )
-      : null;
-  const shown = dots
-    ? points.map((point) => (dots.has(point.id) ? { ...point, tone: MapPointTone.MUTED } : point))
-    : points;
-  const clusterable = shown.filter((point) => point.tone === MapPointTone.DEFAULT);
-  const fixed = shown.filter((point) => point.tone !== MapPointTone.DEFAULT);
-  const grouped =
-    cluster && view && view.level > MAX_CLUSTER_FREE_LEVEL
-      ? clusterPoints(clusterable, view.metersPerPixel, pinSize)
-      : clusterable.map((point) => ({ kind: 'point' as const, point }));
+  const { pins, clusters } = arrangePoints(points, view, { cluster, declutter });
 
   return (
     <div
@@ -222,10 +200,7 @@ export default function KakaoMap({
 
       {sdk && map && (
         <>
-          {[
-            ...fixed,
-            ...grouped.flatMap((item) => (item.kind === 'point' ? [item.point] : [])),
-          ].map((point) => (
+          {pins.map((point) => (
             <KakaoMapOverlay
               key={point.id}
               sdk={sdk}
@@ -245,41 +220,35 @@ export default function KakaoMap({
               <KakaoMapPin point={point} interactive={interactive} />
             </KakaoMapOverlay>
           ))}
-          {grouped.map(
-            (item) =>
-              item.kind === 'cluster' && (
-                <KakaoMapOverlay
-                  key={item.key}
-                  sdk={sdk}
-                  map={map}
-                  position={item.position}
-                  anchor="center"
-                  zIndex={OverlayZ.CLUSTER}
-                  onActivate={() => zoomToCluster(item.bounds)}
-                >
-                  {interactive ? (
-                    <button
-                      type="button"
-                      aria-label={`이 근처 ${item.count}곳, 눌러서 확대`}
-                      className={cn(
-                        CLUSTER_CLASS,
-                        "focus-visible:outline-hub-accent cursor-pointer before:absolute before:-inset-1 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-4",
-                      )}
-                    >
-                      {item.count}
-                    </button>
-                  ) : (
-                    <span
-                      role="img"
-                      aria-label={`이 근처 ${item.count}곳`}
-                      className={CLUSTER_CLASS}
-                    >
-                      {item.count}
-                    </span>
+          {clusters.map(({ key, position, bounds, count, active }) => (
+            <KakaoMapOverlay
+              key={key}
+              sdk={sdk}
+              map={map}
+              position={position}
+              anchor="center"
+              zIndex={active ? OverlayZ.ACTIVE : OverlayZ.CLUSTER}
+              onActivate={() => zoomToCluster(bounds)}
+            >
+              {interactive ? (
+                <button
+                  type="button"
+                  aria-label={`이 근처 ${count}곳, 눌러서 확대`}
+                  className={cn(
+                    CLUSTER_CLASS,
+                    active && ACTIVE_CLUSTER_CLASS,
+                    "focus-visible:outline-hub-accent cursor-pointer before:absolute before:-inset-1 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-4",
                   )}
-                </KakaoMapOverlay>
-              ),
-          )}
+                >
+                  {count}
+                </button>
+              ) : (
+                <span role="img" aria-label={`이 근처 ${count}곳`} className={CLUSTER_CLASS}>
+                  {count}
+                </span>
+              )}
+            </KakaoMapOverlay>
+          ))}
         </>
       )}
 
