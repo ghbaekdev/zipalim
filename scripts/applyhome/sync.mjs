@@ -17,12 +17,23 @@ const SPECIAL = 'ApplyhomeInfoCmpetRtSvc/v1/getAPTSpsplyReqstStus';
 const RATES = 'ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet';
 const SCORES = 'ApplyhomeInfoCmpetRtSvc/v1/getAptLttotPblancScore';
 
+/** 조건에 맞는 행이 0건일 수 없는 목록. 최근 분양과 공고의 주택형은 늘 있다. */
+const NEVER_EMPTY = new Set([DETAIL, MODELS]);
+
 const COLLECT_DAYS = 120;
 const PAGE_SIZE = 500;
 const RETRIES = 5;
 /** 한꺼번에 몰리면 429가 온다. */
 const CONCURRENT_NOTICES = 3;
 const DAY = 86_400_000;
+
+/**
+ * 청약홈은 가끔 정상 응답(200)으로 빈 목록을 준다. 그대로 쓰면 물량·경쟁률을 빈 값으로 덮어쓴다.
+ * totalCount는 조건과 관계없는 전체 건수라 정상이면 0이 아니다.
+ */
+function isFalselyEmpty(endpoint, { matchCount, totalCount }) {
+  return totalCount === 0 || (matchCount === 0 && NEVER_EMPTY.has(endpoint));
+}
 
 /** 오류 문구에는 주소와 응답 본문을 넣지 않는다. 둘 다 서비스 키를 담을 수 있다. */
 async function fetchPage(endpoint, params, wait) {
@@ -35,8 +46,13 @@ async function fetchPage(endpoint, params, wait) {
       });
       if (response.ok) {
         const body = await response.json().catch(() => null);
-        if (Array.isArray(body?.data) && Number.isFinite(body.matchCount)) return body;
-        failure = '응답 형식이 달라요';
+        if (!Array.isArray(body?.data) || !Number.isFinite(body.matchCount)) {
+          failure = '응답 형식이 달라요';
+        } else if (isFalselyEmpty(endpoint, body)) {
+          failure = `0건이에요 (전체 ${Number(body.totalCount)}건)`;
+        } else {
+          return body;
+        }
       } else {
         failure = `HTTP ${response.status}`;
         if (response.status !== 429 && response.status < 500) attempt = RETRIES;
@@ -85,14 +101,11 @@ export async function collectSales(key, now, wait = delay) {
     key,
     wait,
   );
-  if (!details.length) throw new Error('청약홈 분양 공고가 0건이에요.');
   const sales = await mapLimit(details, CONCURRENT_NOTICES, async (detail) => {
     const condition = { 'cond[PBLANC_NO::EQ]': String(detail.PBLANC_NO) };
     const [models, special, rates, scores] = await Promise.all(
       [MODELS, SPECIAL, RATES, SCORES].map((endpoint) => fetchRows(endpoint, condition, key, wait)),
     );
-    // 주택형이 없는 APT 공고는 없다. 빈 목록이면 신혼 물량을 0으로 잘못 보여준다.
-    if (!models.length) throw new Error(`청약홈 공고 ${detail.PBLANC_NO}의 주택형이 0건이에요.`);
     return toSaleNotice(detail, { models, special, rates, scores });
   });
   const collected = sales.filter(Boolean);
