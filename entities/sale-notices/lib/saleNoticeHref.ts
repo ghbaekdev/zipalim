@@ -18,17 +18,28 @@ const noticeHref = (slug: string) => `/housing/${encodeURIComponent(slug)}`;
 function organizedSales(
   catalog: MyhomeCatalogItem[],
   briefs: HousingBriefRow[],
-): (sale: LinkedSale) => { href: string; brief: HousingBriefRow } | null {
+): (
+  sale: LinkedSale,
+) => { notice: MyhomeCatalogItem; href: string; brief: HousingBriefRow } | null {
   const recruitments = indexHousingRecruitments(catalog);
   const rows = new Map(briefs.map((row) => [row.notice_slug, row]));
   return ({ catalogSlugs }) => {
     for (const slug of catalogSlugs) {
       const notice = recruitments.get(slug);
       const brief = notice && currentHousingDetail(notice, rows.get(notice.slug));
-      if (brief) return { href: noticeHref(notice.slug), brief };
+      if (brief) return { notice, href: noticeHref(notice.slug), brief };
     }
     return null;
   };
+}
+
+/** 청약홈 공고 → 공고문을 정리한 공고. 정리된 상세가 없으면 null */
+export function organizedSaleNotices(
+  catalog: MyhomeCatalogItem[],
+  briefs: HousingBriefRow[],
+): (sale: LinkedSale) => MyhomeCatalogItem | null {
+  const organized = organizedSales(catalog, briefs);
+  return (sale) => organized(sale)?.notice ?? null;
 }
 
 /** 청약홈 공고 → 정리한 상세의 주소. 정리된 상세가 없으면 null */

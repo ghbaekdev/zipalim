@@ -23,6 +23,7 @@ import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/get
 import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
+import { saleIndexing } from '@/entities/sale-notices/lib/saleIndexing';
 import { organizedSaleHrefs } from '@/entities/sale-notices/lib/saleNoticeHref';
 import { saleNoticeJsonLd } from '@/entities/sale-notices/lib/saleNoticeJsonLd';
 import { saleRegionMarks } from '@/entities/sale-notices/lib/saleRegionMarks';
@@ -39,7 +40,12 @@ import JsonLd from '@/shared/ui/JsonLd';
 import Skeleton from '@/shared/ui/Skeleton';
 
 import { requestTime } from '../../../_lib/requestTime';
-import { pageMetadata, saleNoticePath, structuredPage } from '../../../_lib/seo';
+import {
+  canonicalHousingNoticePath,
+  pageMetadata,
+  saleNoticePath,
+  structuredPage,
+} from '../../../_lib/seo';
 
 // 검색 로봇이 받는 첫 HTML에 공고 본문이 바로 있도록 로딩 화면 없이 기다린다 (docs/patterns.md)
 export const instant = false;
@@ -54,12 +60,29 @@ async function findSale(id: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const notice = await findSale((await params).id);
-  return pageMetadata(
-    saleNoticePath(notice.id),
-    notice.title,
-    [notice.location, notice.kind, '신혼부부 특별공급 물량과 청약 일정을 확인하세요.'].join(' · '),
-  );
+  const [notice, now, catalog, briefs] = await Promise.all([
+    findSale((await params).id),
+    requestTime(),
+    getMyhomeCatalog().catch(() => null),
+    getHousingBriefs().catch(() => null),
+  ]);
+  const { organized, thin } = saleIndexing(
+    catalog?.notices ?? null,
+    briefs,
+    koreanToday(now),
+  )(notice);
+  const path = saleNoticePath(notice.id);
+  return {
+    ...pageMetadata(
+      organized ? canonicalHousingNoticePath(organized) : path,
+      notice.title,
+      [notice.location, notice.kind, '신혼부부 특별공급 물량과 청약 일정을 확인하세요.'].join(
+        ' · ',
+      ),
+      path,
+    ),
+    ...(thin && { robots: { index: false } }),
+  };
 }
 
 export default async function Page({ params, searchParams }: Props) {

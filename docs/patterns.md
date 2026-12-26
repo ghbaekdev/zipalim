@@ -82,7 +82,7 @@ app/{route}/page.tsx                      — 같은 컴포넌트를 Suspense fa
 - 공용 조각: `shared/ui/Skeleton`(막대), `LoadingSkeleton`(목록·카탈로그 행), `PageLoading`(제목 + 본문)
 - `loading.tsx`는 하위 경로까지 감싼다. 하위 경로의 모양이 다르면 route group으로 나눈다(예: `app/my-page/(overview)/loading.tsx`).
 - 공고 상세(`/housing/[slug]`, `/housing/sales/[id]`)는 검색 로봇이 받는 첫 HTML에 본문이 있어야 하므로 로딩 화면을 두지 않고 `export const instant = false`로 기다린다. 상위인 `app/housing`에도 `loading.tsx`를 두지 않고, 목록의 로딩은 `page.tsx`의 Suspense fallback으로만 보여준다.
-- 신청이 끝났고 정리한 공고문도 없는 공고는 내용이 거의 없어 `noindex`로 내고 사이트맵에서 뺀다. 두 곳 모두 `isThinNotice`로 판단한다. 상세를 읽지 못했을 때는 빼지 않는다.
+- 신청이 끝났고 정리한 공고문도 없는 공고는 내용이 거의 없어 `noindex`로 내고 사이트맵에서 뺀다. 두 곳 모두 임대는 `isThinNotice`, 청약홈 화면은 `saleIndexing`으로 판단한다. 공고문을 정리한 상세가 있는 청약홈 화면은 그 상세를 canonical로 가리키고 사이트맵에서 뺀다. 상세를 읽지 못했을 때는 빼지 않는다.
 - 마이홈 공고 상세(`/housing/[slug]`)는 머리 → 탭 → 요약 → 집 찾기·내 조건 → 질문별 묶음 순서다. 공고문 섹션은 `questionGroups`로 묶고, 접는 섹션도 `<details>`로 서버에서 그려 첫 HTML에 남긴다. `OpenHashTarget`이 `#detail-*` 주소로 들어온 접힌 섹션을 연다.
 - 공급 유형·소득 구간·납부 방식·보증금 비율처럼 고르는 버튼으로 바뀌는 내용은 모두 서버에서 그리고, 고르지 않은 것은 `hidden`으로 숨겨 첫 HTML에 남긴다.
 - 분양 목록·지도·캘린더는 공고문을 정리한 상세(`brief`)가 있으면 `/housing/[slug]`를, 없으면 `/housing/sales/[id]`를 연다. 마감 뒤 경쟁 정보가 나온 공고는 청약홈 화면을 연다. 주소는 `saleNoticeHrefs`가 정한다.
