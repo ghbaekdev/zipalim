@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createAdminClient } from '@/shared/lib/supabase/createAdminClient';
 
+import { currentSido } from '../lib/currentSido';
 import { housingApplicationPeriod } from '../lib/housingApplicationPeriod';
 import { HOUSING_DETAIL_SCHEMA, type HousingDetail } from '../model/housingDetail';
 import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
@@ -24,7 +25,9 @@ export async function publishHousingDetail(
       schema_version: HOUSING_DETAIL_SCHEMA,
       result,
       organized_at: new Date().toISOString(),
-      regions: facts.regions.map(({ sido, sigungu }) => (sigungu ? `${sido}|${sigungu}` : sido)),
+      regions: facts.regions.map(({ sido, sigungu }) =>
+        [currentSido(sido), sigungu].filter(Boolean).join('|'),
+      ),
       tenure: facts.tenure,
       target_groups: facts.targetGroups,
       application_opens_at: timestamp(period.opensAt),

@@ -1,4 +1,5 @@
 import regions from '../../../data/regions.json' with { type: 'json' };
+import { currentSido } from './currentSido.ts';
 
 export const ResidenceMatch = { MATCH: 'match', DIFFERS: 'differs', MISSING: 'missing' } as const;
 export type ResidenceMatch = (typeof ResidenceMatch)[keyof typeof ResidenceMatch];
@@ -25,6 +26,15 @@ function isProvince(name: string, province: string) {
   return names.includes(name);
 }
 
+/** 합친 시·도의 옛 이름은 그 안의 일부만 가리킨다. 전남광주에서 구는 모두 옛 광주광역시다. */
+function formerDistricts(name: string, province: string) {
+  if (currentSido(name) !== province) return null;
+  const known: string[] = regions[province as keyof typeof regions] ?? [];
+  if (name === '광주광역시') return known.filter((district) => district.endsWith('구'));
+  if (name === '전라남도') return known.filter((district) => !district.endsWith('구'));
+  return null;
+}
+
 /** 한 시도에만 있는 시군구 이름인지. '광주시'는 광주광역시를 가리킬 수 있어 뺀다. */
 const isUniqueDistrict = (name: string) =>
   name !== '광주시' &&
@@ -47,7 +57,9 @@ export function matchResidence(
   // 내 시도 안에서 요구하는 시군구. 시도 전체면 null
   const districts = listed.flatMap((region) => {
     const [first, ...rest] = region.split(/[\s|]+/);
-    if (isProvince(first, province)) return [rest.join(' ') || null];
+    const former = rest.length ? null : formerDistricts(first, province);
+    if (former) return former;
+    if (isProvince(currentSido(first), province)) return [rest.join(' ') || null];
     return !rest.length && (noticeSidos.includes(province) || isUniqueDistrict(first))
       ? [first]
       : [];

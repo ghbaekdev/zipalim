@@ -31,7 +31,7 @@ import { requestTime } from '../_lib/requestTime';
 import { pageMetadata } from '../_lib/seo';
 
 const MAP_DESCRIPTION =
-  '신혼부부가 신청할 수 있는 수도권 임대와 전국 분양 공고를 지도에서 위치와 주택형별로 비교하세요.';
+  '신혼부부가 신청할 수 있는 전국 임대와 분양 공고를 지도에서 위치와 주택형별로 비교하세요.';
 
 /** 공고를 고른 주소로 공유하면 미리보기에 그 공고 이름을 보여준다. */
 export async function generateMetadata({ searchParams }: PageProps<'/map'>): Promise<Metadata> {

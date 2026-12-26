@@ -502,7 +502,7 @@ test('downloads documents only for target notices that were not checked today', 
     documentCandidates(notices, touched, now)
       .map(({ slug }) => slug)
       .sort(),
-    ['failed', 'new', 'retry', 'uncounted', 'yesterday'],
+    ['busan', 'failed', 'new', 'retry', 'uncounted', 'yesterday'],
   );
 });
 
@@ -581,7 +581,7 @@ test('a separate Myhome correction carries the original document', async (t) => 
   assert.equal((await syncDocument(notice, directory)).pdfOriginalPending, true);
 });
 
-test('checks sale notices outside the capital area after the others', () => {
+test('checks corrections first, then the notices not checked yet, in every region', () => {
   const now = new Date('2026-12-12T16:07:00+09:00');
   const notice = (slug, fields) => ({
     slug,
@@ -601,7 +601,7 @@ test('checks sale notices outside the capital area after the others', () => {
   const touched = new Set(notices.map(({ slug }) => slug));
   assert.deepEqual(
     documentCandidates(notices, touched, now).map(({ slug }) => slug),
-    ['seoul-sale', 'checked', 'busan'],
+    ['busan', 'seoul-sale', 'checked'],
   );
 });
 
@@ -637,10 +637,12 @@ test('reports how many target documents each agency provided', () => {
   assert.deepEqual(report.counts, {
     sh: { target: 2, ready: 1, linked: 0 },
     myhome: { target: 1, ready: 0, linked: 0 },
+    gh: { target: 1, ready: 0, linked: 0 },
   });
   assert.deepEqual(report.missing, [
     { slug: 'sh-2', status: 'unavailable', reason: 'HWP 공고문만 있어요.' },
     { slug: 'rent-1', status: 'failed', reason: '공식 문서 HTTP 403' },
+    { slug: 'gh-1', status: 'parsed', reason: '공고문 PDF를 찾지 못했어요.' },
   ]);
 });
 

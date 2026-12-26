@@ -91,7 +91,7 @@ export default function UsageGuideView() {
           <GuideSection
             id="guide-notices"
             title="공고 찾기"
-            summary="수도권 공공임대와 전국 분양 공고를 각각 목록으로 볼 수 있어요."
+            summary="전국 공공임대와 분양 공고를 각각 목록으로 볼 수 있어요."
             link={{ href: '/housing', label: '주택 공고 열기' }}
             steps={[
               <>

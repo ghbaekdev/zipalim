@@ -5,7 +5,6 @@ import type { SaleSnapshot } from '@/entities/sale-notices/model/types';
 
 import { currentHousingDetail } from '../../../entities/housing-notices/lib/currentHousingDetail.ts';
 import { indexHousingRecruitments } from '../../../entities/housing-notices/lib/indexHousingRecruitments.ts';
-import { isCapitalArea } from '../../../entities/housing-notices/lib/isHousingDetailTarget.ts';
 import { MyhomePdfStatus } from '../../../entities/housing-notices/model/myhomeCatalog.ts';
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
 import {
@@ -28,7 +27,6 @@ type Input = {
 
 /**
  * 한 사람의 알림을 계산할 공고 목록. 날짜와 조건 일치는 캘린더가 보여주는 값을 그대로 쓴다.
- * 캘린더에는 수도권 임대만 있으므로, 조건에 맞는 새 공고도 캘린더에서 보이는 공고로 한정한다.
  */
 export function toAlertNotices(input: Input): AlertNotice[] {
   const { catalog, household } = input;
@@ -47,7 +45,7 @@ export function toAlertNotices(input: Input): AlertNotice[] {
     savedSlugs: input.saved.map(({ notice_slug }) => currentKey(notice_slug)),
     mapHrefs: new Map(),
     now: input.now,
-    everyRegion: true,
+    everyClosed: true,
   }).flatMap((item): AlertNotice[] => {
     const shared = {
       key: item.key,
@@ -79,7 +77,7 @@ export function toAlertNotices(input: Input): AlertNotice[] {
         ...shared,
         winnersOn: null,
         announcedOn: notice.announceDate,
-        matches: hasRegions && item.matchesConditions && (!isRent || isCapitalArea(notice)),
+        matches: hasRegions && item.matchesConditions,
         datesReliable: notice.pdfStatus !== MyhomePdfStatus.CORRECTION_PENDING,
         detailReady: !isRent || Boolean(currentHousingDetail(notice, rows.get(notice.slug))),
       },

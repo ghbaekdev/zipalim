@@ -52,3 +52,14 @@ test('a district found in one province alone matches without its province', () =
   assert.equal(matchResidence(near, home('경기도'), seoul), 'missing');
   assert.equal(matchResidence(['광주시'], home('경기도', '광주시'), seoul), 'differs');
 });
+
+test('old province names point at the part of the merged province they used to be', () => {
+  const merged = '전남광주통합특별시';
+  assert.equal(matchResidence(['광주광역시'], home(merged, '북구'), [merged]), 'match');
+  assert.equal(matchResidence(['광주광역시'], home(merged, '순천시'), [merged]), 'differs');
+  assert.equal(matchResidence(['전라남도'], home(merged, '순천시'), [merged]), 'match');
+  assert.equal(matchResidence(['전라남도 순천시'], home(merged, '순천시'), []), 'match');
+  assert.equal(matchResidence(['광주광역시'], home(merged), [merged]), 'missing');
+  assert.equal(matchResidence([merged], home(merged, '북구'), []), 'match');
+  assert.equal(matchResidence(['전라북도'], home('전북특별자치도', '전주시'), []), 'match');
+});

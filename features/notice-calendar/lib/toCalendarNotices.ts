@@ -43,8 +43,8 @@ type Input = {
   /** 지도 화면에 있는 공고 키 → 지도 주소 */
   mapHrefs: ReadonlyMap<string, string>;
   now: number;
-  /** 수도권 밖 임대도 남긴다. 저장한 공고의 알림에 쓴다. */
-  everyRegion?: boolean;
+  /** 정리하지 않고 끝난 지방 임대도 남긴다. 저장한 공고의 알림에 쓴다. */
+  everyClosed?: boolean;
 };
 
 const MANWON = 10_000;
@@ -60,7 +60,8 @@ const toDate = (time: number | null) => (time === null ? null : koreanToday(time
 
 /**
  * 임대·분양 공고를 달력에 올릴 공고 목록으로 만든다.
- * 접수가 끝난 공고도 기한 없이 남기고, 접수 시작일과 마감일을 둘 다 모르는 공고만 뺀다.
+ * 접수가 끝난 공고도 기한 없이 남긴다. 접수 시작일과 마감일을 둘 다 모르는 공고와, 정리하지 않고 끝난
+ * 지방 임대는 뺀다.
  * 조건 일치와 저장 여부는 지도와 같은 식을 쓴다.
  */
 export function toCalendarNotices(input: Input): CalendarNotice[] {
@@ -109,10 +110,8 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
   const applyhomeById = new Map(snapshotNotices.map((notice) => [notice.id, notice]));
 
   const rentals = catalog.flatMap((notice): CalendarNotice[] => {
-    // 수도권 임대는 접수 상태와 상관없이 올린다.
     if (
       notice.kind !== MyhomeKind.RENT ||
-      (!input.everyRegion && !isCapitalArea(notice)) ||
       notice.duplicateOf ||
       notice.pdfStatus === MyhomePdfStatus.CANCELLED
     ) {
@@ -121,6 +120,9 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
     const facts = currentHousingDetail(notice, factRows.get(notice.slug))?.facts;
     const summary = toHousingNoticeSummary(notice, facts, now);
     if (summary.opensAt === null && summary.closesAt === null) return [];
+    const closed = summary.applicationStatus === ApplicationStatus.CLOSED;
+    // 지방 임대를 정리하기 전에 끝난 공고 수백 건은 열어도 내용이 없어 뺀다.
+    if (closed && !facts && !input.everyClosed && !isCapitalArea(notice)) return [];
     const assessment =
       household &&
       assessHousingNotice(
@@ -145,7 +147,7 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
         // 임대 목록과 같이 부적합만 뺀다.
         matchesConditions:
           Boolean(assessment) && assessment?.status !== AssessmentStatus.INELIGIBLE,
-        match: matchOf(href, summary.applicationStatus === ApplicationStatus.CLOSED),
+        match: matchOf(href, closed),
         regionLabel: null,
         saved: saved.has(notice.slug),
         mapHref: mapHrefs.get(notice.slug) ?? null,

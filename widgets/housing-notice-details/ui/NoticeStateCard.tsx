@@ -16,10 +16,6 @@ const messages: Record<
   { title: string; body?: string }
 > = {
   [NoticeState.PREPARING]: { title: '공고문을 정리하고 있어요', body: CHECK_OFFICIAL },
-  [NoticeState.NOT_COVERED]: {
-    title: '이 지역 임대 공고는 요약을 제공하지 않아요',
-    body: CHECK_OFFICIAL,
-  },
   [NoticeState.CHECK_OFFICIAL]: { title: '자세한 내용은 공식 공고문에서 확인해 주세요' },
   [NoticeState.CANCELLED]: { title: '취소된 공고예요', body: '신청을 받지 않아요.' },
   [NoticeState.CORRECTING]: {

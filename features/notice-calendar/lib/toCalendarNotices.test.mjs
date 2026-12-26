@@ -126,16 +126,22 @@ const input = ({ catalog = [], sales = [], ...fields }) => ({
 });
 const keys = (notices) => notices.map(({ key }) => key);
 
-test('수도권 임대는 마감했어도 올리고, 지방·중복·취소 임대는 뺀다', () => {
-  const closed = { ...rental, slug: 'rent-closed', startsOn: '2026-11-01', endsOn: '2026-12-01' };
+test('전국 임대를 올리고, 중복·취소와 정리하지 않고 끝난 지방 임대는 뺀다', () => {
+  const past = { startsOn: '2026-11-01', endsOn: '2026-12-01' };
+  const closed = { ...rental, slug: 'rent-closed', ...past };
   const busan = { ...rental, slug: 'busan', regions: ['부산광역시 해운대구'] };
+  const busanClosed = { ...busan, slug: 'busan-closed', ...past };
+  const busanOrganized = { ...busanClosed, slug: 'busan-organized' };
   const duplicate = { ...rental, slug: 'dup', duplicateOf: 'rent-1' };
   const cancelled = { ...rental, slug: 'cancelled', pdfStatus: 'cancelled' };
-  const result = toCalendarNotices(
-    input({ catalog: [rental, closed, busan, duplicate, cancelled] }),
-  );
-  assert.deepEqual(keys(result), ['rent-1', 'rent-closed']);
-  assert.equal(result[1].closesOn, '2026-12-01');
+  const values = input({
+    catalog: [rental, closed, busan, busanClosed, busanOrganized, duplicate, cancelled],
+    facts: [factsRow(busanOrganized, facts())],
+  });
+  const shown = ['rent-1', 'rent-closed', 'busan', 'busan-organized'];
+  assert.deepEqual(keys(toCalendarNotices(values)), shown);
+  assert.equal(toCalendarNotices(values)[1].closesOn, '2026-12-01');
+  assert.ok(keys(toCalendarNotices({ ...values, everyClosed: true })).includes('busan-closed'));
 });
 
 test('임대 날짜는 공고문에서 정리한 기간이 먼저다', () => {

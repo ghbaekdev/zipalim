@@ -12,7 +12,6 @@ import { normalizeAddress } from '../../../entities/geocoded-addresses/lib/norma
 import { assessHousingNotice } from '../../../entities/housing-notices/lib/assessHousingNotice.ts';
 import { currentHousingDetail } from '../../../entities/housing-notices/lib/currentHousingDetail.ts';
 import { listsLowestOnly } from '../../../entities/housing-notices/lib/figureText.ts';
-import { isCapitalArea } from '../../../entities/housing-notices/lib/isHousingDetailTarget.ts';
 import { isRentalListTarget } from '../../../entities/housing-notices/lib/isRentalListTarget.ts';
 import { dateCountdown } from '../../../entities/housing-notices/lib/noticeCountdown.ts';
 import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/toHousingNoticeSummary.ts';
@@ -136,11 +135,10 @@ export function toMapNotices(input: Input): MapNotice[] {
   const rentals = catalog.flatMap((notice): MapNotice[] => {
     const facts = currentFacts(notice);
     const summary = toHousingNoticeSummary(notice, facts, now);
-    // 임대 목록의 공고와, 같은 기준(수도권·중복 아님·취소 아님)에서 접수가 끝난 공고
+    // 임대 목록의 공고와, 같은 기준(중복 아님·취소 아님)에서 접수가 끝난 공고
     const closed =
       summary.applicationStatus === ApplicationStatus.CLOSED &&
       notice.kind === MyhomeKind.RENT &&
-      isCapitalArea(notice) &&
       !notice.duplicateOf &&
       notice.pdfStatus !== MyhomePdfStatus.CANCELLED;
     if (!closed && !isRentalListTarget(notice, facts, now)) return [];

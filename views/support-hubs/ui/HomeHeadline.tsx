@@ -18,9 +18,7 @@ export default function HomeHeadline({ title }: Props) {
           <Skeleton className="bg-hub-line h-8.5 w-4/5 max-w-[30rem] rounded-lg sm:h-11.5" />
         </>
       )}
-      <p className="text-hub-muted text-[0.9375rem] sm:text-[1.0625rem]">
-        수도권 임대·전국 분양 기준
-      </p>
+      <p className="text-hub-muted text-[0.9375rem] sm:text-[1.0625rem]">전국 임대·분양 기준</p>
     </header>
   );
 }

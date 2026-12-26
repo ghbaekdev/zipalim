@@ -5,21 +5,18 @@ import type { HousingDetail } from '../model/housingDetail';
 import { HousingSectionId } from '../model/housingDetail.ts';
 import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
 import { MyhomePdfStatus } from '../model/myhomeCatalog.ts';
-import { MyhomeKind } from '../model/types.ts';
 import {
   housingApplicationDates,
   housingApplicationStatus,
   lacksDeadline,
 } from './housingApplicationPeriod.ts';
-import { isCapitalArea, isHousingDetailTarget, UNDATED_DAYS } from './isHousingDetailTarget.ts';
+import { isHousingDetailTarget, UNDATED_DAYS } from './isHousingDetailTarget.ts';
 
 /** 공고 상세 화면이 어떤 모습이어야 하는지 */
 export const NoticeState = {
   ACTIVE: 'active',
   PREPARING: 'preparing',
-  /** 수도권 밖 임대라 정리하지 않는다. */
-  NOT_COVERED: 'notCovered',
-  /** 원문을 구할 수 없거나 정리할 때가 지나, 정리한다고도 하지 않는다고도 말할 수 없다. */
+  /** 원문을 구할 수 없거나 정리할 때가 지나, 정리한다고 말할 수 없다. */
   CHECK_OFFICIAL: 'checkOfficial',
   LOAD_FAILED: 'loadFailed',
   CANCELLED: 'cancelled',
@@ -92,7 +89,6 @@ export function noticeState({
   if (isLikelyClosed(notice, detail, now)) return NoticeState.LIKELY_CLOSED;
   if (loadFailed) return NoticeState.LOAD_FAILED;
   if (detail) return NoticeState.ACTIVE;
-  if (notice.kind !== MyhomeKind.SALE && !isCapitalArea(notice)) return NoticeState.NOT_COVERED;
   return isHousingDetailTarget(notice, null, now) && !withoutDocument.includes(notice.pdfStatus)
     ? NoticeState.PREPARING
     : NoticeState.CHECK_OFFICIAL;

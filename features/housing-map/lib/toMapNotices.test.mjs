@@ -351,14 +351,10 @@ test('closed notices stay on the map as 접수 종료, however long ago they clo
   ]);
 });
 
-test('closed rentals outside the capital area, duplicated or cancelled stay off the map', () => {
+test('closed rentals that are duplicated or cancelled stay off the map', () => {
   const closed = { ...rental, startsOn: '2026-09-20', endsOn: '2026-10-01' };
   const geocoded = [found(브릭스.address)];
-  for (const fields of [
-    { regions: ['부산광역시 해운대구'] },
-    { duplicateOf: 'sh-0' },
-    { pdfStatus: 'cancelled' },
-  ]) {
+  for (const fields of [{ duplicateOf: 'sh-0' }, { pdfStatus: 'cancelled' }]) {
     const notice = { ...closed, ...fields };
     assert.deepEqual(
       toMapNotices(input({ rentals: [notice], locations: [row(notice, 2, [브릭스])], geocoded })),

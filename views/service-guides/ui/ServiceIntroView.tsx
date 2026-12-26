@@ -10,7 +10,7 @@ import NoticeListSample from '@/widgets/feature-samples/ui/NoticeListSample';
 import { brand } from '@/shared/lib/brand';
 
 const noticePoints = [
-  '수도권 공공임대와 전국 민영·공공분양을 한곳에서',
+  '전국 공공임대와 민영·공공분양을 한곳에서',
   '이번 주에 마감하거나 접수를 시작하는 공고는 첫 화면에',
   '자격, 일정, 임대 조건을 공고마다 같은 순서로',
 ] as const;

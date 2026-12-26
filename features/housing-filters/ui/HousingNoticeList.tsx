@@ -286,7 +286,7 @@ export default function HousingNoticeList({
             <p className="font-semibold">
               {notices.length
                 ? '조건에 맞는 공고가 없어요.'
-                : '지금 접수 중이거나 예정인 수도권 임대 공고가 없어요.'}
+                : '지금 접수 중이거나 예정인 임대 공고가 없어요.'}
             </p>
             {filtered && (
               <Button

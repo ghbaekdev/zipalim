@@ -73,10 +73,10 @@ const build = (fields = {}) =>
     }).map((notice) => [notice.key, notice]),
   );
 
-test('keeps a saved rental outside the capital area but never matches it', () => {
+test('matches rentals in every desired region and keeps the saved ones', () => {
   const notice = build({ saved: [{ notice_slug: 'rent-2' }] }).get('rent-2');
   assert.equal(notice.saved, true);
-  assert.equal(notice.matches, false);
+  assert.equal(notice.matches, true);
   assert.equal(build().get('rent-1').matches, true);
 });
 

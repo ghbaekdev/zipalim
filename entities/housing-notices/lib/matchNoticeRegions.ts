@@ -1,10 +1,12 @@
 import regions from '../../../data/regions.json' with { type: 'json' };
+import { currentSido } from './currentSido.ts';
 
 export function matchNoticeRegions(desiredRegions: string[], noticeRegions: string[]) {
   const matched = [];
   const approximate = [];
   for (const region of noticeRegions) {
-    const [prefix, ...parts] = region.trim().split(/[\s|]+/);
+    const [written, ...parts] = region.trim().split(/[\s|]+/);
+    const prefix = currentSido(written);
     const province = Object.keys(regions).find(
       (name) => name === prefix || (prefix.length >= 2 && name.startsWith(prefix)),
     );

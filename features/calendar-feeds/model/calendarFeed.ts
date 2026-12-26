@@ -53,7 +53,7 @@ export async function calendarFeed(
       savedSlugs: saved.map(({ notice_slug }) => currentKey(notice_slug)),
       mapHrefs: new Map(),
       now: input.now,
-      everyRegion: true,
+      everyClosed: true,
     });
     const events = feedEvents(notices, input.origin);
     return { status: 'ok', body: toICalendar({ name: CALENDAR_NAME, events, now: input.now }) };
