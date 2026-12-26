@@ -12,6 +12,6 @@ export function isHomeFinderTarget({
 }: Pick<HousingDetail, 'facts' | 'locations'>): boolean {
   if (facts.tenure === HousingTenure.SALE || !locations || locations.length < MIN_LOCATIONS)
     return false;
-  const basis = priceBasis(facts.tenure);
+  const basis = priceBasis(facts);
   return locations.some(({ units }) => units.some((unit) => homePrice(unit, basis) !== null));
 }

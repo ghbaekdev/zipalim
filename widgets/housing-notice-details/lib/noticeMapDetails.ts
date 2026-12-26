@@ -79,7 +79,7 @@ function firstGroup(
   household: HouseholdProfile | null,
   asOf: string,
 ): MapGroup | null {
-  const basis = priceBasis(facts.tenure);
+  const basis = priceBasis(facts);
   const plan = finderPlan(
     toFinderHomes(places, []),
     facts.targetGroups,

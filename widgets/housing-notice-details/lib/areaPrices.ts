@@ -12,6 +12,7 @@ import {
 } from '../../../entities/housing-notices/lib/figureText.ts';
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { totalUnits } from '../../../entities/housing-notices/lib/mergeTieredUnits.ts';
+import { pricedTenure } from '../../../entities/housing-notices/lib/pricedTenure.ts';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
 import { isHomeFinderTarget } from '../../../features/home-finder/lib/isHomeFinderTarget.ts';
 
@@ -52,7 +53,8 @@ export type PriceTable =
 
 /** 상세의 면적별 금액. 집 찾기가 나오는 공고와 단지·금액이 없는 공고는 null */
 export function areaPrices(detail: HousingDetail, places: NoticePlace[]): PriceTable {
-  const { tenure, recruitUnits, conversion } = detail.facts;
+  const { recruitUnits, conversion } = detail.facts;
+  const tenure = pricedTenure(detail.facts);
   const units = places.flatMap((place) => place.units);
   const hasPrice = units.some((unit) =>
     tenure === HousingTenure.SALE
@@ -182,7 +184,8 @@ function listHomes(
   facts: HousingDetail['facts'],
   lowestOnly: boolean,
 ): ListedHome[] | null {
-  const { tenure, recruitUnits, conversion } = facts;
+  const { recruitUnits, conversion } = facts;
+  const tenure = pricedTenure(facts);
   if (!recruitUnits || recruitUnits > MAX_LISTED_HOMES) return null;
   if (totalUnits(places, recruitUnits) !== recruitUnits) return null;
   const isSale = tenure === HousingTenure.SALE;

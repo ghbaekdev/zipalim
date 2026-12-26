@@ -72,12 +72,13 @@ export function pinLabel(notice: PricedNotice, place: MapPlace, types: string[] 
     if (sale) return `분양 ${sale.text}`;
   } else {
     const deposit = lowest(units, 'depositKrw');
-    if (notice.tenure === HousingTenure.JEONSE && deposit) return `전세 ${deposit.text}`;
+    // 전세형도 월세를 받으면 보증금과 월세를 함께 적는다.
     const pair = rentPair(units);
     if (pair && pair.monthlyRentKrw > 0) {
       const { depositKrw, monthlyRentKrw, more } = pair;
       return `${shortKrw(depositKrw)}/${shortKrw(monthlyRentKrw)}${more ? '~' : ''}`;
     }
+    if (notice.tenure === HousingTenure.JEONSE && deposit) return `전세 ${deposit.text}`;
     // 보증금이나 월세를 모르면 짝을 만들지 않고 아는 값의 이름을 적는다.
     if (deposit) return `보증금 ${deposit.text}`;
     const rents = units.flatMap(({ monthlyRentKrw }) => monthlyRentKrw || []);
@@ -93,8 +94,7 @@ export function pinName(notice: PricedNotice, place: MapPlace, types: string[] |
   const sale = notice.kind === MyhomeKind.SALE;
   const tenure = sale ? HousingTenure.SALE : notice.tenure;
   const count = unitCount(units);
-  const rent =
-    tenure === HousingTenure.SALE || tenure === HousingTenure.JEONSE ? null : rentPair(units);
+  const rent = tenure === HousingTenure.SALE ? null : rentPair(units);
   const pair = rent && rent.monthlyRentKrw > 0 ? rent : null;
   return [
     place.name || place.address,

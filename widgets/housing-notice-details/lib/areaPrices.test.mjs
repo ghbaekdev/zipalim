@@ -120,6 +120,13 @@ test('분양에서 가장 비싼 집보다 공고의 최고가가 높으면 최�
   assert.deepEqual(rowsUpTo(null), exact);
 });
 
+test('월세를 받는 전세형은 보증금과 월세로 적는다', () => {
+  const costs = { monthlyRentMinKrw: 273_310 };
+  const rented = unit({ depositKrw: 49_004_000, monthlyRentKrw: 273_310 });
+  const [row] = prices([place([rented])], { tenure: '전세', costs }).rows;
+  assert.deepEqual([row.price, row.rent], ['보증금 4,900만 4,000원', '월 27만 3,310원']);
+});
+
 test('월세 0은 없음, 전세는 월세를 적지 않고, 모르는 금액은 0으로 보지 않는다', () => {
   const [free] = prices([place([unit({ monthlyRentKrw: 0 })])]).rows;
   assert.equal(free.rent, '월세 없음');

@@ -13,11 +13,11 @@ import { toFinderHomes } from './toFinderHomes.ts';
  * '대학생·청년'처럼 묶은 이름이 있어 유형을 나누지 않아도 유형 이름의 계층이 서로 다르다.
  */
 export function isSplitBySupply(
-  { targetGroups, tenure }: Pick<HousingFacts, 'targetGroups' | 'tenure'>,
+  facts: Pick<HousingFacts, 'targetGroups' | 'tenure' | 'costs'>,
   places: HousingLocation[],
 ) {
   const homes = toFinderHomes(mergeTieredUnits(places), []);
-  const { mode } = finderPlan(homes, targetGroups, priceBasis(tenure));
+  const { mode } = finderPlan(homes, facts.targetGroups, priceBasis(facts));
   if (mode === FinderMode.SUPPLY) return true;
   const classes = homes.flatMap(supplyNames).map((name) => labelClasses(name).join());
   return new Set(classes).size > 1;

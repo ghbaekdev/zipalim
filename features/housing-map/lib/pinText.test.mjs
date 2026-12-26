@@ -33,6 +33,20 @@ test('a pin shows the deposit with the rent, the jeonse deposit or the sale pric
   assert.equal(pinLabel(sale, place([unit({ salePriceKrw: 510_000_000 })]), null), '분양 5.1억');
 });
 
+test('a jeonse-type home that also charges rent shows both amounts', () => {
+  const units = [
+    unit({ depositKrw: 49_004_000, monthlyRentKrw: 273_310, count: 1 }),
+    unit({ depositKrw: 49_004_000, monthlyRentKrw: 350_660, count: 1 }),
+  ];
+  assert.equal(pinLabel(jeonse, place(units), null), '4,900만/27만~');
+  assert.equal(
+    pinName(jeonse, place([units[0]]), null),
+    '마포더클래시, 보증금 4,900만 4,000원 · 월세 27만 3,310원, 1호',
+  );
+  const free = unit({ depositKrw: 324_000_000, monthlyRentKrw: 0 });
+  assert.equal(pinLabel(jeonse, place([free]), null), '전세 3.2억');
+});
+
 test('an Applyhome sale shows the lowest price of the notice, not the highest of a type', () => {
   const applyhome = { ...sale, minSalePriceKrw: 522_000_000 };
   const units = [unit({ salePriceKrw: 590_000_000, count: 154 })];

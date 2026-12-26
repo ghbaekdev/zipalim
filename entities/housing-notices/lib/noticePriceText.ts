@@ -32,9 +32,9 @@ export function noticePriceText(
   const isFree = rents.some((amount) => amount !== null)
     ? rents.includes(0)
     : costs.monthlyRentMinKrw === 0;
-  const parts = [
-    deposit && `${tenure === HousingTenure.JEONSE ? '전세' : '보증금'} ${deposit}`,
-    rent && !isFree && `월 ${rent}`,
-  ];
+  const paysRent = rent !== null && !isFree;
+  // 전세형인데 월세도 받는 집은 전세라고 적지 않는다.
+  const isJeonse = tenure === HousingTenure.JEONSE && !paysRent;
+  const parts = [deposit && `${isJeonse ? '전세' : '보증금'} ${deposit}`, paysRent && `월 ${rent}`];
   return parts.filter(Boolean).join(' · ') || null;
 }

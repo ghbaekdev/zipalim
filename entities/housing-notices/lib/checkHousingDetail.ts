@@ -462,7 +462,10 @@ export function checkHousingDetail(
           fail(`${unitWhere}.salePriceKrw`, '분양이 아닌 공고에는 분양가가 없어요.');
         // 지어내게 하지 않도록 경고만 한다. 지도는 전세 공고의 빈 월세를 0으로 읽는다.
         if (tenure === HousingTenure.JEONSE && unit.monthlyRentKrw === null)
-          warn(`${unitWhere}.monthlyRentKrw`, '전세는 월세를 0으로 적어요.');
+          warn(
+            `${unitWhere}.monthlyRentKrw`,
+            '월세가 없는 전세면 0으로, 월세도 받는 전세형이면 원문 금액으로 적어요.',
+          );
         if (typeof unit.count === 'number') {
           total += unit.count;
           counted = true;

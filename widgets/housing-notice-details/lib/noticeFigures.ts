@@ -18,6 +18,7 @@ import {
 } from '../../../entities/housing-notices/lib/figureText.ts';
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { totalUnits } from '../../../entities/housing-notices/lib/mergeTieredUnits.ts';
+import { pricedTenure } from '../../../entities/housing-notices/lib/pricedTenure.ts';
 import {
   HomeSelection,
   HousingTenure,
@@ -50,7 +51,7 @@ export function noticeFigures(
     ]);
   const units = places.flatMap((place) => place.units);
   const isSale = tenure === HousingTenure.SALE;
-  const labels = rentLabels(tenure, places, depositOptions);
+  const labels = rentLabels(pricedTenure(facts), places, depositOptions);
   const prices = isSale
     ? [
         {

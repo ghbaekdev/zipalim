@@ -1,5 +1,6 @@
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import type { PriceTierAmount } from '../../../entities/housing-notices/lib/mergeTieredUnits';
+import { pricedTenure } from '../../../entities/housing-notices/lib/pricedTenure.ts';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
 import type { AreaLimit } from '../../../entities/housing-notices/model/housingNotice';
 
@@ -29,8 +30,8 @@ export type FinderHome = {
   supplies: { type: string; count: number | null }[];
 };
 
-export const priceBasis = (tenure: HousingTenure): PriceBasis =>
-  tenure === HousingTenure.JEONSE ? PriceBasis.DEPOSIT : PriceBasis.RENT;
+export const priceBasis = (facts: Parameters<typeof pricedTenure>[0]): PriceBasis =>
+  pricedTenure(facts) === HousingTenure.JEONSE ? PriceBasis.DEPOSIT : PriceBasis.RENT;
 
 /** 금액으로 거르고 그래프를 그릴 때 보는 값. 구간이 없는 집은 tiers를 비우거나 뺀다. */
 export type PricedHome = Pick<FinderHome, 'depositKrw' | 'monthlyRentKrw'> &

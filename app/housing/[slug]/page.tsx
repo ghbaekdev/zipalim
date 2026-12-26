@@ -862,7 +862,7 @@ const getFinderPlan = cache(async function getFinderPlan(
   return finderPlan(
     toFinderHomes(placesOf(detail), await getFinderAddresses()),
     detail.facts.targetGroups,
-    priceBasis(detail.facts.tenure),
+    priceBasis(detail.facts),
     hasIncome,
   );
 });
@@ -900,7 +900,7 @@ async function viewerGroupFigures(
   profile: HouseholdProfile | null,
 ) {
   const { plan, group } = await viewerPlan(input, profile);
-  return group && groupFigures(group, plan.homes, priceBasis(input.detail.facts.tenure));
+  return group && groupFigures(group, plan.homes, priceBasis(input.detail.facts));
 }
 
 type NoticeRentOpeningProps = Pick<NoticeFiguresProps, 'notice' | 'detail' | 'now'> & {
@@ -976,7 +976,7 @@ async function NoticeHomeFinder({ profile, ...input }: NoticeHomeFinderProps) {
       // 조건을 고치고 돌아오면 처음 고른 유형과 금액부터 다시 보여준다.
       key={`${mineId}:${hasIncome}:${mineTier?.supplyType}`}
       plan={plan}
-      basis={priceBasis(detail.facts.tenure)}
+      basis={priceBasis(detail.facts)}
       mineId={mineId}
       tiers={priceTiersOf(detail)}
       mineTier={mineTier}
