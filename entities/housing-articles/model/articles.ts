@@ -29,6 +29,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '부부 소득을 더하는 법과 유형별 한도',
     topic: '누가 신청할 수 있나요',
     group: ArticleGroup.QUESTION,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
@@ -38,6 +39,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '청년과 신혼부부가 다른 까닭, 부모님과 사는 경우',
     topic: '누가 신청할 수 있나요',
     group: ArticleGroup.QUESTION,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
@@ -47,6 +49,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '유형별 자격과 뽑는 순서',
     topic: '누가 신청할 수 있나요',
     group: ArticleGroup.QUESTION,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
@@ -96,6 +99,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '행복주택의 자격, 임대료, 거주 기간',
     topic: '행복주택',
     group: ArticleGroup.KIND,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
@@ -105,6 +109,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '월세형과 전세형 매입임대의 차이',
     topic: '매입임대',
     group: ArticleGroup.KIND,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
