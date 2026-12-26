@@ -29,10 +29,12 @@ function unitMatches(unit: MapUnit, filters: MapFilters) {
     if (areaMax !== null && area > areaMax) return false;
   }
   if (priceMin !== null || priceMax !== null) {
-    const price = unit.salePriceKrw;
-    if (price === null) return false;
-    if (priceMin !== null && price < priceMin) return false;
-    if (priceMax !== null && price > priceMax) return false;
+    // 층마다 분양가가 달라, 최저가와 최고가 사이가 고른 구간과 겹치면 맞는 집이다.
+    const lowest = unit.minSalePriceKrw ?? unit.salePriceKrw;
+    const highest = unit.salePriceKrw ?? lowest;
+    if (lowest === null || highest === null) return false;
+    if (priceMin !== null && highest < priceMin) return false;
+    if (priceMax !== null && lowest > priceMax) return false;
   }
   return true;
 }

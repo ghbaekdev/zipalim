@@ -569,3 +569,48 @@ test('a sale with a match drops the region label', () => {
   assert.deepEqual(n.match, match);
   assert.equal(n.regionLabel, null);
 });
+
+const twoTypes = {
+  ...applyhome,
+  catalogSlugs: [catalogSale.slug],
+  houseTypes: [
+    { ...applyhome.houseTypes[0], name: '084.9543A', topPriceManwon: 55_200 },
+    { ...applyhome.houseTypes[0], name: '93.6377T', topPriceManwon: 53_200 },
+  ],
+};
+const lowestOf = (units, salePriceMinKrw) =>
+  toMapNotices(
+    input({
+      catalog: [catalogSale],
+      sales: [twoTypes],
+      locations: units ? [row(catalogSale, 2, [{ ...브릭스, units }])] : [],
+      briefs: [
+        {
+          notice_slug: catalogSale.slug,
+          document_version: housingDocumentVersion(catalogSale),
+          min_sale_price_krw: salePriceMinKrw,
+        },
+      ],
+      geocoded: [found(applyhome.address)],
+    }),
+  )[0].places[0].units.map(({ minSalePriceKrw }) => minSalePriceKrw);
+const priceOf = (houseType, salePriceKrw) => ({ ...브릭스.units[0], houseType, salePriceKrw });
+
+test('an Applyhome house type takes its lowest price from the organized detail', () => {
+  assert.deepEqual(
+    lowestOf(
+      [priceOf('84A', 494_005_000), priceOf('84A-1', 482_005_000), priceOf('93T', 532_000_000)],
+      482_005_000,
+    ),
+    [482_005_000, 532_000_000],
+  );
+});
+
+test('a lowest price no house type explains goes to the type with the lowest top price', () => {
+  assert.deepEqual(lowestOf(null, 482_000_000), [undefined, 482_000_000]);
+  assert.deepEqual(lowestOf([priceOf('특이한 이름', 482_000_000)], 482_000_000), [
+    undefined,
+    482_000_000,
+  ]);
+  assert.deepEqual(lowestOf(null, null), [undefined, undefined]);
+});

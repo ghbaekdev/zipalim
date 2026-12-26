@@ -24,7 +24,10 @@ export type MapUnit = {
   count: number | null;
   depositKrw: number | null;
   monthlyRentKrw: number | null;
+  /** 청약홈 분양은 주택형의 최고가 */
   salePriceKrw: number | null;
+  /** 청약홈 주택형의 최저가. 공고문을 정리해 알 때만 있다. */
+  minSalePriceKrw?: number;
 };
 
 export type MapPlace = {
