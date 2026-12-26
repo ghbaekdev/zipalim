@@ -1,3 +1,4 @@
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
@@ -5,6 +6,7 @@ import type { ReactNode } from 'react';
 import CalendarSample from '@/widgets/feature-samples/ui/CalendarSample';
 import ConditionMatchSample from '@/widgets/feature-samples/ui/ConditionMatchSample';
 import MapSample from '@/widgets/feature-samples/ui/MapSample';
+import NoticeDetailSample from '@/widgets/feature-samples/ui/NoticeDetailSample';
 import NoticeListSample from '@/widgets/feature-samples/ui/NoticeListSample';
 
 import InstallGuide from '@/features/push-alerts/ui/InstallGuide';
@@ -17,6 +19,7 @@ import PageToc from '@/shared/ui/PageToc';
 
 const toc = [
   { id: 'guide-notices', label: '공고 찾기' },
+  { id: 'guide-detail', label: '공고 상세 보기' },
   { id: 'guide-conditions', label: '내 조건 등록하기' },
   { id: 'guide-map', label: '지도로 보기' },
   { id: 'guide-calendar', label: '캘린더로 보기' },
@@ -36,7 +39,7 @@ const questions = [
     answer: '없어요. 모든 기능을 무료로 쓸 수 있고, 화면에 광고가 표시될 수 있어요.',
   },
   {
-    question: '‘적합’이 나오면 신청 자격이 확정된 건가요?',
+    question: '‘적합’이나 ‘신청할 수 있어 보여요’가 나오면 자격이 확정된 건가요?',
     answer:
       '아니요. 입력한 조건과 공고에 적힌 요건을 미리 비교한 참고 결과예요. 최종 자격은 공급기관이 심사해 결정해요.',
   },
@@ -70,23 +73,63 @@ export default function UsageGuideView() {
             </p>
           </header>
 
+          <nav aria-label="이용 가이드 바로가기" className="hub-card p-3 lg:hidden">
+            <ul className="grid grid-cols-2 gap-x-2">
+              {toc.map(({ id, label }) => (
+                <li key={id}>
+                  <a
+                    href={`#${id}`}
+                    className="text-hub-blue-ink hover:bg-hub-card-hover flex min-h-11 items-center rounded-xl px-3 text-[0.9375rem] font-semibold -outline-offset-2!"
+                  >
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
           <GuideSection
             id="guide-notices"
             title="공고 찾기"
             summary="수도권 공공임대와 전국 분양 공고를 각각 목록으로 볼 수 있어요."
+            link={{ href: '/housing', label: '주택 공고 열기' }}
             steps={[
               <>
-                <GuideLink href="/housing">주택 공고</GuideLink>에서 <b>임대</b>와 <b>분양</b>{' '}
-                가운데 보고 싶은 탭을 골라요.
+                <b>주택 공고</b>에서 <b>임대</b>와 <b>분양</b> 가운데 보고 싶은 탭을 골라요.
               </>,
               <>지역, 접수 상태 같은 필터로 좁히거나 공고명으로 검색해요.</>,
               <>
                 마감이 가까운 공고부터 보려면 정렬을 <b>마감임박순</b>으로 바꿔요.
               </>,
-              <>공고를 열어 자격과 일정을 확인하고, 공식 공고로 이동해 신청해요.</>,
+              <>마음에 드는 공고를 누르면 상세가 열려요.</>,
             ]}
           >
             <NoticeListSample />
+          </GuideSection>
+
+          <GuideSection
+            id="guide-detail"
+            title="공고 상세 보기"
+            summary="긴 공고문을 신청할 때 궁금한 순서로 정리했어요."
+            steps={[
+              <>맨 위에서 신청 기간과 금액, 면적, 모집 규모를 확인해요.</>,
+              <>
+                <b>AI 요약</b>으로 핵심을 먼저 읽어요. 쪽 번호가 있으면 눌러서 공고문 원문을 볼 수
+                있어요.
+              </>,
+              <>
+                <b>내게 맞는 집 찾기</b>가 있는 공고에서는 예산, 면적, 지역으로 집을 골라 볼 수
+                있어요.
+              </>,
+              <>자격 기준, 집과 금액, 일정, 서류를 차례로 확인해요.</>,
+              <>신청은 공식 공고로 이동해 안내된 접수처에서 해요.</>,
+            ]}
+          >
+            <NoticeDetailSample />
+            <p className="text-hub-muted mt-4 leading-relaxed">
+              공고마다 나오는 항목이 달라요. 아직 정리하지 않은 공고는 기본 정보와 공식 공고 링크만
+              보일 수 있어요.
+            </p>
           </GuideSection>
 
           <GuideSection
@@ -95,8 +138,8 @@ export default function UsageGuideView() {
             summary="공고마다 다른 소득·자산·무주택 요건을 우리 집 조건과 미리 비교해 볼 수 있어요."
             steps={[
               <>
-                임대 목록이나 공고 상세의 <b>조건 입력</b>에서 희망 지역, 혼인·자녀, 주택 소유,
-                소득, 자산을 입력해요. 아는 것만 먼저 입력해도 돼요.
+                임대 목록의 <b>조건 입력</b>이나 공고 상세의 <b>내 조건과 비교</b>에서 희망 지역,
+                혼인·자녀, 주택 소유, 소득, 자산을 입력해요. 아는 것만 먼저 입력해도 돼요.
               </>,
               <>
                 로그인하지 않으면 조건이 이 브라우저에만 담겨요. 카카오나 네이버로 로그인하면 계정에
@@ -106,12 +149,15 @@ export default function UsageGuideView() {
                 임대 목록에서 <b>내 조건에 맞는 공고만</b>을 켜면 요건이 맞지 않는 공고를 숨겨요.
               </>,
               <>
-                공고 상세의 <b>내 조건과 비교</b>에서 요건별 결과와 이유를 확인해요.
+                공고 상세에서는 <b>맞지 않는 조건</b>, <b>확인이 필요한 조건</b>, <b>맞는 조건</b>
+                으로 나눠 이유까지 보여줘요.
               </>,
+              <>소득에 따라 금액이 다른 공고는 입력한 소득에 맞는 금액을 먼저 보여줘요.</>,
             ]}
           >
             <ConditionMatchSample stacked />
-            <dl className="[&_dd]:text-hub-muted mt-6 grid gap-2 leading-relaxed [&_dt]:font-semibold [&>div]:grid [&>div]:grid-cols-[5rem_1fr] [&>div]:gap-3">
+            <h3 className="mt-6 font-bold">임대 목록의 결과 표시</h3>
+            <dl className="[&_dd]:text-hub-muted mt-3 grid gap-2 leading-relaxed [&_dt]:font-semibold [&>div]:grid [&>div]:grid-cols-[5rem_1fr] [&>div]:gap-3">
               <div>
                 <dt>
                   <Badge tone="blue">{AssessmentStatus.ELIGIBLE}</Badge>
@@ -126,16 +172,15 @@ export default function UsageGuideView() {
               </div>
               <div>
                 <dt>
-                  <Badge className="bg-hub-urgent-surface text-hub-urgent-ink">
-                    {AssessmentStatus.INELIGIBLE}
-                  </Badge>
+                  <Badge>{AssessmentStatus.INELIGIBLE}</Badge>
                 </dt>
                 <dd>맞지 않는 요건이 하나 이상 있어요.</dd>
               </div>
             </dl>
             <p className="text-hub-muted mt-4 leading-relaxed">
-              분양 공고는 자격을 비교하지 않고, 희망 지역과 거주 지역에 해당하는 공고인지만
-              표시해요.
+              분양 공고도 공고문을 정리한 상세가 있으면 자격을 비교하고, 특별공급·일반공급처럼
+              유형이 나뉘면 유형마다 결과를 보여줘요. 정리한 상세가 없는 분양 공고는 희망 지역과
+              거주 지역에 해당하는지만 표시해요.
             </p>
           </GuideSection>
 
@@ -143,9 +188,10 @@ export default function UsageGuideView() {
             id="guide-map"
             title="지도로 보기"
             summary="살고 싶은 동네를 중심으로 공고를 찾을 때 써요."
+            link={{ href: '/map', label: '주택 지도 열기' }}
             steps={[
               <>
-                <GuideLink href="/map">주택 지도</GuideLink>를 열고 찾는 동네로 지도를 옮겨요.
+                <b>주택 지도</b>를 열고 찾는 동네로 지도를 옮겨요.
               </>,
               <>
                 핀의 1억/41만은 보증금 1억원에 월세 41만원이라는 뜻이에요. 전세와 분양은 앞에 이름이
@@ -157,6 +203,10 @@ export default function UsageGuideView() {
                 주택형별 금액을 볼 수 있어요.
               </>,
               <>지역으로 좁히고, 필터에서 거래 유형, 접수 상태, 면적, 분양가를 고를 수 있어요.</>,
+              <>
+                조건을 입력했다면 <b>내 조건</b>을 켜서 맞지 않는 공고를 숨겨요. 공고를 누르면 비교
+                결과도 한 줄로 나와요.
+              </>,
             ]}
           >
             <MapSample />
@@ -170,10 +220,10 @@ export default function UsageGuideView() {
             id="guide-calendar"
             title="캘린더로 보기"
             summary="지금 신청할 수 있는 공고와 앞으로의 일정을 날짜순으로 볼 때 써요."
+            link={{ href: '/calendar', label: '캘린더 열기' }}
             steps={[
               <>
-                <GuideLink href="/calendar">캘린더</GuideLink>를 열면 오늘 접수 중인 공고가 마감이
-                빠른 순으로 나와요.
+                <b>캘린더</b>를 열면 오늘 접수 중인 공고가 마감이 빠른 순으로 나와요.
               </>,
               <>아래로 내리면 앞으로 시작하는 공고가 날짜별로 이어져요.</>,
               <>
@@ -181,6 +231,10 @@ export default function UsageGuideView() {
               </>,
               <>
                 <b>관심 공고</b>나 <b>내 조건</b>을 켜서 필요한 일정만 남겨요.
+              </>,
+              <>
+                로그인하고 <b>내 캘린더에 연결</b>을 누르면 관심 공고의 접수·발표·계약 일정을 애플
+                캘린더나 구글 캘린더에서도 볼 수 있어요.
               </>,
             ]}
           >
@@ -192,7 +246,7 @@ export default function UsageGuideView() {
             title="관심 공고 저장하기"
             summary="다시 볼 공고를 저장해 두면 마이페이지에서 모아 볼 수 있어요."
             steps={[
-              <>임대 목록이나 임대·분양 공고 상세에서 책갈피 버튼을 눌러요.</>,
+              <>임대 목록, 공고 상세, 주택 지도에서 책갈피 버튼을 눌러요. 로그인이 필요해요.</>,
               <>
                 마이페이지의 <b>관심 공고</b>에서 접수 상태와 공고문이 바뀌었는지 확인해요.
               </>,
@@ -224,14 +278,20 @@ export default function UsageGuideView() {
             <h2 id="guide-faq-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
               자주 묻는 질문
             </h2>
-            <dl className="divide-hub-canvas mt-3 divide-y">
+            <div className="divide-hub-canvas mt-3 divide-y">
               {questions.map(({ question, answer }) => (
-                <div key={question} className="py-5">
-                  <dt className="text-[1.0625rem] font-semibold">{question}</dt>
-                  <dd className="text-hub-muted mt-2 leading-relaxed">{answer}</dd>
-                </div>
+                <details key={question} className="group">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-3 [&::-webkit-details-marker]:hidden">
+                    <h3 className="text-[1.0625rem] leading-snug font-semibold">{question}</h3>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="text-hub-subtle size-5 shrink-0 group-open:rotate-180 motion-safe:transition-transform"
+                    />
+                  </summary>
+                  <p className="text-hub-muted pb-5 leading-relaxed">{answer}</p>
+                </details>
               ))}
-            </dl>
+            </div>
             <p className="text-hub-muted mt-5 leading-relaxed">
               더 궁금한 점은 <GuideLink href="/contact">문의하기</GuideLink>로 보내 주세요. 개인정보
               처리 내용은 <GuideLink href="/privacy">개인정보처리방침</GuideLink>에 있어요.
@@ -265,10 +325,12 @@ type GuideSectionProps = {
   title: string;
   summary: string;
   steps: ReactNode[];
+  /** 설명한 화면을 여는 링크 */
+  link?: { href: string; label: string };
   children?: ReactNode;
 };
 
-function GuideSection({ id, title, summary, steps, children }: GuideSectionProps) {
+function GuideSection({ id, title, summary, steps, link, children }: GuideSectionProps) {
   return (
     <section
       id={id}
@@ -289,7 +351,16 @@ function GuideSection({ id, title, summary, steps, children }: GuideSectionProps
           </li>
         ))}
       </ol>
-      {children && <div className="mt-6">{children}</div>}
+      {children && <div className="mt-6 empty:hidden">{children}</div>}
+      {link && (
+        <Link
+          href={link.href}
+          className="bg-hub-filter-blue-surface text-hub-blue-ink hover:bg-hub-filter-blue-hover mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-[0.875rem] px-5 font-bold motion-safe:transition-colors max-sm:w-full"
+        >
+          {link.label}
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+      )}
     </section>
   );
 }
