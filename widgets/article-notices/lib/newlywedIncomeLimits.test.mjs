@@ -58,3 +58,13 @@ test('a tier shared by both kinds of couples counts for both', () => {
     limits([6452897, 8799405], [7626151, 8799405]),
   );
 });
+
+test('a tier that only scores points is not a limit', () => {
+  assert.deepEqual(limitsOf('sale-1535'), limits([7533763, 9793892], [9040516, 15067526]));
+});
+
+test('a notice is left out when its dual income limit is not certain', () => {
+  // 맞벌이 금액이 괄호 안에만 있거나(sale-1536), 가산 구간에 섞여 있다(rent-21628).
+  assert.equal(limitsOf('sale-1536'), null);
+  assert.equal(limitsOf('rent-21628'), null);
+});

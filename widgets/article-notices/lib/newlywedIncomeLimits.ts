@@ -56,6 +56,13 @@ function rangeOf(tiers: IncomeTier[]): LimitRange | null {
   return amounts.length ? { min: Math.min(...amounts), max: Math.max(...amounts) } : null;
 }
 
+const isUnclearAddition = (label: string) =>
+  label.includes('가산') && !/자녀|출산|출생/.test(label);
+
+/** '신혼부부·맞벌이 신혼부부 3순위'처럼 맞벌이가 아닌 신혼부부도 함께 적은 구간 */
+const joinsOneIncome = (label: string) =>
+  joinsOtherGroup(label) && label.replace(/맞벌이\s*(?:예비)?신혼부부/g, '').includes('신혼');
+
 /**
  * 자녀 없는 신혼부부(2인 가구)의 소득 한도. 한 사람만 소득이 있을 때와 맞벌이를 모두 알아야 돌려준다.
  * 구간 이름으로 맞벌이인지 알 수 없는 공고처럼 확실하지 않으면 null이다.
@@ -73,10 +80,17 @@ export function newlywedIncomeLimits(
   );
   if (hasNoRule) return NO_INCOME_LIMIT;
 
-  const plain = tiers.filter(
-    (tier) => limitOf(tier) !== undefined && !hasOtherCondition(tier.label),
+  // 배점표의 구간은 점수를 매기는 기준이지 신청할 수 있는 한도가 아니다.
+  const limits = tiers.filter(
+    (tier) => limitOf(tier) !== undefined && !tier.label.includes('배점'),
   );
-  const single = rangeOf(plain.filter(({ label }) => !isDualTier(label) || joinsOtherGroup(label)));
+  // '맞벌이 신혼부부·예비신혼부부 가산 130%'는 맞벌이 한도인지 가산 조건인지 이름으로 알 수 없다.
+  if (limits.some(({ label }) => isDualTier(label) && isUnclearAddition(label))) return null;
+
+  const plain = limits.filter(({ label }) => !hasOtherCondition(label));
+  const single = rangeOf(plain.filter(({ label }) => !isDualTier(label) || joinsOneIncome(label)));
   const dual = rangeOf(plain.filter(({ label }) => isDualTier(label)));
-  return single && dual ? { single, dual } : null;
+  // 맞벌이 한도는 외벌이보다 낮을 수 없다. 낮으면 구간 이름을 잘못 읽은 것이다.
+  if (!single || !dual || dual.min < single.min || dual.max < single.max) return null;
+  return { single, dual };
 }
