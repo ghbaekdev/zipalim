@@ -374,7 +374,7 @@ export default function HouseholdProfileForm({
             )}
           </div>
           {state?.error && (
-            <p role="alert" className="px-1 text-sm text-red-700">
+            <p role="alert" className="text-hub-danger px-1 text-sm">
               {state.error}
             </p>
           )}

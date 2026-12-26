@@ -66,13 +66,13 @@ export default function BenefitResults({ candidates, context, scope, asOf }: Pro
         ) : (
           <BenefitAssessmentDetails assessment={assessment} />
         )}
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+        <div className="-mb-3 flex flex-wrap items-center gap-x-4 text-sm">
           {source && (
             <a
               href={source}
               target="_blank"
               rel="noreferrer"
-              className="text-hub-blue-ink font-bold hover:underline"
+              className="text-hub-blue-ink flex min-h-11 items-center font-bold hover:underline"
             >
               공식 안내
             </a>
@@ -83,7 +83,7 @@ export default function BenefitResults({ candidates, context, scope, asOf }: Pro
                 href={rule.supportingUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-hub-muted underline underline-offset-4"
+                className="text-hub-muted flex min-h-11 items-center underline underline-offset-4"
               >
                 추가 근거
               </a>

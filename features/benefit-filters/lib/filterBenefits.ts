@@ -1,11 +1,11 @@
 import { audienceRelevance } from '../../../entities/benefits/lib/benefitAudience.ts';
-import type { Benefit, BenefitCategory } from '../../../entities/benefits/model/types';
+import type { BenefitCategory, BenefitSummary } from '../../../entities/benefits/model/types';
 import { BenefitRelevance } from '../../../entities/benefits/model/types.ts';
 import type { BenefitFilters } from '../model/types';
 import { MarriageFilter } from '../model/types.ts';
 
 /** 시·군·구별 자체 사업 수. 키는 `시도|시군구` */
-export function countLocalBenefits(benefits: Benefit[]) {
+export function countLocalBenefits(benefits: BenefitSummary[]) {
   const localCount: Record<string, number> = {};
   for (const benefit of benefits) {
     if (
@@ -21,7 +21,7 @@ export function countLocalBenefits(benefits: Benefit[]) {
 }
 
 /** 지원 분야를 빼고 걸렀을 때 남는 혜택 */
-function matchBenefits(benefits: Benefit[], filters: BenefitFilters, query: string) {
+function matchBenefits(benefits: BenefitSummary[], filters: BenefitFilters, query: string) {
   const { audience, sido, sigungu, status, ownsHome, includeBroad, hideStale } = filters;
   const y = filters.years === '' ? null : Number(filters.years);
   const a = filters.age === '' ? null : Number(filters.age);
@@ -58,7 +58,7 @@ function matchBenefits(benefits: Benefit[], filters: BenefitFilters, query: stri
  * 조건에 맞는 혜택(최대 금액 큰 순)과 지원 분야별 건수.
  * 분야 건수는 분야 선택 전 결과로 세고, 고른 분야는 건수가 0이어도 선택지에 남긴다.
  */
-export function filterBenefits(benefits: Benefit[], filters: BenefitFilters, query: string) {
+export function filterBenefits(benefits: BenefitSummary[], filters: BenefitFilters, query: string) {
   const { categories } = filters;
   const base = matchBenefits(benefits, filters, query);
   const shown = base

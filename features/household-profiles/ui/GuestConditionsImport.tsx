@@ -164,7 +164,7 @@ export default function GuestConditionsImport({ guest, account, draft, next, res
           )}
         </div>
         {state?.error && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-hub-danger text-sm">
             {state.error}
           </p>
         )}

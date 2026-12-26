@@ -37,16 +37,16 @@ export default function SiteFooter() {
         </p>
         <ul aria-label="소식 채널" className="mt-2 flex flex-wrap gap-x-5">
           {brand.channels.map(({ id, name, handle, url }) => (
-            <li key={id}>
+            <li key={id} className="max-w-full">
               <a
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`${brand.name} ${name}`}
+                aria-label={`${brand.name} ${name} ${handle}`}
                 className={`${linkClass} gap-1.5`}
               >
                 <ChannelSymbol channelId={id} />
-                {handle}
+                <span className="min-w-0 break-all">{handle}</span>
               </a>
             </li>
           ))}

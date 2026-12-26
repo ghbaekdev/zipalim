@@ -21,6 +21,12 @@
   --color-muted-foreground: var(--color-hub-muted);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  /* 오류·삭제와 주의 문구 */
+  --color-hub-danger: var(--color-red-700);
+  --color-hub-danger-hover: var(--color-red-800);
+  --color-hub-danger-surface: var(--color-red-50);
+  --color-hub-warning: var(--color-amber-900);
+  --color-hub-warning-surface: var(--color-amber-50);
   --font-sans: 'Pretendard Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 }
 
