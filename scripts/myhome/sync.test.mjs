@@ -680,6 +680,23 @@ test('a recruitment poster does not compete with the notice', async () => {
   assert.equal(result.pdfUrl, file(1));
 });
 
+test('an LH housing list named "공급_목록" is an annex, and the QnA is not', () => {
+  const link = (id, title) => `<a href="javascript:fileDownLoad('${id}');">${title}</a>`;
+  const { pdfUrl, annexes } = discoverLhPdf(
+    'https://apply.lh.or.kr/a.do?panId=1',
+    [
+      link('100', '01_(청년매입임대)표준입주자모집공고문_MyMy서비스_261201.pdf'),
+      link('200', '01_청년매입임대_QnA_261201.pdf'),
+      link('300', '부산동부권주거복지지사_매입임대주택_공급_목록(`26.12)_청년.xlsx'),
+    ].join(''),
+  );
+  assert.ok(pdfUrl.endsWith('=100'));
+  assert.deepEqual(
+    annexes.map(({ pdfUrl, format }) => [pdfUrl.split('=')[1], format]),
+    [['300', 'xlsx']],
+  );
+});
+
 test('an HWP-only notice lists its HWP notices with the page they came from', async () => {
   const { discoverBoardPdf } = await import('./provider-documents.mjs');
   const page = 'https://www.gh.or.kr/gh/announcement-of-salerental001.do?mode=view&articleNo=65449';

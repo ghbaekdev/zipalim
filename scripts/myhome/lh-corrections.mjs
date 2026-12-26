@@ -28,7 +28,9 @@ export function discoverLhPdf(publicUrl, html) {
   const annexes = files
     .filter((file) => !official.includes(file))
     .filter(([, , name]) =>
-      /주택\s*(?:내역|목록|리스트)|임대\s*조건|공급\s*(?:대상|가격)/u.test(name),
+      /주택[\s_]*(?:공급[\s_]*)?(?:내역|목록|리스트)|임대[\s_]*조건|공급[\s_]*(?:대상|가격)/u.test(
+        name,
+      ),
     )
     .map(([, id, title, extension]) => ({
       title: title.trim(),
