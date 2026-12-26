@@ -34,8 +34,8 @@ export const housingArticles: HousingArticle[] = [
   {
     ...draft,
     slug: 'homeless-household',
-    title: '부모님 집에 살아도 무주택세대구성원일까',
-    summary: '등본에 함께 있는 가족과 60세 이상 부모님',
+    title: '나만 무주택이면 될까, 세대 전체가 무주택이어야 할까',
+    summary: '청년과 신혼부부가 다른 까닭, 부모님과 사는 경우',
     topic: '누가 신청할 수 있나요',
     group: ArticleGroup.QUESTION,
     checkedOn: '2026-12-27',

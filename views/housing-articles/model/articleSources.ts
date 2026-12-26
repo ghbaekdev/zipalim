@@ -13,9 +13,15 @@ export const sourceUrl = {
   LH_CHUNGBUK_1: lhNotice('2015122300021202', 'ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026'),
   LH_CHUNGBUK_2: lhNotice('2015122300021204', 'ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026'),
   LH_JECHEON: lhNotice('2015122300021176', 'ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=48&mi=1026'),
+  LH_CHUNGBUK_YOUTH: lhNotice(
+    '2015122300021212',
+    'ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026',
+  ),
+  LH_HANAM: lhNotice('2015122300021201', 'ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=07&mi=1026'),
   LH_DANGSU: lhNotice('0000061239', 'ccrCnntSysDsCd=02&uppAisTpCd=05&aisTpCd=05&mi=1027'),
   SH_JEONSE: shNotice('315160'),
   SH_HAPPY: shNotice('315316'),
+  SH_ANSIM: shNotice('313843'),
   SH_MIRINAE: shNotice('315491'),
   SEODAEMUN:
     'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancDetail.do?houseManageNo=2026000652&pblancNo=2026000652',
