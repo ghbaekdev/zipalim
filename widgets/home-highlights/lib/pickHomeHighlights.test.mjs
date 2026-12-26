@@ -271,3 +271,27 @@ test('lists a notice that opens later today under opening soon', () => {
   assert.equal(after.section, 'closing');
   assert.equal(after.items[0].days, 2);
 });
+
+test('opens the organized detail and keeps two sales of one notice apart', () => {
+  const notice = catalogSale('lh-1', {
+    pdfUrl: 'https://example.test/a.pdf',
+    pdfHash: 'a'.repeat(64),
+  });
+  const items = all(
+    pick({
+      snapshot: snapshot(
+        sale('1', { catalogSlugs: ['lh-1'] }),
+        sale('2', { catalogSlugs: ['lh-1'] }),
+      ),
+      catalog: [notice],
+      briefs: [{ notice_slug: 'lh-1', document_version: housingDocumentVersion(notice) }],
+    }),
+  );
+  assert.deepEqual(
+    items.map(({ key, href }) => [key, href]),
+    [
+      ['applyhome-1', '/housing/lh-1'],
+      ['applyhome-2', '/housing/lh-1'],
+    ],
+  );
+});

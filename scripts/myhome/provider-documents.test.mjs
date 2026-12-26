@@ -81,3 +81,15 @@ test('youth safe housing notices use the attached PDF from the official file add
     annexes: [],
   });
 });
+
+test('Applyhome offers the notice behind its own button only', () => {
+  const page =
+    'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancDetail.do?houseManageNo=1&pblancNo=1';
+  const file = (id) =>
+    `https://static.applyhome.co.kr/ai/aia/getAtchmnfl.do?houseManageNo=${id}&pblancNo=${id}&atchmnflSeqNo=7&atchmnflSn=10`;
+  const link = (href) => `<a href="${href.replaceAll('&', '&amp;')}">모집공고문 보기</a>`;
+  const found = (html) => discoverBoardPdf(page, html, 'applyhome').pdfUrl;
+  assert.equal(found(link(file(1))), file(1));
+  assert.equal(found(link(file(2))), null);
+  assert.equal(found(link(file(1).replace('static.applyhome.co.kr', 'example.com'))), null);
+});

@@ -3,6 +3,7 @@ import type { MyhomeCatalogItem } from '../../housing-notices/model/myhomeCatalo
 import { MyhomeKind } from '../../housing-notices/model/types.ts';
 import type { SaleNotice } from '../model/types';
 import { SaleKind } from '../model/types.ts';
+import { privateSaleSlug } from './privateSaleSlug.ts';
 import { announcementKey, latestCorrectionFirst } from './saleCorrections.ts';
 
 const BLOCK = /((?:[A-Z]{1,2}|주복)?[\s-]?\d+)\s*(?:블록|블럭|BL)|(\d+단지)/i;
@@ -26,13 +27,18 @@ export function saleBlockKey(title: string) {
   return district ? `${district}|${squash(match[1] ?? match[2])}` : null;
 }
 
-/** 공고일과 지구·블록이 같은 카탈로그 분양 공고를 잇는다. 어느 공고인지 확실하지 않으면 잇지 않는다. */
+/** 민영은 청약홈에서 가져온 카탈로그 공고를, 나머지는 공고일과 지구·블록이 같은 카탈로그 분양 공고를 잇는다. 어느 공고인지 확실하지 않으면 잇지 않는다. */
 export function linkSaleNotices(sales: SaleNotice[], catalog: MyhomeCatalogItem[]): SaleNotice[] {
   const candidates = [...new Set(indexHousingRecruitments(catalog).values())].filter(
     ({ kind }) => kind === MyhomeKind.SALE,
   );
+  const slugs = new Set(catalog.map(({ slug }) => slug));
   return sales.map((sale) => {
-    const key = sale.kind === SaleKind.PRIVATE ? null : saleBlockKey(sale.title);
+    if (sale.kind === SaleKind.PRIVATE) {
+      const slug = privateSaleSlug(sale.id);
+      return { ...sale, catalogSlugs: slugs.has(slug) ? [slug] : [] };
+    }
+    const key = saleBlockKey(sale.title);
     const matches = key
       ? candidates.filter(
           (item) => item.announceDate === sale.announceDate && saleBlockKey(item.title) === key,

@@ -8,7 +8,6 @@ import {
   formatNoticePeriod,
   noticeTiming,
   placeArea,
-  placeUnitCount,
 } from './describeMapNotice.ts';
 
 const unit = (values) => ({
@@ -45,6 +44,7 @@ test('placeArea keeps the district and dong, not the lot number', () => {
   assert.equal(placeArea('서울특별시 서초구 방배동 1955'), '서초구 방배동');
   assert.equal(placeArea('서울특별시 동작구 123-4'), '동작구');
   assert.equal(placeArea('세종'), '세종');
+  assert.equal(placeArea('경기도 과천시 주암동, 63'), '과천시 주암동');
 });
 
 test('describeMapNotice summarises a rental by place, units, area and cost', () => {
@@ -66,10 +66,8 @@ test('describeMapNotice summarises a rental by place, units, area and cost', () 
   };
   assert.deepEqual(describeMapNotice(notice), [
     '서초구 방배동 외 1곳 · 13호 · 20~41㎡',
-    '보증금 5,000만~1억 2,600만 · 월 25만~51만',
+    '보증금 5,000만원부터 · 월 25만원부터',
   ]);
-  assert.equal(placeUnitCount(notice.places[0]), 9);
-  assert.equal(placeUnitCount(place('서울 강남구', [unit({})])), null);
 });
 
 test('describeMapNotice shows the sale price range and leaves unknown values out', () => {
@@ -78,7 +76,7 @@ test('describeMapNotice shows the sale price range and leaves unknown values out
     recruitUnits: null,
     places: [place('서울특별시 서초구 방배동', [unit({ salePriceKrw: 1_620_000_000 })])],
   };
-  assert.deepEqual(describeMapNotice(notice), ['서초구 방배동', '분양가 16억 2,000만']);
+  assert.deepEqual(describeMapNotice(notice), ['서초구 방배동', '분양가 16억 2,000만원']);
   assert.deepEqual(
     describeMapNotice({ kind: '임대', recruitUnits: null, places: [place('서울 강남구', [])] }),
     ['강남구', ''],
@@ -98,33 +96,24 @@ test('describeMapNotice says from when only the lowest sale prices are stored', 
     ],
   });
   const cost = (value) => describeMapNotice(value)[1];
-  assert.equal(cost(notice(true, [467_620_000, 600_000_000])), '분양가 4억 6,762만부터');
-  assert.equal(cost(notice(true, [null, 467_620_000])), '분양가 4억 6,762만부터');
-  assert.equal(cost(notice(false, [467_620_000, 600_000_000])), '분양가 4억 6,762만~6억');
+  assert.equal(cost(notice(true, [467_620_000, 600_000_000])), '분양가 4억 6,762만원부터');
+  assert.equal(cost(notice(true, [467_620_000])), '분양가 4억 6,762만원부터');
+  assert.equal(cost(notice(true, [null, 467_620_000])), '분양가 4억 6,762만원부터');
+  assert.equal(cost(notice(false, [467_620_000, 600_000_000])), '분양가 4억 6,762만원부터');
   assert.equal(cost(notice(true, [null])), '');
 });
 
-test('noticeTiming counts days to the deadline or shows the start date', () => {
-  const today = '2026-12-13';
-  assert.deepEqual(noticeTiming({ status: '접수 중', closesOn: '2026-12-24' }, today), {
-    text: 'D-11',
-    urgent: true,
-  });
-  assert.deepEqual(noticeTiming({ status: '접수 중', closesOn: today }, today), {
-    text: 'D-day',
-    urgent: true,
-  });
-  assert.deepEqual(noticeTiming({ status: '접수 예정', opensOn: '2026-12-21' }, today), {
-    text: '12. 21. 시작',
-    urgent: false,
-  });
-  assert.equal(noticeTiming({ status: '접수 중', closesOn: null }, today), null);
+test('noticeTiming passes the countdown of a notice that is not closed', () => {
+  const countdown = { text: 'D-11', urgent: false };
+  assert.equal(noticeTiming({ status: '접수 중', closesOn: '2026-12-24', countdown }), countdown);
+  assert.equal(noticeTiming({ status: '접수 중', closesOn: null, countdown: null }), null);
 });
 
 test('formatNoticePeriod adds weekdays', () => {
   assert.equal(formatNoticePeriod('2026-12-16', '2026-12-24'), '12. 16.(수) ~ 12. 24.(목)');
   assert.equal(formatNoticePeriod(null, '2026-12-24'), '12. 24.(목) 마감');
   assert.equal(formatNoticePeriod(null, null), null);
+  assert.equal(formatNoticePeriod('2026-12-28', '2026-12-28'), '12. 28.(월) 하루');
 });
 
 test('formatDistance switches to km from 1,000m', () => {
@@ -133,10 +122,9 @@ test('formatDistance switches to km from 1,000m', () => {
 });
 
 test('noticeTiming shows the closing date of a closed notice without urgency', () => {
-  const today = '2026-12-13';
-  assert.deepEqual(
-    noticeTiming({ status: '접수 종료', opensOn: null, closesOn: '2026-12-03' }, today),
-    { text: '12. 3. 마감', urgent: false },
-  );
-  assert.equal(noticeTiming({ status: '접수 종료', opensOn: null, closesOn: null }, today), null);
+  assert.deepEqual(noticeTiming({ status: '접수 종료', closesOn: '2026-12-03', countdown: null }), {
+    text: '12. 3. 마감',
+    urgent: false,
+  });
+  assert.equal(noticeTiming({ status: '접수 종료', closesOn: null, countdown: null }), null);
 });

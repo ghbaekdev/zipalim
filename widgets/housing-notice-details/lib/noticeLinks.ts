@@ -1,4 +1,9 @@
+import type { SupplyTrack } from '@/entities/housing-notices/model/housingDetail';
+
+import { koreanTime } from '../../../entities/housing-notices/lib/housingApplicationPeriod.ts';
 import { NoticeState } from '../../../entities/housing-notices/lib/noticeState.ts';
+import { requirementsOf } from '../../../entities/housing-notices/lib/trackRequirements.ts';
+import { TrackRequirement } from '../../../entities/housing-notices/model/housingDetail.ts';
 
 export type NoticeLink = {
   href: string;
@@ -6,6 +11,8 @@ export type NoticeLink = {
   /** 기관 사이트나 PDF처럼 새 탭에서 여는 주소 */
   external: boolean;
 };
+
+type TrackDates = Pick<SupplyTrack, 'name' | 'opensAt' | 'closesAt' | 'requiresAny'>;
 
 type Input = {
   state: NoticeState;
@@ -30,6 +37,23 @@ type NoticeLinks = {
   /** 하단 막대가 공고문 PDF를 여는지. 아니면 머리 옆의 원문 버튼이 좁은 화면에도 있어야 한다. */
   originalInBar: boolean;
 };
+
+/**
+ * 지금 신청을 받는 공급 유형이 있는지. 추천이나 당첨으로 대상이 정해진 유형은 세지 않는다.
+ * 유형이 없거나 접수일을 모르면 막지 않는다.
+ */
+export function takesApplicants(tracks: TrackDates[], now: number): boolean {
+  if (!tracks.length) return true;
+  return tracks.some((track) => {
+    const requirements = requirementsOf(track);
+    const isInvited =
+      requirements.length > 0 && requirements.every((item) => item === TrackRequirement.REFERRAL);
+    if (isInvited) return false;
+    const opensAt = koreanTime(track.opensAt, '00:00:00');
+    const closesAt = koreanTime(track.closesAt, '23:59:59');
+    return (opensAt === null || now >= opensAt) && (closesAt === null || now <= closesAt);
+  });
+}
 
 /** 공고 상태에 맞는 버튼. 끝난 공고에서는 신청을 권하지 않는다. */
 export function noticeLinks({ state, officialUrl, pdf, online, listPath }: Input): NoticeLinks {

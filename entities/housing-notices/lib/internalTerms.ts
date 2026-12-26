@@ -12,7 +12,9 @@ const terms = new Set(
   supplyType houseType count depositKrw minDepositKrw maxDepositKrw monthlyRentKrw salePriceKrw
   selfChecks contractDepositPercent priceTiers supplyTracks paymentPlans depositOptions
   homeSelection incomeOverKrwByHouseholdSize incomeUpToKrwByHouseholdSize requiresAny
-  maxMarriageYears incomeLabels assetLabels amountKrw maxKrw findOwn assignedLater`.split(/\s+/),
+  maxMarriageYears incomeLabels assetLabels amountKrw maxKrw raisesIncomeForBirths findOwn assignedLater`.split(
+    /\s+/,
+  ),
 );
 
 /** 단지 이름이나 보통 문장에도 나오는 이름. `facts.costs`처럼 점으로 이었을 때만 잡는다. */

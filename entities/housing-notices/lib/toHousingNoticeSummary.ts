@@ -6,12 +6,14 @@ import { HousingTenure } from '../model/housingDetail.ts';
 import type { HousingNoticeSummary } from '../model/housingNotice';
 import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
 import { MyhomeKind } from '../model/types.ts';
+import { currentSido } from './currentSido.ts';
 import { housingApplicationPeriod, housingApplicationStatus } from './housingApplicationPeriod.ts';
 
 const districts: Record<string, string[]> = regions;
 
 /** 시·군·구 아래의 구나 지구 이름은 떼고, 모르는 시·군·구면 시·도만 남긴다. */
-function toRegion(sido: string, sigungu: string | null | undefined) {
+function toRegion(written: string, sigungu: string | null | undefined) {
+  const sido = currentSido(written);
   const district = districts[sido]?.find((name) => sigungu?.startsWith(name));
   return district ? `${sido}|${district}` : sido;
 }

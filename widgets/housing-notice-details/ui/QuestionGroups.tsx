@@ -9,9 +9,11 @@ import DetailCard from '@/shared/ui/DetailCard';
 
 import type { PriceTable } from '../lib/areaPrices';
 import type { EligibilityPoint } from '../lib/eligibilityPoints';
-import { QuestionId } from '../lib/questionGroups';
+import type { RecruitRegion } from '../lib/homeSelectionNote';
+import { openRecruitTable, QuestionId } from '../lib/questionGroups';
 import type { Pitfall, QuestionGroup, SectionPart } from '../lib/questionGroups';
 import { foldsPastSteps } from '../lib/scheduleParts';
+import type { TrackPeriod } from '../lib/trackSchedule';
 import AreaPriceList from './AreaPriceList';
 import FoldedSection from './FoldedSection';
 import HousingSourceLink from './HousingSourceLink';
@@ -25,12 +27,22 @@ type Props = {
   today: string;
   /** "누가 신청할 수 있나요?"의 요건 줄 */
   points: EligibilityPoint[];
+  /** "언제 무엇을 하나요?"의 유형별 접수일. 유형마다 다르지 않으면 비어 있다. */
+  trackPeriods: TrackPeriod[];
   /** "어떤 집이고, 얼마인가요?"의 금액, 주택 위치, 보증금·월세 전환 계산기 */
   prices: PriceTable;
+  /** prices를 대신하는, 소득 구간이나 보증금 비율을 고르는 금액. 고를 것이 없으면 비운다. */
+  priceChoices?: ReactNode;
   /** 금액 줄에서 집을 세는 말. '세대'나 '호' */
   homeUnit: string;
+  /** 분양에서 언제 얼마를 내는지. 자료가 없으면 비운다. */
+  payment?: ReactNode;
   /** 금액을 보여줄 집이 없을 때의 안내. 있으면 null */
   homeNote: string | null;
+  /** 집이 나중에 정해지는 공고에서 시도마다 묶은 모집 지역. 다른 공고면 비어 있다. */
+  regions: RecruitRegion[];
+  /** 집을 직접 구하는 공고의 지원금. 자료가 없으면 비운다. */
+  support?: ReactNode;
   locationPreview?: ReactNode;
   rentConversion?: ReactNode;
   middleAd?: ReactNode;
@@ -44,25 +56,36 @@ export default function QuestionGroups({
   documents,
   today,
   points,
+  trackPeriods,
   prices,
+  priceChoices,
   homeUnit,
+  payment,
   homeNote,
+  regions,
+  support,
   locationPreview,
   rentConversion,
   middleAd,
   middleAdIndex,
 }: Props) {
-  return groups.map(({ id, title, shown, folded, pitfalls }, index) => {
+  return openRecruitTable(groups, regions).map(({ id, title, shown, folded, pitfalls }, index) => {
     const shownIds = shown.map(({ section }) => section.id);
     return (
       <Fragment key={id}>
         <DetailCard id={id} title={title}>
           <div className="mt-3 space-y-5 empty:hidden">
             {id === QuestionId.WHO && points.length > 0 && <PointList points={points} />}
+            {id === QuestionId.WHEN && trackPeriods.length > 0 && (
+              <TrackPeriodList periods={trackPeriods} />
+            )}
             {id === QuestionId.HOME && (
               <>
                 {homeNote && <p className="leading-relaxed">{homeNote}</p>}
-                {prices && <AreaPriceList prices={prices} unit={homeUnit} />}
+                {regions.length > 0 && <RegionList regions={regions} />}
+                {support}
+                {priceChoices ?? (prices && <AreaPriceList prices={prices} unit={homeUnit} />)}
+                {payment}
                 {locationPreview}
                 {rentConversion}
               </>
@@ -141,6 +164,40 @@ function PointList({ points }: { points: EligibilityPoint[] }) {
         </Fragment>
       ))}
     </dl>
+  );
+}
+
+function TrackPeriodList({ periods }: { periods: TrackPeriod[] }) {
+  return (
+    <section aria-labelledby="track-periods-heading">
+      <h3 id="track-periods-heading" className="text-hub-muted text-sm font-semibold">
+        유형별 접수일
+      </h3>
+      <dl className="mt-2 space-y-3">
+        {periods.map(({ period, names, closed }, index) => (
+          <div key={index}>
+            <dt className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold tabular-nums">
+              {period}
+              {closed && <Badge className="bg-hub-filter-surface text-hub-muted">접수 종료</Badge>}
+            </dt>
+            <dd className="text-hub-muted text-[0.9375rem] leading-relaxed">{names.join(', ')}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function RegionList({ regions }: { regions: RecruitRegion[] }) {
+  return (
+    <div>
+      <h3 className="text-hub-muted text-sm font-semibold">모집 지역</h3>
+      <ul className="mt-1 space-y-1 leading-relaxed">
+        {regions.map(({ sido, sigungus }) => (
+          <li key={sido}>{[sido, sigungus.join(', ')].filter(Boolean).join(' ')}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

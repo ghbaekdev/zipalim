@@ -35,17 +35,6 @@ export function calendarDays(notices: CalendarNotice[]): Map<string, CalendarDay
   return days;
 }
 
-/** 그 달에 원래 있던 일정을 필터가 모두 뺐는지. 원래 빈 달은 아니다 */
-export function isMonthFilteredOut(
-  all: ReadonlyMap<string, CalendarDay>,
-  filtered: ReadonlyMap<string, CalendarDay>,
-  month: string,
-) {
-  const hasDay = (days: ReadonlyMap<string, CalendarDay>) =>
-    [...days.keys()].some((date) => date.startsWith(month));
-  return hasDay(all) && !hasDay(filtered);
-}
-
 /** 일정이 있는 가장 이른 달과 늦은 달. 오늘의 달은 항상 포함한다 */
 export function calendarMonthRange(
   notices: CalendarNotice[],

@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { HousingSectionId } from '../../../entities/housing-notices/model/housingDetail.ts';
-import { questionGroups, QuestionId, withFactGroups } from './questionGroups.ts';
+import { recruitRegions } from './homeSelectionNote.ts';
+import {
+  openRecruitTable,
+  questionGroups,
+  QuestionId,
+  withFactGroups,
+  withHomeSelection,
+} from './questionGroups.ts';
+import { recruitNotices } from './recruitNotices.fixture.mjs';
 
 const source = { documentHash: 'notice', page: 1 };
 const text = (value) => ({ type: 'text', text: value });
@@ -178,4 +186,109 @@ test('이미 있는 묶음은 그대로 둔다', () => {
     section('eligibility', text('자격')),
   ]);
   assert.deepEqual(withFactGroups(groups, { who: true, home: true }), groups);
+});
+
+const selected = (sections, selection, title = null) =>
+  withHomeSelection(questionGroups(sections).groups, selection, title);
+
+test('집을 직접 구하는 공고는 집 묶음의 제목과 탭을 바꾼다', () => {
+  const sections = [section('units', table('호수')), section('schedule', text('일정'))];
+  const groups = selected(sections, 'findOwn', '얼마나 지원받나요?');
+  assert.deepEqual(
+    groups.map(({ title, tab }) => [title, tab]),
+    [
+      ['얼마나 지원받나요?', '지원금'],
+      ['언제 무엇을 하나요?', '일정'],
+    ],
+  );
+  assert.deepEqual(partIds(groups[0].folded), ['units']);
+});
+
+test('바꿀 제목이 없으면 지원금 탭으로도 바꾸지 않는다', () => {
+  const sections = [section('units', table('호수'))];
+  assert.deepEqual(selected(sections, 'findOwn'), questionGroups(sections).groups);
+});
+
+const partsOf = (parts) => parts.map(({ section: { id }, blocks }) => [id, blocks]);
+const recruitHome = (sections, regions = [], selection = 'assignedLater') =>
+  openRecruitTable(selected(sections, selection), recruitRegions(regions))[0];
+
+test('선정된 뒤에 집이 정해지는 공고는 지역별 호수 표를 펼쳐 두고 나머지는 접는다', () => {
+  for (const [slug, caption] of [
+    ['rent-21604', '모집지역 및 모집세대수'],
+    ['rent-21605', '모집지역 및 모집세대수'],
+    ['gh-65404', '모집지역 및 모집 세대수'],
+  ]) {
+    const { sections, regions } = recruitNotices[slug];
+    const home = recruitHome(sections, regions);
+    const [overview, units] = sections;
+    const shown = overview.blocks.find((block) => block.caption === caption);
+    assert.equal(home.title, '어떤 집이고, 얼마인가요?');
+    assert.deepEqual(partsOf(home.shown), [['overview', [shown]]], slug);
+    // 표를 빼고 남은 내용은 순서대로 한 번씩만 있다.
+    assert.deepEqual(
+      partsOf(home.folded),
+      [
+        ['overview', overview.blocks.filter((block) => block !== shown)],
+        ['units', units.blocks],
+      ],
+      slug,
+    );
+  }
+});
+
+test('지역별 표가 units에 있으면 그 표를 펼친다', () => {
+  const { sections, regions } = recruitNotices['rent-21605'];
+  const [overview, units] = sections;
+  const listsOnly = { ...overview, blocks: overview.blocks.filter(({ type }) => type === 'list') };
+  const home = recruitHome([listsOnly, units], regions);
+  assert.deepEqual(partsOf(home.shown), [['units', [units.blocks[0]]]]);
+});
+
+test('두 낱말로 된 시군구도 줄에서 찾는다', () => {
+  const sigungus = ['수원시 권선구', '수원시 영통구'];
+  const byRegion = { ...table('지역별'), rows: sigungus.map((name) => [name, '10']) };
+  const home = recruitHome(
+    [section('overview', byRegion), section('units', table('유형별'))],
+    sigungus.map((sigungu) => ({ sido: '경기도', sigungu })),
+  );
+  assert.deepEqual(partIds(home.shown), ['overview']);
+});
+
+test('모집 지역을 줄마다 적은 표가 없으면 units의 첫 표를 펼친다', () => {
+  const first = table('유형별 호수');
+  const regions = ['서구', '중구'].map((sigungu) => ({ sido: '인천광역시', sigungu }));
+  const tableOf = (...rows) => ({ ...table('다른 표'), rows });
+  for (const other of [
+    // '강서구'는 '서구'가 아니다.
+    tableOf(['강서구', '10'], ['중구', '20']),
+    // 한 칸에 몰아 적은 것은 지역별 호수가 아니다.
+    tableOf(['서구, 중구', '30']),
+    // 일부 지역만 있다.
+    tableOf(['서구', '10']),
+  ]) {
+    const sections = [section('overview', other), section('units', text('설명'), first)];
+    const home = recruitHome(sections, regions);
+    assert.deepEqual(partsOf(home.shown), [['units', [first]]]);
+    assert.deepEqual(partsOf(home.folded), [
+      ['overview', [other]],
+      ['units', [text('설명')]],
+    ]);
+  }
+  // 표만 있으면 접을 것이 남지 않는다.
+  const only = recruitHome([section('units', first)], regions);
+  assert.deepEqual([partIds(only.shown), only.folded], [['units'], []]);
+  // 시도만 적은 공고
+  assert.deepEqual(
+    partIds(recruitHome([section('units', first)], [{ sido: '서울특별시', sigungu: null }]).shown),
+    ['units'],
+  );
+});
+
+test('표가 없거나 집이 적힌 공고면 접힌 그대로 둔다', () => {
+  const none = recruitHome([section('units', text('설명')), section('costs', table('비용'))]);
+  assert.deepEqual([none.shown, partIds(none.folded)], [[], ['units', 'costs']]);
+  const { sections, regions } = recruitNotices['rent-21604'];
+  for (const selection of ['listed', null])
+    assert.deepEqual(recruitHome(sections, regions, selection), questionGroups(sections).groups[0]);
 });

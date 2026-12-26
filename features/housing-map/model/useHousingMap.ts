@@ -2,12 +2,14 @@
 
 import { useState } from 'react';
 
+import { inBounds } from '@/shared/lib/geo/bounds';
 import type { Bounds } from '@/shared/lib/geo/bounds';
 
 import { filterMapNotices } from '../lib/filterMapNotices';
 import { placesBounds } from '../lib/mapBounds';
 import { resolveSelection, toMapSearch } from '../lib/mapSearchParams';
 import type { MapFilters, MapSelection } from '../lib/mapSearchParams';
+import { selectedPlaces } from '../lib/selectedPlaces';
 import { MapSort, sortMapResults } from '../lib/sortMapResults';
 import type { MapNotice } from './types';
 
@@ -29,6 +31,19 @@ function sameBounds(a: Bounds | null, b: Bounds | null) {
   );
 }
 
+/** 좁은 화면에서는 단지 카드가 지도의 아래쪽 절반 가까이를 가린다. */
+function visiblePart(bounds: Bounds): Bounds {
+  if (!window.matchMedia('(max-width: 767px)').matches) return bounds;
+  return { ...bounds, south: (bounds.south + bounds.north) / 2 };
+}
+
+/** 주소가 가리키는 단지가 먼저 보여줄 묶음에 없는지 */
+function isOutsideGroup(notices: MapNotice[], selection: MapSelection) {
+  const found = resolveSelection(notices, selection);
+  const group = found?.notice.group;
+  return Boolean(group && found.place !== null && !group.places.includes(found.place));
+}
+
 /**
  * 지도 화면의 상태. 필터와 고른 공고·주소는 주소의 검색 파라미터에 함께 적고,
  * 지도 범위와 "이 지역에서 다시 찾기"로 정한 목록 범위는 이 훅의 상태에만 둔다.
@@ -36,6 +51,8 @@ function sameBounds(a: Bounds | null, b: Bounds | null) {
 export function useHousingMap(notices: MapNotice[], initial: Initial) {
   const [filters, setFilterState] = useState(initial.filters);
   const [selection, setSelection] = useState(initial.selection);
+  /** 고른 공고의 단지를 묶음과 상관없이 모두 보여줄지 */
+  const [showsAll, setShowsAllState] = useState(() => isOutsideGroup(notices, initial.selection));
   const [sort, setSort] = useState<MapSort>(MapSort.DEADLINE);
   const [hovered, setHovered] = useState<string | null>(null);
   const [fit, setFit] = useState<MapFit>({ bounds: initial.fitTo, request: 0 });
@@ -48,6 +65,8 @@ export function useHousingMap(notices: MapNotice[], initial: Initial) {
   const [followNext, setFollowNext] = useState(true);
 
   const selected = resolveSelection(notices, selection);
+  /** 고른 공고에서 보여줄 단지의 순번 */
+  const shownPlaces = selected ? selectedPlaces(selected.notice, showsAll, filters) : [];
   const matching = filterMapNotices(notices, filters, null);
   const results = sortMapResults(
     searchBounds ? filterMapNotices(notices, filters, searchBounds) : matching,
@@ -86,13 +105,44 @@ export function useHousingMap(notices: MapNotice[], initial: Initial) {
   }
 
   /** key가 null이면 목록으로 돌아간다. 다른 공고를 고르면 그 공고의 주소들로 지도를 옮긴다. */
-  function select(key: string | null, place = 0) {
+  function select(key: string | null, place: number | null = null) {
     const next = { notice: key, place };
     setSelection(next);
     writeUrl(filters, next);
-    if (!key || key === selected?.notice.key) return;
+    if (!key) return;
     const notice = notices.find((item) => item.key === key);
-    if (notice) moveMap(placesBounds(notice.places));
+    if (!notice) return;
+    if (key === selected?.notice.key) {
+      if (place === null) {
+        fitPlaces(notice, showsAll);
+        return;
+      }
+      // 목록에서 고른 단지가 보이지 않으면 그곳으로 옮긴다.
+      const position = notice.places[place]?.position;
+      if (position && mapBounds && !inBounds(position, visiblePart(mapBounds))) moveTo(position);
+      return;
+    }
+    const all = isOutsideGroup(notices, next);
+    setShowsAllState(all);
+    fitPlaces(notice, all);
+  }
+
+  function setShowsAll(all: boolean) {
+    if (!selected) return;
+    setShowsAllState(all);
+    // 묶음 밖의 단지를 고른 채 묶음으로 돌아가면 고른 단지를 푼다.
+    if (!all && isOutsideGroup(notices, selection)) {
+      const next = { notice: selected.notice.key, place: null };
+      setSelection(next);
+      writeUrl(filters, next);
+    }
+    fitPlaces(selected.notice, all);
+  }
+
+  function fitPlaces(notice: MapNotice, all: boolean) {
+    moveMap(
+      placesBounds(selectedPlaces(notice, all, filters).map((index) => notice.places[index])),
+    );
   }
 
   function applyBounds() {
@@ -121,6 +171,9 @@ export function useHousingMap(notices: MapNotice[], initial: Initial) {
     setFilters,
     selected,
     select,
+    shownPlaces,
+    showsAll,
+    setShowsAll,
     hovered,
     setHovered,
     sort,

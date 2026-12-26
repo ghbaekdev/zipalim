@@ -14,3 +14,10 @@ export function contractDeposit(
   if (!(amount >= MANWON)) return null;
   return `계약금 약 ${formatKrw(Math.round(amount / MANWON) * MANWON)}`;
 }
+
+/** 계약금 비율. 보증금 비율을 고를 수 있으면 계약금도 갈리므로 한 금액으로 적지 않게 null */
+export function contractDepositPercent(
+  brief: Pick<HousingBrief, 'contractDepositPercent' | 'depositOptions'> | null,
+): HousingBrief['contractDepositPercent'] {
+  return brief && !brief.depositOptions.length ? brief.contractDepositPercent : null;
+}

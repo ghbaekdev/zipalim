@@ -36,7 +36,10 @@ export default function NoticeHero({
   matchLine,
   children,
 }: Props) {
-  const active = status === ApplicationStatus.OPEN || status === ApplicationStatus.UPCOMING;
+  const active =
+    status === ApplicationStatus.OPEN ||
+    status === ApplicationStatus.UPCOMING ||
+    status === period?.status;
   return (
     <header
       id="notice-overview"

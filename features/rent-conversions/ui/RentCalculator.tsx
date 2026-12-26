@@ -8,21 +8,25 @@ import Label from '@/shared/ui/Label';
 import Select, { SelectItem } from '@/shared/ui/Select';
 
 import { describeTerms } from '../lib/describeTerms';
-import type { RentCalculation } from '../model/rentConversion';
+import type { RentCalculation, RentOpening } from '../model/rentConversion';
 import { RentConversionKind } from '../model/rentConversion';
 import { useRentConversion } from '../model/useRentConversion';
 import DepositSlider from './DepositSlider';
 import MonthlyCostTable from './MonthlyCostTable';
 import NumberField from './NumberField';
 
-type Props = { calculation: RentCalculation };
+type Props = {
+  calculation: RentCalculation;
+  /** 처음 고를 집. 없으면 첫 단지의 첫 주택형이다. */
+  opening: RentOpening | null;
+};
 
 const RATE_ERROR = '0~20 사이로 입력해 주세요.';
 
-export default function RentCalculator({ calculation }: Props) {
+export default function RentCalculator({ calculation, opening }: Props) {
   const { places } = calculation;
   const manual = calculation.kind === RentConversionKind.MANUAL;
-  const state = useRentConversion(calculation);
+  const state = useRentConversion(calculation, opening);
   const { place, unit, terms, range, steps, comparison } = state;
   const movable = steps && (steps.min < 0 || steps.max > 0);
 

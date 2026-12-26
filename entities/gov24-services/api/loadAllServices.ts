@@ -12,7 +12,10 @@ const CACHE_FILE = path.join(process.cwd(), '.cache', 'gov24-services.json');
 
 let memo: ServiceSnapshot | null = null;
 
-/** 전체 서비스 목록(약 1만 건)을 받아 .cache에 저장한다. refresh=false면 캐시를 쓴다. */
+/**
+ * 전체 서비스 목록(약 1만 건)을 받아 메모리와 .cache에 저장한다. refresh=false면 저장한 것을 쓴다.
+ * 운영(Vercel)은 파일을 쓸 수 없어 메모리에만 남는다.
+ */
 export async function loadAllServices(refresh = false): Promise<ServiceSnapshot> {
   if (!refresh) {
     if (memo) return memo;
@@ -39,7 +42,11 @@ export async function loadAllServices(refresh = false): Promise<ServiceSnapshot>
   }
 
   memo = { fetchedAt: new Date().toISOString(), totalCount: first.totalCount, services };
-  await mkdir(path.dirname(CACHE_FILE), { recursive: true });
-  await writeFile(CACHE_FILE, JSON.stringify(memo));
+  try {
+    await mkdir(path.dirname(CACHE_FILE), { recursive: true });
+    await writeFile(CACHE_FILE, JSON.stringify(memo));
+  } catch {
+    // 저장하지 못해도 받은 목록은 돌려준다
+  }
   return memo;
 }

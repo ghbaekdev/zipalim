@@ -32,6 +32,16 @@ export function mergeTieredUnits(locations: HousingLocation[]): NoticePlace[] {
   return locations.map((location) => ({ ...location, units: mergeUnits(location.units) }));
 }
 
+/** 한 구간의 줄만 남긴 단지. 모든 집이 그 구간의 금액을 따로 적은 공고에만 쓴다. */
+export function placesInTier(locations: HousingLocation[], supplyType: string): NoticePlace[] {
+  return locations.map((location) => ({
+    ...location,
+    units: location.units.flatMap((unit) =>
+      unit.supplyType === supplyType ? [{ ...unit, tiers: [] }] : [],
+    ),
+  }));
+}
+
 /** 하나라도 모르거나 합계가 recruitUnits보다 크면 null */
 export function totalUnits(places: NoticePlace[], recruitUnits: number | null): number | null {
   const units = places.flatMap((place) => place.units);

@@ -29,10 +29,10 @@ test('round trip keeps every filter and the selection', () => {
 });
 
 test('defaults write no params and garbage is ignored', () => {
-  assert.equal(toMapSearch(emptyMapFilters, { notice: null, place: 0 }).toString(), '');
+  assert.equal(toMapSearch(emptyMapFilters, { notice: null, place: null }).toString(), '');
   assert.deepEqual(mapSearchParams(new URLSearchParams('area=abc&place=-3&kind=x&region=a;b')), {
     filters: emptyMapFilters,
-    selection: { notice: null, place: 0 },
+    selection: { notice: null, place: null },
   });
 });
 
@@ -63,13 +63,13 @@ test('one-sided and reversed price ranges', () => {
 
 test('one-sided area survives a round trip', () => {
   const filters = { ...emptyMapFilters, areaMin: 30 };
-  const search = toMapSearch(filters, { notice: null, place: 0 });
+  const search = toMapSearch(filters, { notice: null, place: null });
   assert.equal(search.get('area'), '30-');
   assert.equal(mapSearchParams(search).filters.areaMin, 30);
 });
 
 test('selection falls back for unknown notice and place', () => {
   assert.equal(resolveSelection(notices, { notice: 'nope', place: 0 }), null);
-  assert.equal(resolveSelection(notices, { notice: 'rent-1', place: 9 }).place, 0);
+  assert.equal(resolveSelection(notices, { notice: 'rent-1', place: 9 }).place, null);
   assert.equal(resolveSelection(notices, { notice: 'rent-1', place: 0 }).notice, notices[0]);
 });

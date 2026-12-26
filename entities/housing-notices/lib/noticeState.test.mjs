@@ -72,21 +72,17 @@ test('knowing either end of the period or the rolling rule rules out likely clos
 test('without a detail a notice is preparing only when it will be summarized', () => {
   const regional = { regions: ['부산광역시 북구'] };
   assert.equal(state(regional, { detail: detail() }), NoticeState.ACTIVE);
-  assert.equal(state(regional), NoticeState.NOT_COVERED);
+  assert.equal(state(regional), NoticeState.PREPARING);
   assert.equal(state({}), NoticeState.PREPARING);
   assert.equal(state({ ...regional, kind: '분양' }), NoticeState.PREPARING);
   assert.equal(state({}, { loadFailed: true }), NoticeState.LOAD_FAILED);
 });
 
-test('only a rental outside the capital area is said to be left out of the summaries', () => {
+test('an old notice with no deadline is left to the official notice', () => {
   // 마감일을 모르고 시작일만 지난 오래된 공고는 정리 대상이 아니다.
   const old = { announceDate: '2026-08-21', startsOn: '2026-09-01', endsOn: null };
-  assert.equal(state({ ...old, regions: ['부산광역시 북구'] }), NoticeState.NOT_COVERED);
   assert.equal(state(old), NoticeState.CHECK_OFFICIAL);
-  assert.equal(
-    state({ ...old, kind: '분양', regions: ['부산광역시 북구'] }),
-    NoticeState.CHECK_OFFICIAL,
-  );
+  assert.equal(state({ ...old, regions: ['부산광역시 북구'] }), NoticeState.CHECK_OFFICIAL);
 });
 
 test('no summary is promised for a notice whose document cannot be had', () => {
@@ -96,7 +92,7 @@ test('no summary is promised for a notice whose document cannot be had', () => {
   assert.equal(state({ pdfStatus: 'failed' }), NoticeState.PREPARING);
   assert.equal(state({ pdfStatus: 'pending' }), NoticeState.PREPARING);
   const regional = { regions: ['부산광역시 북구'], pdfStatus: 'unavailable' };
-  assert.equal(state(regional), NoticeState.NOT_COVERED);
+  assert.equal(state(regional), NoticeState.CHECK_OFFICIAL);
 });
 
 test('a rolling notice has no extracted deadline and says first come first served', () => {

@@ -4,7 +4,7 @@ import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
 import { currentHousingDetail } from './currentHousingDetail.ts';
 import { housingApplicationPeriod } from './housingApplicationPeriod.ts';
 import { housingDocumentVersion } from './housingDocuments.ts';
-import { isCapitalArea, isHousingDetailTarget } from './isHousingDetailTarget.ts';
+import { isHousingDetailTarget } from './isHousingDetailTarget.ts';
 
 const DEFAULT_DAILY_LIMIT = 30;
 export const HOUSING_MAX_REJECTIONS = 3;
@@ -120,12 +120,10 @@ export function selectHousingQueue({
     Number.MAX_SAFE_INTEGER;
   return pendingHousingNotices(input)
     .sort(
-      // 상세가 아예 없는 공고가 먼저, 옛 규격 재정리는 그 뒤. 수도권 밖 분양은 임대가 밀리지 않도록 뒤에 세운다.
+      // 상세가 아예 없는 공고가 먼저, 옛 규격 재정리는 그 뒤. 그 안에서는 마감이 빠른 순이다.
       (a, b) =>
         Number(Boolean(findDetail(a, input.details))) -
-          Number(Boolean(findDetail(b, input.details))) ||
-        Number(isCapitalArea(b)) - Number(isCapitalArea(a)) ||
-        deadline(a) - deadline(b),
+          Number(Boolean(findDetail(b, input.details))) || deadline(a) - deadline(b),
     )
     .slice(0, Math.max(0, limit));
 }

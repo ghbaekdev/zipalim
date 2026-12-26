@@ -23,7 +23,12 @@ export default function NoticePeriodBox({ period, className }: Props) {
       <dt className="text-hub-muted text-[0.8125rem]">신청 기간</dt>
       <dd className="col-start-1 text-[0.9375rem] leading-normal font-bold">{period.text}</dd>
       {period.badge && (
-        <dd className="text-hub-blue-ink col-start-2 row-span-2 row-start-1 text-xl font-extrabold">
+        <dd className="text-hub-blue-ink col-start-2 row-span-2 row-start-1 text-right text-xl font-extrabold">
+          {period.badgeLabel && (
+            <span className="block max-w-28 text-xs leading-normal font-semibold">
+              {period.badgeLabel}{' '}
+            </span>
+          )}
           {period.badge}
         </dd>
       )}

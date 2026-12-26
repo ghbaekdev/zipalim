@@ -13,3 +13,11 @@ test('distinguishes exact, approximate and out-of-area supply regions', () => {
     },
   );
 });
+
+test('a notice written with an old province name still matches', () => {
+  const written = ['전라남도 순천시', '광주광역시 북구'];
+  assert.deepEqual(matchNoticeRegions(['전남광주통합특별시'], written).matched, written);
+  assert.deepEqual(matchNoticeRegions(['전북특별자치도'], ['전라북도 전주시']).matched, [
+    '전라북도 전주시',
+  ]);
+});

@@ -20,7 +20,7 @@ import { pageMetadata } from '../_lib/seo';
 export const metadata = pageMetadata(
   '/housing',
   '신혼부부 주택 공고',
-  '신혼부부가 신청할 수 있는 수도권 공공임대 공고와 모집 일정을 확인하세요.',
+  '신혼부부가 신청할 수 있는 전국 공공임대 공고와 모집 일정을 확인하세요.',
 );
 
 export default function Page() {

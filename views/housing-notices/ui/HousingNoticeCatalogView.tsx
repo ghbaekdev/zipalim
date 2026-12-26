@@ -2,8 +2,16 @@ import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { areaPrices } from '@/widgets/housing-notice-details/lib/areaPrices';
+import {
+  basicDepositPercent,
+  noticeDepositChoices,
+} from '@/widgets/housing-notice-details/lib/depositChoices';
 import { eligibilityPoints } from '@/widgets/housing-notice-details/lib/eligibilityPoints';
-import { homeSelectionNote } from '@/widgets/housing-notice-details/lib/homeSelectionNote';
+import {
+  homeSelectionNote,
+  homeSelectionOf,
+  recruitRegions,
+} from '@/widgets/housing-notice-details/lib/homeSelectionNote';
 import { housingDetailToc } from '@/widgets/housing-notice-details/lib/housingDetailToc';
 import { middleAdIndex } from '@/widgets/housing-notice-details/lib/middleAdIndex';
 import { homeUnit } from '@/widgets/housing-notice-details/lib/noticeFigures';
@@ -11,7 +19,10 @@ import { noticeLinks } from '@/widgets/housing-notice-details/lib/noticeLinks';
 import {
   questionGroups,
   withFactGroups,
+  withHomeSelection,
 } from '@/widgets/housing-notice-details/lib/questionGroups';
+import type { TrackPeriod } from '@/widgets/housing-notice-details/lib/trackSchedule';
+import DepositChoices from '@/widgets/housing-notice-details/ui/DepositChoices';
 import HousingSourceLink from '@/widgets/housing-notice-details/ui/HousingSourceLink';
 import NoticeActions from '@/widgets/housing-notice-details/ui/NoticeActions';
 import NoticeBodyFold from '@/widgets/housing-notice-details/ui/NoticeBodyFold';
@@ -19,25 +30,29 @@ import NoticeHero from '@/widgets/housing-notice-details/ui/NoticeHero';
 import NoticeLinkButton from '@/widgets/housing-notice-details/ui/NoticeLinkButton';
 import NoticeStateCard from '@/widgets/housing-notice-details/ui/NoticeStateCard';
 import NoticeSummaryCard from '@/widgets/housing-notice-details/ui/NoticeSummaryCard';
+import PaymentPlanCard from '@/widgets/housing-notice-details/ui/PaymentPlanCard';
 import QuestionGroups from '@/widgets/housing-notice-details/ui/QuestionGroups';
 import RemainingStepsCard from '@/widgets/housing-notice-details/ui/RemainingStepsCard';
 import SectionBlocks from '@/widgets/housing-notice-details/ui/SectionBlocks';
+import SupportCard from '@/widgets/housing-notice-details/ui/SupportCard';
 import NoticeActionBar from '@/widgets/housing-notice-headers/ui/NoticeActionBar';
 
 import { isHomeFinderTarget } from '@/features/home-finder/lib/isHomeFinderTarget';
 import { toRentConversion } from '@/features/rent-conversions/lib/toRentConversion';
+import type { RentOpening } from '@/features/rent-conversions/model/rentConversion';
 import RentConversionCard from '@/features/rent-conversions/ui/RentConversionCard';
 
 import { formatHousingLocations } from '@/entities/housing-notices/lib/formatHousingLocations';
 import { housingDocuments } from '@/entities/housing-notices/lib/housingDocuments';
 import { withoutInternalTerms } from '@/entities/housing-notices/lib/internalTerms';
 import { mergeTieredUnits } from '@/entities/housing-notices/lib/mergeTieredUnits';
+import type { NoticePlace } from '@/entities/housing-notices/lib/mergeTieredUnits';
 import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
 import type { NoticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import { isEnded, NoticeState } from '@/entities/housing-notices/lib/noticeState';
 import type { StepItem } from '@/entities/housing-notices/lib/scheduleSteps';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
-import { ApplicationMethod } from '@/entities/housing-notices/model/housingDetail';
+import { ApplicationMethod, HomeSelection } from '@/entities/housing-notices/model/housingDetail';
 import type { HousingDetail } from '@/entities/housing-notices/model/housingDetail';
 import { myhomePdfLabels } from '@/entities/housing-notices/model/myhomeCatalog';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
@@ -54,8 +69,12 @@ type Props = {
   detail?: HousingDetail;
   state: NoticeState;
   applicationStatus: ApplicationStatus;
+  /** 지금 신청을 받는 공급 유형이 있는지. 유형이 없는 공고면 true */
+  takesApplicants: boolean;
   /** 신청 기간과 배지. 취소·정정 중인 공고면 null */
   period: NoticePeriod | null;
+  /** 유형별 접수일. 유형마다 다르지 않으면 비어 있다. */
+  trackPeriods: TrackPeriod[];
   /** 한국 날짜 YYYY-MM-DD */
   today: string;
   /** 이 공고가 속한 목록 */
@@ -69,12 +88,18 @@ type Props = {
   mapLink?: ReactNode;
   /** "캘린더에서 보기". 캘린더에 없는 공고면 비운다. */
   calendarLink?: ReactNode;
+  /** 연결된 공고 목록에 넣는, 같은 공고의 청약홈 화면 링크(`<li>`). 없으면 비운다. */
+  applyhomeLinks?: ReactNode;
   /** 좁은 화면의 머리에 두는 내 조건 한 줄 */
   matchLine?: ReactNode;
   /** 머리의 핵심 숫자. 상세가 없으면 비운다. */
   figures?: ReactNode;
   /** 내 조건 카드와 집 찾기. 순서는 조건이 있는지에 따라 다르다. */
   matchAndFinder?: ReactNode;
+  /** 집 찾기가 없는 공고에서 소득 구간을 고르는 금액. 구간이 없으면 비운다. */
+  tierPrices?: ReactNode;
+  /** 전환 계산기를 보는 사람의 유형이나 소득 구간에서 열게 한다. 비우면 첫 주택형에서 연다. */
+  withRentOpening?: (card: (opening: RentOpening | null) => ReactNode) => ReactNode;
   /** "어떤 집이고, 얼마인가요?"에 넣을 주택 위치 미리보기 */
   locationPreview?: ReactNode;
   /** 끝난 공고에서 권하는 새 회차와 비슷한 공고 */
@@ -101,7 +126,9 @@ export default function HousingNoticeCatalogView({
   detail,
   state,
   applicationStatus,
+  takesApplicants,
   period,
+  trackPeriods,
   today,
   listPath,
   backLink,
@@ -109,9 +136,12 @@ export default function HousingNoticeCatalogView({
   barControls,
   mapLink,
   calendarLink,
+  applyhomeLinks,
   matchLine,
   figures,
   matchAndFinder,
+  tierPrices,
+  withRentOpening = (card) => card(null),
   locationPreview,
   alternatives,
   remainingSteps = [],
@@ -125,13 +155,16 @@ export default function HousingNoticeCatalogView({
   const officialUrl = notice.resolvedOfficialUrl ?? notice.officialUrl;
   const online =
     applicationStatus !== ApplicationStatus.CLOSED &&
+    takesApplicants &&
     detail?.facts.application.methods.includes(ApplicationMethod.ONLINE);
   const documents = housingDocuments(notice);
+  const brief = detail ? noticeBrief(detail) : null;
   const original = documents[0] && { url: documents[0].url, converted: notice.pdfConverted };
   const ended = isEnded(state);
   const content =
     detail &&
     detailContent(detail, { hasPreview: Boolean(locationPreview), hasConversion: !ended });
+  const conversion = content?.conversion;
   const { official, main, side, bar, originalInBar } = noticeLinks({
     state,
     officialUrl,
@@ -159,14 +192,45 @@ export default function HousingNoticeCatalogView({
         documents={documents}
         today={today}
         points={content.points}
+        trackPeriods={trackPeriods}
         prices={content.prices}
+        priceChoices={
+          content.deposits ? (
+            <DepositChoices
+              choices={content.deposits.choices}
+              basicPercent={content.deposits.basicPercent}
+              unit={homeUnit(detail.facts.tenure)}
+              source={<HousingSourceLink source={content.deposits.source} documents={documents} />}
+            />
+          ) : (
+            tierPrices
+          )
+        }
         homeUnit={homeUnit(detail.facts.tenure)}
+        payment={
+          brief &&
+          brief.paymentPlans.length > 0 && (
+            <PaymentPlanCard
+              plans={brief.paymentPlans}
+              points={brief.points}
+              documents={documents}
+            />
+          )
+        }
         homeNote={content.homeNote}
+        regions={content.regions}
+        support={
+          content.support.length > 0 && (
+            <SupportCard support={content.support} documents={documents} />
+          )
+        }
         locationPreview={locationPreview}
         rentConversion={
-          content.conversion && (
+          conversion &&
+          withRentOpening((opening) => (
             <RentConversionCard
-              conversion={content.conversion}
+              conversion={conversion}
+              opening={opening}
               source={
                 detail.facts.conversion?.source && (
                   <HousingSourceLink
@@ -176,7 +240,7 @@ export default function HousingNoticeCatalogView({
                 )
               }
             />
-          )
+          ))
         }
         middleAd={
           // 접힌 자리에서는 광고가 보이지 않는다.
@@ -221,7 +285,7 @@ export default function HousingNoticeCatalogView({
                   ? myhomePdfLabels[notice.pdfStatus]
                   : state === NoticeState.LIKELY_CLOSED
                     ? '지난 공고'
-                    : applicationStatus
+                    : (period?.status ?? applicationStatus)
               }
               metadata={[
                 notice.supplier,
@@ -247,7 +311,7 @@ export default function HousingNoticeCatalogView({
                   <p className="text-hub-muted mt-1 leading-relaxed">{locations.join(', ')}</p>
                 </details>
               )}
-              {sources.size > 0 && (
+              {(sources.size > 0 || applyhomeLinks) && (
                 <ul aria-label="연결된 공고" className="mt-2 flex flex-wrap gap-x-4 text-sm">
                   {[...sources].map(([url, slug]) => (
                     <li key={url}>
@@ -263,6 +327,7 @@ export default function HousingNoticeCatalogView({
                       </a>
                     </li>
                   ))}
+                  {applyhomeLinks}
                 </ul>
               )}
             </NoticeHero>
@@ -302,11 +367,7 @@ export default function HousingNoticeCatalogView({
             <div data-area="summary" className="grid min-w-0 gap-3 empty:hidden sm:gap-4">
               {singlesOnly?.note}
               {detail && (
-                <NoticeSummaryCard
-                  summary={detail.summary}
-                  brief={noticeBrief(detail)}
-                  documents={documents}
-                />
+                <NoticeSummaryCard summary={detail.summary} brief={brief} documents={documents} />
               )}
               {!detail && state !== NoticeState.ACTIVE && !isEnded(state) && (
                 <NoticeStateCard state={state} officialUrl={officialUrl} listPath={listPath} />
@@ -364,23 +425,47 @@ function detailContent(
   detail: HousingDetail,
   { hasPreview, hasConversion }: { hasPreview: boolean; hasConversion: boolean },
 ) {
-  // 규격 2 이전에 정리한 상세에는 locations가 없다.
   const points = eligibilityPoints(detail.facts);
-  const prices = areaPrices(detail, mergeTieredUnits(detail.locations ?? []));
-  const homeNote = homeSelectionNote(detail);
-  const conversion = hasConversion && !homeNote ? toRentConversion(detail) : null;
+  // 규격 2 이전에 정리한 상세에는 locations가 없다.
+  const places = mergeTieredUnits(detail.locations ?? []);
+  const deposits = depositsOf(detail, places);
+  const prices = deposits ? null : areaPrices(detail, places);
+  const selection = homeSelectionOf(detail);
+  const homeNote = homeSelectionNote(detail, { showsDeposits: Boolean(deposits) });
+  const support = selection === HomeSelection.FIND_OWN ? (noticeBrief(detail)?.support ?? []) : [];
+  // 비율이 정해진 공고에서 계산기를 두면 아무 금액으로나 바꿀 수 있다고 오해한다.
+  const conversion = hasConversion && !homeNote && !deposits ? toRentConversion(detail) : null;
   const { groups, contact } = questionGroups(detail.sections);
   return {
     points,
     prices,
-    homeNote,
+    deposits,
+    homeNote: homeNote?.text ?? null,
+    regions: selection === HomeSelection.ASSIGNED_LATER ? recruitRegions(detail.facts.regions) : [],
+    support,
     conversion,
     contact,
     // 검사가 생기기 전에 게시한 상세에는 규격의 이름이 섞인 문장이 있다.
     unresolved: withoutInternalTerms(detail.unresolved),
-    groups: withFactGroups(groups, {
-      who: points.length > 0,
-      home: Boolean(prices || homeNote || hasPreview || conversion),
-    }),
+    groups: withHomeSelection(
+      withFactGroups(groups, {
+        who: points.length > 0,
+        home: Boolean(prices || deposits || homeNote || hasPreview || conversion),
+      }),
+      selection,
+      homeNote?.title ?? null,
+    ),
+  };
+}
+
+/** 고를 보증금 비율과 처음 보여줄 비율. 고를 것이 없으면 null */
+function depositsOf(detail: HousingDetail, places: NoticePlace[]) {
+  const choices = noticeDepositChoices(detail);
+  const options = noticeBrief(detail)?.depositOptions ?? [];
+  if (!choices.length) return null;
+  return {
+    choices,
+    basicPercent: basicDepositPercent(options, places),
+    source: options[0].source,
   };
 }

@@ -18,7 +18,8 @@ export type MapFilters = {
   conditions: boolean;
 };
 
-export type MapSelection = { notice: string | null; place: number };
+/** place는 고른 단지의 순번. 공고만 골랐으면 null */
+export type MapSelection = { notice: string | null; place: number | null };
 
 export const emptyMapFilters: MapFilters = {
   regions: [],
@@ -78,7 +79,7 @@ export function mapSearchParams(source: { get(key: string): string | null }): {
   const [areaMin, areaMax] = range(source.get('area'), number);
   const [priceMin, priceMax] = range(source.get('price'), integer);
   const notice = source.get('notice');
-  const place = Number(source.get('place'));
+  const place = integer(source.get('place'));
   return {
     filters: {
       regions: list(source.get('region'), (value) => REGION.test(value)),
@@ -101,7 +102,7 @@ export function mapSearchParams(source: { get(key: string): string | null }): {
     },
     selection: {
       notice: notice ? notice : null,
-      place: Number.isInteger(place) && place > 0 ? place : 0,
+      place,
     },
   };
 }
@@ -121,17 +122,18 @@ export function toMapSearch(filters: MapFilters, selection: MapSelection): URLSe
   if (filters.conditions) result.set('conditions', MAP_CONDITIONS_ON);
   if (selection.notice) {
     result.set('notice', selection.notice);
-    if (selection.place > 0) result.set('place', String(selection.place));
+    if (selection.place !== null) result.set('place', String(selection.place));
   }
   return result;
 }
 
-/** 없는 공고면 null, 없는 주소 순번이면 첫 주소로 돌린다. */
+/** 없는 공고면 null, 없는 주소 순번이면 고르지 않은 것으로 본다. */
 export function resolveSelection(
   notices: MapNotice[],
   selection: MapSelection,
-): { notice: MapNotice; place: number } | null {
+): { notice: MapNotice; place: number | null } | null {
   const notice = notices.find(({ key }) => key === selection.notice);
   if (!notice) return null;
-  return { notice, place: notice.places[selection.place] ? selection.place : 0 };
+  const { place } = selection;
+  return { notice, place: place !== null && notice.places[place] ? place : null };
 }

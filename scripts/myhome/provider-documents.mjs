@@ -1,10 +1,13 @@
 import { load } from 'cheerio';
 
+import { relayRequest } from './relay.mjs';
+
 const documentOrigins = {
   lh: ['https://apply.lh.or.kr'],
   sh: ['https://www.i-sh.co.kr', 'https://i-sh.co.kr'],
   gh: ['https://www.gh.or.kr', 'https://gh.or.kr', 'https://apply.gh.or.kr'],
   soco: ['https://soco.seoul.go.kr'],
+  applyhome: ['https://www.applyhome.co.kr', 'https://static.applyhome.co.kr'],
   myhome: ['https://www.myhome.go.kr', 'https://myhome.go.kr', 'https://m.myhome.go.kr'],
 };
 
@@ -33,15 +36,6 @@ function allowedAddress(url, provider, attachment) {
       (attachment && provider === 'gh' && url.origin === 'https://apply-cdn.gh.or.kr') ||
       Boolean(attachment && converted && url.href.startsWith(converted)))
   );
-}
-
-/** 마이홈은 해외 서버(GitHub Actions)에서 열리지 않아 서울 리전의 사이트가 대신 받는다. */
-function relayRequest(address) {
-  const token = process.env.HOUSING_MUSE_TOKEN?.trim();
-  if (!token) throw new Error('마이홈을 대신 받으려면 HOUSING_MUSE_TOKEN이 필요합니다.');
-  const url = new URL(process.env.MYHOME_RELAY_URL);
-  url.searchParams.set('url', address.href);
-  return { url, headers: { authorization: `Bearer ${token}` } };
 }
 
 export async function fetchDocument(value, provider, referer, method = 'GET') {
@@ -128,9 +122,15 @@ function linkedFiles($, page, provider) {
         url.pathname === '/coHouse/cmmn/file/fileDown.do' &&
         /^\w+$/.test(url.searchParams.get('atchFileId') ?? '') &&
         /^\d+$/.test(url.searchParams.get('fileSn') ?? '');
+      const applyhomeFile =
+        provider === 'applyhome' &&
+        url.pathname === '/ai/aia/getAtchmnfl.do' &&
+        url.searchParams.get('pblancNo') === page.searchParams.get('pblancNo') &&
+        Boolean(page.searchParams.get('pblancNo'));
       if (
         !myhomeFile &&
         !socoFile &&
+        !applyhomeFile &&
         !/\.(?:pdf|xlsx|hwpx?)$/i.test(url.pathname) &&
         !(provider === 'gh' && (ghBoard || ghApplication))
       )
@@ -143,6 +143,8 @@ function linkedFiles($, page, provider) {
         {
           title,
           url,
+          // 청약홈은 링크에 파일 이름이 없고 공고문은 늘 PDF다.
+          ...(applyhomeFile && { format: 'pdf' }),
           officialBody: Boolean(
             myhomeFile && /공고문/u.test(anchor.closest('tr').find('th').first().text()),
           ),
@@ -179,9 +181,13 @@ export function discoverBoardPdf(value, html, provider) {
     ...linkedFiles($, page, provider),
   ];
   const filesByUrl = new Map();
-  for (const { title, url, officialBody } of rawFiles) {
+  for (const { title, url, officialBody, format: knownFormat } of rawFiles) {
     const filenameFormat = title.match(/\.(pdf|xlsx)$/i)?.[1];
-    const format = (filenameFormat ?? url.pathname.match(/\.(pdf|xlsx)$/i)?.[1])?.toLowerCase();
+    const format = (
+      filenameFormat ??
+      url.pathname.match(/\.(pdf|xlsx)$/i)?.[1] ??
+      knownFormat
+    )?.toLowerCase();
     if (!format) continue;
     const existing = filesByUrl.get(url.href);
     if (existing && !filenameFormat && existing.title) continue;

@@ -1,4 +1,6 @@
+import { MatchTone } from '../../../entities/housing-notices/model/noticeMatch.ts';
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
+import { DAY_MS } from '../../../shared/lib/calendarDate.ts';
 import { saleProvinces } from '../../sale-filters/lib/saleSearchParams.ts';
 import type { CalendarNotice } from '../model/types.ts';
 
@@ -84,6 +86,11 @@ export function shiftMonth(month: string, amount: number) {
   return new Date(Date.UTC(year, number - 1 + amount, 1)).toISOString().slice(0, 7);
 }
 
+/** YYYY-MM-DD에 날을 더한다 */
+export function shiftDate(date: string, amount: number) {
+  return new Date(Date.parse(date) + amount * DAY_MS).toISOString().slice(0, 10);
+}
+
 export function moveToMonth(view: CalendarView, month: string, today: string): CalendarView {
   return { ...view, month, date: defaultDate(month, today) };
 }
@@ -135,7 +142,12 @@ export function filterCalendarNotices(
       return false;
     }
     if (view.saved && !notice.saved) return false;
-    if (view.conditions && !notice.matchesConditions) return false;
+    if (
+      view.conditions &&
+      (!notice.matchesConditions || notice.match?.tone === MatchTone.BLOCKED)
+    ) {
+      return false;
+    }
     return true;
   });
 }

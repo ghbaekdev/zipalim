@@ -7,6 +7,7 @@ import {
   groupFigures,
   groupHomes,
   hasYouthIncome,
+  homesInTier,
   moveInOf,
   mySupplyGroup,
   supplyNames,
@@ -523,4 +524,30 @@ test('청년으로 확정되고 소득을 입력했을 때만 소득이 있는�
     [profile('other', null, income), null],
   ])
     assert.equal(hasYouthIncome(household, asOf), expected);
+});
+
+test('소득 구간을 고르면 집 수는 그대로이고 금액만 바뀐다', () => {
+  const low = '소득 80% 이하 · 시중시세 70%';
+  const high = '소득 80% 초과 · 시중시세 80%';
+  const homes = homesOf([
+    ['가', low, 27.74, 1, 277_446_000, 309_950],
+    ['가', high, 27.74, 1, 317_081_000, 347_110],
+    ['나', low, 29.27, 2, 292_579_000, 326_940],
+    ['나', high, 29.27, 2, 334_376_000, 366_120],
+    ['다', '일반', 40, 3, 100_000_000, 100_000],
+  ]);
+  assert.equal(homes.length, 3);
+  assert.equal(homesInTier(homes, null), homes);
+  const amounts = (supplyType) =>
+    homesInTier(homes, supplyType).map(({ depositKrw, tiers }) => [depositKrw, tiers.length]);
+  assert.deepEqual(amounts(high), [
+    [317_081_000, 0],
+    [334_376_000, 0],
+    [100_000_000, 0],
+  ]);
+  assert.deepEqual(amounts(low), [
+    [277_446_000, 0],
+    [292_579_000, 0],
+    [100_000_000, 0],
+  ]);
 });

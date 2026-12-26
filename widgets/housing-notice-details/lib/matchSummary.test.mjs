@@ -240,3 +240,18 @@ test('기준을 따로 보여주면 이유 끝의 같은 기준은 뺀다', () =
   assert.equal(reasonText(unknown('car', { reason })), reason);
   assert.equal(reasonText(unknown('age', { requirement: '만 19세 이상' })), '나이 이유');
 });
+
+test('내 소득의 금액 구간은 설명에만 더하고, 맞지 않는 공고에서는 뺀다', () => {
+  const describe = (items, priceTierLabel) =>
+    matchSummary(
+      { status: '확인 필요', items },
+      { upcoming: false, hasSelfChecks: false, priceTierLabel },
+    );
+  const items = [ok('homeless'), ok('income')];
+  const summary = describe(items, '소득 80% 초과');
+  assert.equal(summary.tone, 'good');
+  assert.equal(summary.description, '2개 조건이 모두 맞아요. 금액은 소득 80% 초과 기준이에요.');
+  assert.equal(summary.headline, '내 조건 2개 모두 맞아요');
+  assert.match(describe(items, '80% 초과').description, / 금액은 소득 80% 초과 기준이에요\.$/);
+  assert.equal(describe([no('totalAssets')], '소득 80% 초과').description, '총자산 이유');
+});

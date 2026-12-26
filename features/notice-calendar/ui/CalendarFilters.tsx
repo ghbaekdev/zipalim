@@ -53,12 +53,12 @@ export default function CalendarFilters({
   const savedLabel = (
     <>
       <Star aria-hidden="true" className="size-3.5 fill-current" />
-      관심 공고만
+      관심 공고
     </>
   );
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-2 max-sm:-mx-4 max-sm:-my-1 max-sm:[scrollbar-width:none] max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 sm:flex-wrap [&>*]:shrink-0">
       <div
         role="group"
         aria-label="종류"
@@ -125,7 +125,7 @@ export default function CalendarFilters({
           onClick={() => onChange({ ...view, conditions: !view.conditions })}
           className={cn(toggleClass, activeToggleClass)}
         >
-          내 조건에 맞는 공고만
+          내 조건
         </Button>
       ) : (
         <Link
@@ -133,7 +133,7 @@ export default function CalendarFilters({
           prefetch={false}
           className={cn(toggleClass, activeToggleClass)}
         >
-          내 조건에 맞는 공고만
+          내 조건
         </Link>
       )}
       {hasCalendarFilter(view) && <FilterResetButton onClick={onReset} />}

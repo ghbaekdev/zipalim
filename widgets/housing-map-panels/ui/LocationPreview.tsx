@@ -2,7 +2,7 @@ import { MapPinned } from 'lucide-react';
 import Link from 'next/link';
 
 import { placesBounds } from '@/features/housing-map/lib/mapBounds';
-import { nearestStation } from '@/features/housing-map/lib/stationLabel';
+import { ownStation } from '@/features/housing-map/lib/stationLabel';
 import type { MapPlace } from '@/features/housing-map/model/types';
 import StationLine from '@/features/housing-map/ui/StationLine';
 
@@ -23,7 +23,8 @@ type Props = {
 export default function LocationPreview({ places, mapHref, appKey }: Props) {
   const [first] = places;
   const others = places.length - 1;
-  const station = nearestStation(places);
+  // 이름과 주소를 적은 첫 집의 역만 적는다.
+  const station = ownStation(first);
   // 지도를 그리지 않으면 점선 핀도 없다.
   const approximate =
     Boolean(appKey) && places.some((place) => place.position && place.approximate);

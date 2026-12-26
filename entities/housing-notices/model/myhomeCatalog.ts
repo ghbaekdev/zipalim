@@ -77,6 +77,8 @@ export type MyhomeCatalogItem = {
   pdfCopies?: Record<string, string>;
   pdfAnnexPending?: boolean;
   pdfOriginalPending?: boolean;
+  /** 이 정정공고와 따로 올라온 원공고의 마이홈 주소. 정정 전 공고문을 여기서 찾는다. */
+  correctedNoticeUrl?: string;
   /** 공고문을 확보하지 못한 이유 */
   documentIssue?: string;
   housingCostOptions?: HousingCostOption[];

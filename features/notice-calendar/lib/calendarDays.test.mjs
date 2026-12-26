@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { calendarDays, calendarMonthRange, isMonthFilteredOut } from './calendarDays.ts';
+import { calendarDays, calendarMonthRange } from './calendarDays.ts';
 
 const today = '2026-12-15';
 const notice = (key, opensOn, closesOn, extra = {}) => ({
@@ -103,23 +103,4 @@ test('달 범위는 일정이 있는 달 전체와 오늘의 달', () => {
     from: '2026-12',
     to: '2027-03',
   });
-});
-
-test('필터가 그 달의 공고를 모두 뺐을 때만 걸러졌다고 본다', () => {
-  const december = notice('a', '2026-12-14', '2026-12-16');
-  const january = notice('b', '2027-01-04', '2027-01-06');
-  const all = calendarDays([december, january]);
-  assert.equal(isMonthFilteredOut(all, calendarDays([january]), '2026-12'), true);
-  assert.equal(isMonthFilteredOut(all, calendarDays([december]), '2026-12'), false);
-  // 원래 일정이 없는 달은 필터 때문이 아니다.
-  assert.equal(isMonthFilteredOut(all, calendarDays([]), '2026-11'), false);
-  assert.equal(isMonthFilteredOut(all, all, '2026-12'), false);
-});
-
-test('관심 공고의 단계만 있는 달도 필터가 빼면 걸러졌다고 본다', () => {
-  const saved = notice('a', '2026-12-14', '2026-12-16', {
-    saved: true,
-    stages: [{ label: '계약', on: '2027-02-03' }],
-  });
-  assert.equal(isMonthFilteredOut(calendarDays([saved]), calendarDays([]), '2027-02'), true);
 });

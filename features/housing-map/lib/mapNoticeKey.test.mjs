@@ -127,9 +127,8 @@ test('closed notices keep their map key', () => {
     mapNoticeKey(input({ sales: [closedApplyhome] }), { applyhomeId: '1' }),
     'applyhome-1',
   );
-  // 수도권 밖 임대는 마감 뒤에도 지도에 없다.
   const busan = { ...closedRental, regions: ['부산광역시 해운대구'] };
-  assert.equal(mapNoticeKey(input({ catalog: [busan] }), { slug: 'sh-1' }), null);
+  assert.equal(mapNoticeKey(input({ catalog: [busan] }), { slug: 'sh-1' }), 'sh-1');
 });
 
 test('a linked sale whose Applyhome address has no position is not on the map', () => {

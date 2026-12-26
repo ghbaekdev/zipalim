@@ -46,7 +46,7 @@ test('queues notices that have no detail for their current documents', () => {
   assert.deepEqual(slugs({ details: [row(current)] }), []);
   assert.deepEqual(slugs({ details: [row(previous)] }), ['gh-1']);
   assert.deepEqual(slugs({ notices: [notice('gh-1', { pdfStatus: 'pending' })] }), []);
-  assert.deepEqual(slugs({ notices: [notice('gh-1', { regions: ['부산광역시'] })] }), []);
+  assert.deepEqual(slugs({ notices: [notice('gh-1', { regions: ['부산광역시'] })] }), ['gh-1']);
 });
 
 test('stops after three rejections of the same documents', () => {
@@ -72,15 +72,9 @@ test('hands out what is left of the daily limit, closest deadline first', () => 
   assert.deepEqual(slugs({ notices: notices.slice(0, 2) }), ['gh-0', 'undated']);
 });
 
-test('sale notices outside the capital area wait behind the others', () => {
-  const busan = notice('busan', {
-    kind: '분양',
-    regions: ['부산광역시 해운대구'],
-    endsOn: '2026-12-13',
-  });
-  const rentals = Array.from({ length: 30 }, (_, index) => notice(`gh-${index}`));
-  assert.ok(!slugs({ notices: [busan, ...rentals] }).includes('busan'));
-  assert.deepEqual(slugs({ notices: [busan, ...rentals.slice(0, 2)] }), ['gh-0', 'gh-1', 'busan']);
+test('the region does not change the order, only the deadline does', () => {
+  const busan = notice('busan', { regions: ['부산광역시 해운대구'], endsOn: '2026-12-13' });
+  assert.deepEqual(slugs({ notices: [notice('gh-0'), busan] }), ['busan', 'gh-0']);
 });
 
 test('hands out the whole backlog when the daily limit is lifted', () => {

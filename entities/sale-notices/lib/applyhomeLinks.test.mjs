@@ -40,3 +40,9 @@ test('follows the representative notice and later corrections', () => {
     { 'lh-1': '1', 'lh-2': '1' },
   );
 });
+
+test('knows a private sale by its number before the snapshot links it', () => {
+  assert.deepEqual(links([sale('2026000652', [])], [item('sale-2026000652')]), {
+    'sale-2026000652': '2026000652',
+  });
+});

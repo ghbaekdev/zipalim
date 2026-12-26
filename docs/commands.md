@@ -67,11 +67,11 @@ node --env-file=.env.local scripts/load-benefits.mjs
 - 기존 정규화 행은 `youth_relevance`와 `eligibility.youth`만 덮어쓴다.
 - 테스트: `node --test scripts/benefits/*.test.mjs`
 
-외부 API 응답 캐시는 `.cache/`에 쌓인다. 화면의 "API에서 새로 받기" 버튼이나 `?refresh=1`로 갱신한다.
+외부 API 응답 캐시는 `.cache/`에 쌓인다. 파일을 쓸 수 없는 운영(Vercel)에서는 서버 메모리에만 남는다. 화면의 "API에서 새로 받기" 버튼이나 `?refresh=1`로 갱신한다.
 
 ## 마이홈 주택 공고 동기화
 
-`/housing`은 마이홈과 SH·GH·LH의 수도권 공공임대, 서울시 청년안심주택 목록을 보여준다. 같은 카탈로그의 분양 공고는 `/housing/sales`에 청약홈 공고와 함께 나온다. 수집은 화면 요청과 독립적으로 실행한다.
+`/housing`은 마이홈과 SH·GH·LH의 전국 공공임대, 서울시 청년안심주택 목록을 보여준다. 같은 카탈로그의 분양 공고는 `/housing/sales`에 청약홈 공고와 함께 나온다. 수집은 화면 요청과 독립적으로 실행한다.
 
 ```bash
 python3 -m venv .cache/myhome-venv
@@ -85,7 +85,7 @@ MYHOME_PYTHON=.cache/myhome-venv/bin/python node --env-file=.env.local scripts/m
 - 청년안심주택(`soco-<id>`)은 [청년안심주택 누리집](https://soco.seoul.go.kr/youth/bbs/BMSR00015/list.do?menuNo=400008)의 모집공고 게시판이 쓰는 JSON 목록에서 최근 6개월을 읽는다. 문서화된 API가 아니라 예고 없이 바뀔 수 있다. 접수 기간은 본문의 "청약신청" 줄에서 읽고, 못 읽으면 목록의 청약 시작일 하루로 둔다. 같은 단지의 추가모집은 공고마다 따로 둔다. SH가 내는 공공임대는 SH 게시판에 같은 회차("2026년 2차 청년안심주택")가 있으면 SH 공고 한 건만 표시한다.
 - 마이홈과 같은 공고는 목록에 기관 공식 데이터 한 건을 표시한다. 같은 원문을 여러 단지나 모집 범위가 공유하면 개별 공고를 유지한다. 중복으로 숨긴 공고도 기존 상세 주소에서 열 수 있다. SH·GH·LH·청년안심주택 출처가 일시적으로 실패하면 해당 출처의 이전 공고를 유지한다.
 - LH 정정공고는 공식 상세 페이지에 게시된 연결로 확인한다. 원공고와 정정본이 같은 모집 건이면 목록에 최신본만 표시한다. 이 확인은 PDF 처리 한도와 별도로 실행한다.
-- 접수 중·예정인 수도권 임대와 전국 분양 공고 가운데 오늘 확인하지 않은 원문을 최대 10건 확인한다. 수도권 밖 분양은 수도권 공고 뒤에 처리한다(Muse 대기 목록도 같다). GitHub Actions는 `MYHOME_PARSE_LIMIT=100`으로 실행한다. `MYHOME_PARSE_LIMIT=0`은 원문 확인 없이 목록과 게시판 접수 일정을 갱신한다. `--notice=rent-21590`처럼 ID를 지정하면 해당 공고의 원문을 바로 다시 확인한다.
+- 접수 중·예정인 전국 임대와 분양 공고 가운데 오늘 확인하지 않은 원문을 최대 10건 확인한다. 정정공고와 처음 확인하는 공고를 먼저, 그다음 마감이 빠른 공고를 확인한다. Muse 대기 목록은 상세가 없는 공고부터 마감이 빠른 순이다. 최근 여섯 달 공고만 조회하지만, 그보다 오래된 공고도 접수 중이면 원문을 확인한다. 마이홈에 정정공고가 따로 올라오면 원공고를 정정공고로 잇는다. GitHub Actions는 `MYHOME_PARSE_LIMIT=100`으로 실행한다. `MYHOME_PARSE_LIMIT=0`은 원문 확인 없이 목록과 게시판 접수 일정을 갱신한다. `--notice=rent-21590`처럼 ID를 지정하면 해당 공고의 원문을 바로 다시 확인한다.
 - 세 기관의 공식 공고에서 본문 PDF와 공급주택목록·임대조건 PDF/XLSX 별첨을 찾아 주소, 해시, 쪽수를 카탈로그에 적는다. 내용 정리는 Muse가 한다. 원문을 확보하지 못해도 목록과 공식 공고 링크는 표시하고, 확보하지 못한 이유는 실행 기록의 표에 나온다.
 - GH 게시글에 파일명이 서로 다른 공고문 PDF가 여러 개면(단지별 공고문) 첫 파일이 본문, 나머지가 별첨이다. 모두 정정본이어도 같다. 정정본 여러 개와 정정 전 공고문이 섞여 있으면 짝을 알 수 없어 원문 없이 남긴다.
 - 기관이 공고문을 HWP로만 올린 공고는 HWP를 LibreOffice(H2Orestart 확장)로 PDF로 바꿔 Supabase Storage의 `housing-documents` 버킷에 올리고, 그 주소를 원문으로 쓴다(`pdfConverted: true`). 공고문이 여러 개면 첫 파일이 본문, 나머지가 별첨이다. 변환본 이름은 HWP의 SHA-256이라 같은 HWP는 한 번만 바꾼다. 변환본에서 한글이 절반 이상의 쪽에서 읽히지 않으면(확장·한글 글꼴 누락) 올리지 않고 `HWP 공고문을 PDF로 바꾸지 못했어요.`로 남긴다. PDF가 있는 공고는 바꾸지 않는다. `--publish`로 실행할 때만 동작하고, 로컬에서는 `soffice`가 PATH에 있거나 `MYHOME_SOFFICE`로 경로를 지정해야 한다.
@@ -95,7 +95,7 @@ MYHOME_PYTHON=.cache/myhome-venv/bin/python node --env-file=.env.local scripts/m
 - 운영 DB에 `20261122000100_myhome_catalog.sql`과 `20261206000000_housing_detail_publication.sql`을 적용한다. `--publish`는 기존 카탈로그와 로컬 목록을 이어받아 화면용 목록을 Supabase에 게시한다.
 - SH·GH·LH 신규 상세 주소의 관심 공고 저장을 위해 운영 DB에 `20261129000000_saved_housing_notice_sources.sql`을, 청년안심주택 공고 저장을 위해 `20261218000000_saved_youth_safe_notices.sql`을 적용한다.
 - GitHub 저장소의 **Settings → Secrets and variables → Actions**에 `DATA_GO_KR_SERVICE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `HOUSING_MUSE_TOKEN`을 저장소 시크릿으로 등록한다. 게시 직후 화면에 반영하려면 `SITE_URL`과 `CACHE_REVALIDATE_TOKEN`(Vercel 환경 변수와 같은 값)도 등록한다. 없으면 캐시가 몇 시간 안에 만료될 때 반영된다. Supabase 설정은 Vercel 운영 배포가 조회하는 프로젝트와 일치해야 한다.
-- 마이홈은 GitHub Actions의 해외 서버에서 열리지 않는 것으로 보여, Actions는 `MYHOME_RELAY_URL`(`/api/housing/muse/myhome`, 서울 리전)로 공고문을 받는다. 이 값이 없는 로컬에서는 마이홈에 바로 접속한다. `curl`은 한국에서도 응답을 받지 못하므로 접속 확인에 쓰지 않는다.
+- 마이홈은 GitHub Actions의 해외 서버에서 열리지 않는 것으로 보여, Actions는 `MYHOME_RELAY_URL`(`/api/housing/muse/myhome`, 서울 리전)로 공고문과 마이홈·LH 공고 목록(`apis.data.go.kr`)을 받는다. 목록을 받을 때 Actions는 서비스 키를 보내지 않고 사이트가 Vercel의 `DATA_GO_KR_SERVICE_KEY`를 붙인다. 이 값이 없는 로컬에서는 바로 접속한다. `curl`은 한국에서도 응답을 받지 못하므로 접속 확인에 쓰지 않는다.
 - 기본 브랜치의 **Sync Myhome notices** 작업은 매일 14:00 Muse 하루 작업이 띄운다. 오후 4시 7분(한국 시간) 예약은 예비로 남겨 두었다. 첫 목록 게시와 전체 갱신은 **Actions → Sync Myhome notices → Run workflow**에서 실행한다. 원문은 하루에 한 번만 확인하므로, 당일 특정 공고의 정정이나 HWP 변환을 다시 확인할 때는 **Run workflow**의 `notices`에 공고 ID를 쉼표로 적어 실행한다(예: `gh-65449,sale-1513`). 운영 환경에서 `node --env-file=.env.local scripts/myhome/sync.mjs --publish --notice=공고ID`로도 할 수 있다.
 - GitHub 러너에서 원본과 글자는 실행 중에만 보관한다. 별도 작업자에서 파일을 보관하려면 영속 디스크를 `MYHOME_DATA_DIR`로 지정한다.
 - 강제 종료로 `sync.lock`이 남으면 실행 중인 동기화 작업이 없는 것을 확인한 다음 해당 빈 디렉터리를 제거한다.
@@ -111,7 +111,8 @@ node --env-file=.env.local scripts/applyhome/sync.mjs --publish  # Supabase appl
 
 - 모집공고일 기준 최근 120일의 공고와 공고별 주택형·특별공급 신청·경쟁률·당첨가점을 매번 모두 다시 받는다(약 130건, 15초 안팎). 분양전환 가능임대는 뺀다.
 - 국민·신혼희망타운 공고는 모집공고일과 제목의 지구·블록 표기가 같은 카탈로그 분양 공고와 묶는다. 정정 표시만 다른 공고는 하나로 보고, 후보가 둘 이상이면 묶지 않는다. 실행 끝에 유형별 묶인 건수와 묶지 못한 LH 공고를 출력한다.
-- 하나라도 받지 못하거나 0건이면 실패하고 이전 스냅샷을 그대로 둔다. `--publish`는 게시된 `myhome_catalog`와 묶는다. 게시된 카탈로그가 없으면 묶지 않고 청약홈 공고만 게시한다.
+- 민영 분양은 `scripts/myhome/sync.mjs`가 지난 스냅샷에서 접수가 끝나지 않은 공고를 골라 `sale-<청약홈 번호>`로 카탈로그에 넣고, 청약홈 화면의 "모집공고문 보기" PDF를 확인한다. Muse가 정리하면 청약홈 공고가 그 상세를 연다. 환경 변수 `APPLYHOME_NOTICES`에 청약홈 번호를 쉼표로 적으면 그 공고만 넣고, 없으면 전체를 넣는다. 새 공고는 스냅샷에 오른 다음 수집부터 들어간다.
+- 하나라도 받지 못하면 실패하고 이전 스냅샷을 그대로 둔다. 청약홈이 정상 응답으로 빈 목록을 줄 때가 있어(2026-12-21·22), 전체 건수(`totalCount`)가 0이거나 분양 공고·주택형이 0건이면 오류로 보고 다시 시도한다. `--publish`는 게시된 `myhome_catalog`와 묶는다. 게시된 카탈로그가 없으면 묶지 않고 청약홈 공고만 게시한다.
 - 운영 DB에 `20261213000300_applyhome_sales.sql`을 SQL Editor로 적용한다. 적용 전이거나 게시 전이면 화면은 로컬 수집 결과를, 그것도 없으면 카탈로그 분양만 보여준다.
 - **Sync Myhome notices** 작업이 카탈로그 게시 다음 단계로 실행한다. 카탈로그 수집이 실패해도 이전 카탈로그와 묶어 실행한다.
 
@@ -215,7 +216,7 @@ where accepted = false
 ```
 
 - 예약이 끝났는지는 Supabase의 `housing_detail_submissions`에서 본다. 게시·거절, 오류, 제출 시각이 남는다.
-- 새 상세의 검색용 숫자와 본문 표의 금액을 원문과 대조한 결과와 세 번 거절된 공고는 다음 날 **Sync Myhome notices** 실행 요약에 나온다. 바로 보려면 `node --env-file=.env.local scripts/myhome/quality-report.mjs`를 실행한다(결과를 운영 DB에 기록한다).
+- 새 상세의 검색용 숫자, 본문 표의 금액, AI 요약의 숫자를 원문과 대조한 결과와 세 번 거절된 공고는 다음 날 **Sync Myhome notices** 실행 요약에 나온다. 바로 보려면 `node --env-file=.env.local scripts/myhome/quality-report.mjs`를 실행한다(결과를 운영 DB에 기록한다).
 - 토큰이 새면 `HOUSING_MUSE_TOKEN`을 바꿔 배포하고 Muse 커넥터의 토큰도 바꾼다. 잘못 올라간 상세는 `housing_notice_details`에서 해당 행을 지운다. 공고가 아직 접수 중이면 다음 대기 목록에 다시 들어간다.
 
 ## 문의하기

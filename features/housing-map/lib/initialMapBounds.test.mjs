@@ -42,11 +42,11 @@ test('initialMapBounds falls back to notices in the desired regions', () => {
 
 test('initialMapBounds falls back to Seoul', () => {
   assert.deepEqual(
-    initialMapBounds(notices, { notice: null, place: 0 }, [], emptyMapFilters),
+    initialMapBounds(notices, { notice: null, place: null }, [], emptyMapFilters),
     SEOUL_BOUNDS,
   );
   assert.deepEqual(
-    initialMapBounds(notices, { notice: null, place: 0 }, ['부산광역시'], emptyMapFilters),
+    initialMapBounds(notices, { notice: null, place: null }, ['부산광역시'], emptyMapFilters),
     SEOUL_BOUNDS,
   );
 });
@@ -58,11 +58,11 @@ test('initialMapBounds ignores desired-region notices the filters hide', () => {
   };
   const desired = ['서울특별시|강남구'];
   assert.deepEqual(
-    initialMapBounds([...notices, closed], { notice: null, place: 0 }, desired, emptyMapFilters),
+    initialMapBounds([...notices, closed], { notice: null, place: null }, desired, emptyMapFilters),
     SEOUL_BOUNDS,
   );
   assert.deepEqual(
-    initialMapBounds([...notices, closed], { notice: null, place: 0 }, desired, {
+    initialMapBounds([...notices, closed], { notice: null, place: null }, desired, {
       ...emptyMapFilters,
       statuses: ['접수 종료'],
     }),

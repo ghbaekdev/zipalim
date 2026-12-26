@@ -42,3 +42,24 @@ test('provinces are shortened for display', () => {
   const names = ['서울특별시', '경기도', '강원특별자치도', '충청남도', '세종특별자치시'];
   assert.deepEqual(names.map(shortProvince), ['서울', '경기', '강원', '충남', '세종']);
 });
+
+test('a district found in one province alone matches without its province', () => {
+  // 서울 공고(rent-21692)의 연접지역
+  const near = ['서울특별시', '의정부시', '하남시', '성남시'];
+  const seoul = ['서울특별시'];
+  assert.equal(matchResidence(near, home('경기도', '하남시'), seoul), 'match');
+  assert.equal(matchResidence(near, home('경기도', '수원시'), seoul), 'differs');
+  assert.equal(matchResidence(near, home('경기도'), seoul), 'missing');
+  assert.equal(matchResidence(['광주시'], home('경기도', '광주시'), seoul), 'differs');
+});
+
+test('old province names point at the part of the merged province they used to be', () => {
+  const merged = '전남광주통합특별시';
+  assert.equal(matchResidence(['광주광역시'], home(merged, '북구'), [merged]), 'match');
+  assert.equal(matchResidence(['광주광역시'], home(merged, '순천시'), [merged]), 'differs');
+  assert.equal(matchResidence(['전라남도'], home(merged, '순천시'), [merged]), 'match');
+  assert.equal(matchResidence(['전라남도 순천시'], home(merged, '순천시'), []), 'match');
+  assert.equal(matchResidence(['광주광역시'], home(merged), [merged]), 'missing');
+  assert.equal(matchResidence([merged], home(merged, '북구'), []), 'match');
+  assert.equal(matchResidence(['전라북도'], home('전북특별자치도', '전주시'), []), 'match');
+});

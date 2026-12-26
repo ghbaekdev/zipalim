@@ -1,5 +1,7 @@
+import { Check, Star } from 'lucide-react';
+
 import { cn } from '@/shared/lib/cn';
-import { type MapPoint, MapPointTone } from '@/shared/lib/kakao/mapPoint';
+import { type MapPoint, MapPointMark, MapPointTone } from '@/shared/lib/kakao/mapPoint';
 
 type Props = { point: MapPoint; interactive: boolean };
 
@@ -8,6 +10,7 @@ export default function KakaoMapPin({ point, interactive }: Props) {
   // 강조·흐림으로 바뀔 때 초점을 잃지 않게, 모양은 class만 바꾼다.
   const muted = point.tone === MapPointTone.MUTED;
   const active = point.tone === MapPointTone.ACTIVE;
+  const { mark } = point;
   const className = cn(
     'group',
     interactive &&
@@ -21,31 +24,43 @@ export default function KakaoMapPin({ point, interactive }: Props) {
           "after:absolute after:-bottom-[5px] after:left-1/2 after:size-2 after:-translate-x-1/2 after:rotate-45 after:border-r after:border-b after:border-solid after:[border-color:inherit] after:bg-inherit after:content-['']",
           point.approximate && 'border-dashed',
           active
-            ? 'bg-hub-accent border-hub-accent text-white'
-            : [
-                'border-hub-control text-hub-ink bg-white',
-                interactive && 'hover:bg-hub-accent hover:border-hub-accent hover:text-white',
-              ],
+            ? 'bg-hub-ink border-hub-ink text-white'
+            : mark
+              ? 'bg-hub-filter-blue border-hub-filter-blue text-white'
+              : [
+                  'border-hub-control text-hub-ink bg-white',
+                  interactive && 'hover:bg-hub-accent hover:border-hub-accent hover:text-white',
+                ],
         ],
   );
+  const Icon = mark === MapPointMark.SAVED ? Star : Check;
   const content = muted ? (
     <span
       aria-hidden="true"
       className={cn(
-        'border-hub-control block size-3 rounded-full border-[3px] bg-white',
-        interactive && 'group-hover:border-hub-accent motion-safe:transition-colors',
-        point.approximate && 'border-dashed',
+        'bg-hub-accent block size-3.5 rounded-full border-[2.5px] border-white shadow-[0_1px_4px_rgb(25_31_40/0.3)]',
+        interactive && 'group-hover:bg-hub-ink motion-safe:transition-colors',
       )}
     />
   ) : (
     <>
+      {mark && (
+        <Icon
+          aria-hidden="true"
+          strokeWidth={3}
+          className={cn(
+            'mr-1 inline size-3.25 align-[-0.125em]',
+            mark === MapPointMark.SAVED && 'fill-current',
+          )}
+        />
+      )}
       {point.label}
       {point.sublabel && (
         <span
           className={cn(
             'ml-1.5 text-xs font-semibold',
             active
-              ? 'text-[#dbe6ff]'
+              ? 'text-white/75'
               : ['text-hub-muted', interactive && 'group-hover:text-[#dbe6ff]'],
           )}
         >

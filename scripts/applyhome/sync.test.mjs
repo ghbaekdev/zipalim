@@ -22,7 +22,9 @@ const detail = (id, fields) => ({
   RCEPT_ENDDE: '2026-11-18',
   ...fields,
 });
-const page = (data, matchCount = data.length) => Response.json({ data, matchCount });
+/** totalCount는 조건과 관계없는 전체 건수라 정상이면 0이 아니다. */
+const page = (data, matchCount = data.length, totalCount = 3000) =>
+  Response.json({ data, matchCount, totalCount });
 
 /** 상세 목록 응답만 바꿔 끼운다. 하위 엔드포인트는 빈 목록을 준다. */
 function mockApi(t, respond) {
@@ -76,6 +78,27 @@ test('retries when Applyhome is busy or unreachable', async (t) => {
   assert.equal((await collectSales(key, now, wait)).length, 1);
 });
 
+test('retries an empty answer that cannot be true', async (t) => {
+  for (const [endpoint, empty] of [
+    ['getAPTLttotPblancDetail', () => page([])],
+    ['getAPTLttotPblancMdl', () => page([])],
+    ['getAPTSpsplyReqstStus', () => page([], 0, 0)],
+    ['getAPTLttotPblancCmpet', () => page([], 0, 0)],
+    ['getAptLttotPblancScore', () => page([], 0, 0)],
+  ]) {
+    let calls = 0;
+    mockApi(t, (_, name) => (name === endpoint && ++calls === 1 ? empty() : undefined));
+    assert.equal((await collectSales(key, now, wait)).length, 1);
+    assert.equal(calls, 2, endpoint);
+    t.mock.restoreAll();
+  }
+});
+
+test('fails with the counts when the answer stays empty', async (t) => {
+  mockApi(t, (_, name) => (name === 'getAPTLttotPblancDetail' ? page([], 0, 0) : undefined));
+  await assert.rejects(collectSales(key, now, wait), /getAPTLttotPblancDetail: 0건.*전체 0건/);
+});
+
 test('fails without exposing the service key', async (t) => {
   const bodies = [
     () => new Response(`denied ${key}`, { status: 403 }),
@@ -98,7 +121,9 @@ test('fails without exposing the service key', async (t) => {
 test('an incomplete response never replaces the previous snapshot', async (t) => {
   const directory = await workspace(t);
   const file = path.join(directory, 'applyhome.json');
-  await writeFile(file, 'previous');
+  // 읽을 수 있는 목록이어야 응답 때문에 실패한 것을 확인할 수 있다.
+  const previous = JSON.stringify({ notices: [] });
+  await writeFile(file, previous);
   const responses = [
     (_, endpoint) => (endpoint === 'getAPTLttotPblancDetail' ? page([]) : undefined),
     (url, endpoint) =>
@@ -107,13 +132,15 @@ test('an incomplete response never replaces the previous snapshot', async (t) =>
         : undefined,
     (_, endpoint) =>
       endpoint === 'getAptLttotPblancScore' ? new Response('', { status: 500 }) : undefined,
+    // 전체가 빈 목록이면 신청·경쟁률·가점을 빈 값으로 덮어쓰지 않는다.
+    (_, endpoint) => (endpoint === 'getAPTSpsplyReqstStus' ? page([], 0, 0) : undefined),
     // 주택형이 없는 APT 공고는 없다. 빈 목록은 잠깐의 오류로 본다.
     (_, endpoint) => (endpoint === 'getAPTLttotPblancMdl' ? page([]) : undefined),
   ];
   for (const respond of responses) {
     mockApi(t, respond);
     await assert.rejects(syncSales({ directory, publish: false, key, now, wait }));
-    assert.equal(await readFile(file, 'utf8'), 'previous');
+    assert.equal(await readFile(file, 'utf8'), previous);
     t.mock.restoreAll();
   }
 });

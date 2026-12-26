@@ -18,6 +18,7 @@ import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
 import { getBenefits } from '@/entities/benefits/api/getBenefits';
 import { BenefitRelevance } from '@/entities/benefits/model/types';
 import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/getViewerHouseholdProfile';
+import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
 import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
@@ -92,8 +93,8 @@ async function savedRows() {
     if (!account) return [];
     const saved = await getSavedHousingNotices(account.id);
     if (!saved.length) return [];
-    const [now, catalog, facts, snapshot] = await homeSources();
-    return toSavedNoticeRows(saved, catalog, facts, now, snapshot).filter(
+    const [now, catalog, facts, snapshot, briefs] = await homeSources();
+    return toSavedNoticeRows(saved, catalog, facts, now, snapshot, briefs).filter(
       ({ status }) => status !== ApplicationStatus.CLOSED && status !== SaleStatus.CLOSED,
     );
   } catch {
@@ -122,17 +123,18 @@ const currentHousehold = cache(async function currentHousehold() {
 const homeSources = cache(async function homeSources() {
   // 공고 목록이 페이지 캐시에 하루 동안 굳지 않게, 요청을 받은 뒤에 읽는다.
   const now = await requestTime();
-  const [catalog, facts, snapshot] = await Promise.all([
+  const [catalog, facts, snapshot, briefs] = await Promise.all([
     getMyhomeCatalog().catch(() => null),
     getHousingDetails().catch(() => []),
     getSaleSnapshot().catch(() => null),
+    getHousingBriefs().catch(() => []),
   ]);
-  return [now, catalog, facts, snapshot] as const;
+  return [now, catalog, facts, snapshot, briefs] as const;
 });
 
 /** 첫 문장과 공고 카드가 같은 묶음을 쓴다. 임대와 분양을 모두 못 불러오면 null이다. */
 const homeNotices = cache(async function homeNotices() {
-  const [[now, catalog, facts, snapshot], household] = await Promise.all([
+  const [[now, catalog, facts, snapshot, briefs], household] = await Promise.all([
     homeSources(),
     currentHousehold(),
   ]);
@@ -142,6 +144,7 @@ const homeNotices = cache(async function homeNotices() {
     groups: pickHomeHighlights({
       catalog: catalog?.notices ?? null,
       facts,
+      briefs,
       snapshot,
       household,
       now,

@@ -1,15 +1,17 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
+import { noticeListRequest } from './relay.mjs';
+
 const MYHOME = 'https://apis.data.go.kr/1613000/HWSPR02/';
 const RETRIES = 1;
 const RETRY_DELAY = 3_000;
 
 /** 연결이 끊기거나 서버가 바쁘면 한 번 더 받는다. 주소에 서비스 키가 있어 오류에는 원인 코드만 남긴다. */
-async function fetchPage(url, name, page, wait) {
+async function fetchPage({ url, headers }, name, page, wait) {
   for (let attempt = 0; ; attempt++) {
     let failure;
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout(25_000) });
       if (response.ok) return response;
       failure = `마이홈 ${name} HTTP ${response.status}`;
       if (response.status !== 429 && response.status < 500) throw new Error(failure);
@@ -29,14 +31,13 @@ export async function fetchMyhome(kind, startMonth, endMonth, key, wait = delay)
   for (let page = 1; ; page++) {
     const url = new URL(kind.endpoint, MYHOME);
     url.search = new URLSearchParams({
-      serviceKey: key,
       yearMtBegin: startMonth,
       yearMtEnd: endMonth,
       pageNo: String(page),
       numOfRows: String(pageSize),
     }).toString();
 
-    const response = await fetchPage(url, kind.endpoint, page, wait);
+    const response = await fetchPage(noticeListRequest(url, key), kind.endpoint, page, wait);
     const { response: result } = await response.json();
     const code = String(result?.header?.resultCode);
     const body = result?.body;

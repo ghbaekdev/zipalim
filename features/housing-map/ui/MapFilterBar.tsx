@@ -11,14 +11,7 @@ import {
 
 import { cn } from '@/shared/lib/cn';
 
-import {
-  areaLabel,
-  areaValue,
-  MapFilterSection,
-  priceLabel,
-  priceValue,
-  shortRegion,
-} from '../lib/mapFilterOptions';
+import { areaValue, MapFilterSection, priceValue, shortRegion } from '../lib/mapFilterOptions';
 import { type MapFilters, toMapSearch } from '../lib/mapSearchParams';
 import type { MapNotice } from '../model/types';
 import MapFilterSheet from './MapFilterSheet';
@@ -40,47 +33,21 @@ const plainChipClass = 'bg-hub-filter-surface hover:bg-hub-filter-hover text-hub
 const onChipClass =
   'bg-hub-filter-blue-surface text-hub-filter-blue hover:bg-hub-filter-blue-hover';
 
-function chips(filters: MapFilters) {
-  const area = areaValue(filters);
-  return [
-    {
-      section: MapFilterSection.REGION,
-      name: '지역',
-      on: filters.regions.length > 0,
-      label: !filters.regions.length
-        ? '지역'
-        : filters.regions.length === 1
-          ? shortRegion(filters.regions[0])
-          : `${shortRegion(filters.regions[0])} 외 ${filters.regions.length - 1}`,
-    },
-    {
-      section: MapFilterSection.TENURE,
-      name: '거래 유형',
-      on: filters.tenures.length > 0,
-      label: filters.tenures.length ? filters.tenures.join('·') : '거래 유형',
-    },
-    {
-      section: MapFilterSection.STATUS,
-      name: '접수 상태',
-      on: filters.statuses.length > 0,
-      label: filters.statuses.length ? filters.statuses.join('·') : '접수 상태',
-    },
-    {
-      section: MapFilterSection.AREA,
-      name: '전용면적',
-      on: Boolean(area),
-      label: area ? areaLabel(area) : '면적',
-    },
-    {
-      section: MapFilterSection.PRICE,
-      name: '분양가',
-      on: Boolean(priceValue(filters)),
-      label: priceValue(filters) ? `분양가 ${priceLabel(priceValue(filters))}` : '분양가',
-    },
-  ];
+function regionText({ regions: [first, ...others] }: MapFilters) {
+  if (!first) return '지역';
+  return others.length ? `${shortRegion(first)} 외 ${others.length}` : shortRegion(first);
 }
 
-/** 지도 화면의 필터 칩. 칩을 누르면 모든 필터를 담은 창이 그 항목에서 열린다. */
+/** 필터 창에서만 고르는 항목 중 적용한 수. 지역은 옆 칩에 이름이 나와 세지 않는다. */
+const appliedCount = (filters: MapFilters) =>
+  [
+    filters.tenures.length > 0,
+    filters.statuses.length > 0,
+    Boolean(areaValue(filters)),
+    Boolean(priceValue(filters)),
+  ].filter(Boolean).length;
+
+/** 지도 화면의 필터 칩 세 개. 지역과 필터를 누르면 모든 필터를 담은 창이 열린다. */
 export default function MapFilterBar({
   notices,
   filters,
@@ -91,8 +58,8 @@ export default function MapFilterBar({
   className,
 }: Props) {
   const [openAt, setOpenAt] = useState<MapFilterSection | null>(null);
-  const items = chips(filters);
-  const activeCount = items.filter(({ on }) => on).length;
+  const activeCount = appliedCount(filters);
+  const hasRegion = filters.regions.length > 0;
 
   return (
     <div
@@ -102,15 +69,46 @@ export default function MapFilterBar({
         className,
       )}
     >
+      {conditionsFailed ? (
+        <span className={cn(chipClass, plainChipClass, 'text-hub-muted cursor-default')}>
+          내 조건을 불러오지 못했어요
+        </span>
+      ) : hasConditions ? (
+        <button
+          type="button"
+          aria-pressed={filters.conditions}
+          onClick={() => onChange({ ...filters, conditions: !filters.conditions })}
+          className={cn(chipClass, filters.conditions ? onChipClass : plainChipClass)}
+        >
+          {filters.conditions && <Check aria-hidden="true" />}내 조건
+        </button>
+      ) : (
+        <Link
+          href={conditionsEntryPath(
+            ConditionsOrigin.MAP,
+            toMapSearch(filters, { notice: null, place: null }),
+          )}
+          className={cn(chipClass, plainChipClass)}
+        >
+          내 조건
+        </Link>
+      )}
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={hasRegion ? `지역: ${regionText(filters)}` : undefined}
+        onClick={() => setOpenAt(MapFilterSection.REGION)}
+        className={cn(chipClass, hasRegion ? onChipClass : plainChipClass)}
+      >
+        <span className="max-w-56 truncate">{regionText(filters)}</span>
+        <ChevronDown aria-hidden="true" className="shrink-0 opacity-60" />
+      </button>
       <button
         type="button"
         aria-haspopup="dialog"
         aria-label={activeCount ? `필터, ${activeCount}개 적용됨` : '필터'}
-        onClick={() => setOpenAt(MapFilterSection.REGION)}
-        className={cn(
-          chipClass,
-          'text-hub-ink hover:bg-hub-row-hover bg-white shadow-[inset_0_0_0_1px_var(--color-hub-line)]',
-        )}
+        onClick={() => setOpenAt(MapFilterSection.TENURE)}
+        className={cn(chipClass, activeCount > 0 ? onChipClass : plainChipClass)}
       >
         <SlidersHorizontal aria-hidden="true" />
         필터
@@ -123,43 +121,6 @@ export default function MapFilterBar({
           </span>
         )}
       </button>
-      {items.map(({ section, name, on, label }) => (
-        <button
-          key={section}
-          type="button"
-          aria-haspopup="dialog"
-          aria-label={on ? `${name}: ${label}` : undefined}
-          onClick={() => setOpenAt(section)}
-          className={cn(chipClass, on ? onChipClass : plainChipClass)}
-        >
-          <span className="max-w-56 truncate">{label}</span>
-          <ChevronDown aria-hidden="true" className="shrink-0 opacity-60" />
-        </button>
-      ))}
-      {conditionsFailed ? (
-        <span className={cn(chipClass, plainChipClass, 'text-hub-muted cursor-default')}>
-          내 조건을 불러오지 못했어요
-        </span>
-      ) : hasConditions ? (
-        <button
-          type="button"
-          aria-pressed={filters.conditions}
-          onClick={() => onChange({ ...filters, conditions: !filters.conditions })}
-          className={cn(chipClass, filters.conditions ? onChipClass : plainChipClass)}
-        >
-          {filters.conditions && <Check aria-hidden="true" />}내 조건에 맞는 공고
-        </button>
-      ) : (
-        <Link
-          href={conditionsEntryPath(
-            ConditionsOrigin.MAP,
-            toMapSearch(filters, { notice: null, place: 0 }),
-          )}
-          className={cn(chipClass, plainChipClass)}
-        >
-          내 조건에 맞는 공고
-        </Link>
-      )}
       <MapFilterSheet
         notices={notices}
         filters={filters}

@@ -38,3 +38,8 @@ export function newlywedSupply(notice: Supply) {
       .join(' · ') || '신혼 특공 없음'
   );
 }
+
+/** 정리된 상세에서 청약홈 화면으로 가는 링크. 경쟁 정보는 나온 뒤에만 적는다. */
+export function saleLinkLabel({ competition }: Pick<SaleNotice, 'competition'>) {
+  return competition ? '청약홈 물량·경쟁 정보 보기' : '청약홈 물량 보기';
+}

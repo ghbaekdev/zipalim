@@ -9,6 +9,7 @@ import {
   IncomeBasis,
 } from '../model/housingDetail.ts';
 import { checkHousingBrief } from './checkHousingBrief.ts';
+import { currentSido } from './currentSido.ts';
 import {
   isCount,
   isDate,
@@ -354,8 +355,7 @@ export function checkHousingDetail(
         const { sido, sigungu } = record(item);
         const where = `facts.regions[${index}]`;
         if (!isText(sido)) fail(where, 'sido가 필요해요.');
-        else if (!/^(서울특별시|경기도|인천광역시)$/.test(sido))
-          warn(where, `시·도 표기를 확인하세요(${sido}).`);
+        else if (!(currentSido(sido) in regions)) warn(where, `시·도 표기를 확인하세요(${sido}).`);
         if (sigungu !== null && !isText(sigungu)) fail(where, 'sigungu는 문자열 또는 null이에요.');
       });
     if (!Array.isArray(facts.targetGroups) || !facts.targetGroups.length)

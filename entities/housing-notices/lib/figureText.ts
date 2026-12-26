@@ -45,18 +45,19 @@ export function amountText(
 }
 
 type SaleUnits = Pick<HousingLocationUnit, 'salePriceKrw'>[];
+type SaleCosts = Partial<HousingFacts['costs']>;
 
 /**
  * 분양에서 층마다 다른 금액 중 가장 싼 것만 집에 적었는지. 공고의 최고가가 집에 적힌 금액보다 높다.
  * 임대의 최고 보증금은 전환한 금액일 수 있어 분양에만 쓴다.
  */
-export function listsLowestOnly(units: SaleUnits, { salePriceMaxKrw }: HousingFacts['costs']) {
+export function listsLowestOnly(units: SaleUnits, { salePriceMaxKrw }: SaleCosts) {
   const known = units.flatMap((unit) => unit.salePriceKrw ?? []);
   return known.length > 0 && (salePriceMaxKrw ?? 0) > Math.max(...known);
 }
 
 /** 분양가의 최저. 집에 적힌 금액을 먼저 쓰고, 더 비싼 집이 있으면 '부터'를 붙인다. */
-export function saleText(units: SaleUnits, costs: HousingFacts['costs']) {
+export function saleText(units: SaleUnits, costs: SaleCosts) {
   const values = units.map((unit) => unit.salePriceKrw);
   // 모르는 값이 섞인 것처럼 다뤄 금액이 하나여도 '부터'를 붙인다.
   if (listsLowestOnly(units, costs)) return amountText([...values, null]);

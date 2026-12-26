@@ -11,6 +11,8 @@ import { PriceBasis } from '../model/homeFinder';
 
 type Props = {
   homes: FinderHome[];
+  /** 고르지 않아 목록에서 뺀 구간까지, 집에 적힌 모든 구간 */
+  allTiers: (home: FinderHome) => FinderHome['tiers'];
   basis: PriceBasis;
   /** 보증금에서 계약금이 차지하는 비율. 모르면 null */
   contractPercent: HousingBrief['contractDepositPercent'];
@@ -22,11 +24,19 @@ type Props = {
 
 const UNKNOWN_PRICE = '금액은 공고문 확인';
 
-export default function HomeList({ homes, basis, contractPercent, supplyLabel, onConvert }: Props) {
+export default function HomeList({
+  homes,
+  allTiers,
+  basis,
+  contractPercent,
+  supplyLabel,
+  onConvert,
+}: Props) {
   return (
     <ul className="grid gap-x-8 lg:grid-cols-2">
       {homes.map((home) => {
         const sideTexts = sideTextsOf(home, basis, contractPercent);
+        const tiers = allTiers(home);
         const supplies = suppliesText(home, supplyLabel);
         return (
           <li
@@ -59,9 +69,13 @@ export default function HomeList({ homes, basis, contractPercent, supplyLabel, o
                 </div>
               )}
             </div>
-            {home.tiers.length > 0 && (
-              <ul className="bg-hub-canvas my-1 grid gap-1 rounded-xl px-3 py-2.5 tabular-nums">
-                {home.tiers.map((tier) => (
+            {tiers.length > 0 && (
+              // 한 구간만 골라도 다른 구간의 금액은 첫 HTML에 남긴다.
+              <ul
+                hidden={!home.tiers.length}
+                className="bg-hub-canvas my-1 grid gap-1 rounded-xl px-3 py-2.5 tabular-nums"
+              >
+                {tiers.map((tier) => (
                   <li
                     key={tier.supplyType}
                     className="flex flex-wrap items-baseline justify-between gap-x-3"

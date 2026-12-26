@@ -27,7 +27,7 @@ export default function SinglesOnlyCard({ listHref }: Props) {
       </p>
       <Button
         asChild
-        className="text-hub-blue-ink hover:bg-hub-filter-blue-surface mt-4 inline-flex min-h-13 w-full max-w-sm items-center justify-center rounded-[0.875rem] bg-white px-4 py-2 text-center font-bold focus-visible:outline-white"
+        className="text-hub-blue-ink mt-4 inline-flex min-h-13 w-full max-w-sm items-center justify-center rounded-[0.875rem] bg-white px-4 py-2 text-center font-bold hover:bg-white hover:shadow-lg focus-visible:outline-white motion-safe:transition-shadow"
       >
         <Link href={listHref}>부부가 신청할 수 있는 공고 보기</Link>
       </Button>

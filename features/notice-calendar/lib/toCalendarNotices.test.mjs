@@ -126,16 +126,22 @@ const input = ({ catalog = [], sales = [], ...fields }) => ({
 });
 const keys = (notices) => notices.map(({ key }) => key);
 
-test('수도권 임대는 마감했어도 올리고, 지방·중복·취소 임대는 뺀다', () => {
-  const closed = { ...rental, slug: 'rent-closed', startsOn: '2026-11-01', endsOn: '2026-12-01' };
+test('전국 임대를 올리고, 중복·취소와 정리하지 않고 끝난 지방 임대는 뺀다', () => {
+  const past = { startsOn: '2026-11-01', endsOn: '2026-12-01' };
+  const closed = { ...rental, slug: 'rent-closed', ...past };
   const busan = { ...rental, slug: 'busan', regions: ['부산광역시 해운대구'] };
+  const busanClosed = { ...busan, slug: 'busan-closed', ...past };
+  const busanOrganized = { ...busanClosed, slug: 'busan-organized' };
   const duplicate = { ...rental, slug: 'dup', duplicateOf: 'rent-1' };
   const cancelled = { ...rental, slug: 'cancelled', pdfStatus: 'cancelled' };
-  const result = toCalendarNotices(
-    input({ catalog: [rental, closed, busan, duplicate, cancelled] }),
-  );
-  assert.deepEqual(keys(result), ['rent-1', 'rent-closed']);
-  assert.equal(result[1].closesOn, '2026-12-01');
+  const values = input({
+    catalog: [rental, closed, busan, busanClosed, busanOrganized, duplicate, cancelled],
+    facts: [factsRow(busanOrganized, facts())],
+  });
+  const shown = ['rent-1', 'rent-closed', 'busan', 'busan-organized'];
+  assert.deepEqual(keys(toCalendarNotices(values)), shown);
+  assert.equal(toCalendarNotices(values)[1].closesOn, '2026-12-01');
+  assert.ok(keys(toCalendarNotices({ ...values, everyClosed: true })).includes('busan-closed'));
 });
 
 test('임대 날짜는 공고문에서 정리한 기간이 먼저다', () => {
@@ -273,6 +279,7 @@ test('조건 일치는 지도와 같다', () => {
       assessedHouseholdIncomeKrw: 9000000,
       totalAssetsKrw: 100000000,
       hasVehicle: false,
+      pregnant: false,
     },
   });
   const [ineligible] = toCalendarNotices(
@@ -297,4 +304,67 @@ test('지도에 있는 공고만 mapHref를 갖는다', () => {
       ['applyhome-100', null],
     ],
   );
+});
+
+test('정리된 상세가 있는 청약홈 공고는 그 상세를 열고 나머지는 그대로다', () => {
+  const fields = {
+    catalog: [catalogSale],
+    sales: [{ ...applyhome, catalogSlugs: ['lh-1'] }],
+    savedSlugs: ['lh-1'],
+  };
+  const briefs = [{ notice_slug: 'lh-1', document_version: housingDocumentVersion(catalogSale) }];
+  const [before] = toCalendarNotices(input(fields));
+  assert.equal(before.href, '/housing/sales/100');
+  assert.deepEqual(toCalendarNotices(input({ ...fields, briefs })), [
+    { ...before, href: '/housing/lh-1' },
+  ]);
+});
+
+test('접수가 끝나지 않은 공고는 여는 상세의 조건 결과를 갖는다', () => {
+  const match = { tone: 'good', headline: '내 조건 3개 모두 맞아요' };
+  const closed = { ...rental, slug: 'rent-closed', startsOn: '2026-11-01', endsOn: '2026-12-01' };
+  const matches = new Map(
+    [rental, closed, catalogSale].map(({ slug }) => [`/housing/${slug}`, match]),
+  );
+  const notices = toCalendarNotices(input({ catalog: [rental, closed, catalogSale], matches }));
+  assert.deepEqual(
+    notices.map((notice) => [notice.key, notice.match]),
+    [
+      ['rent-1', match],
+      ['rent-closed', null],
+      ['lh-1', match],
+    ],
+  );
+  assert.equal(toCalendarNotices(input({ catalog: [rental] }))[0].match, null);
+});
+
+test('선착순은 시작일부터 접수 중으로 보고, 게시 기한이 지나면 끝난 공고로 본다', () => {
+  const rolling = { ...rental, startsOn: '2026-12-01', endsOn: '2027-06-30' };
+  const ended = { ...rolling, slug: 'rent-ended', endsOn: '2026-12-10' };
+  const notices = toCalendarNotices(
+    input({
+      catalog: [rolling, ended],
+      facts: [rolling, ended].map((notice) => ({
+        ...factsRow(notice, facts()),
+        mentionsRolling: true,
+      })),
+    }),
+  );
+  assert.deepEqual(
+    notices.map(({ key, rolling: isRolling, status }) => [key, isRolling, status]),
+    [
+      ['rent-1', true, '접수 중'],
+      ['rent-ended', false, '접수 종료'],
+    ],
+  );
+});
+
+test('정리하지 않은 청약홈 공고도 남은 날과 분양가를 적는다', () => {
+  const sale = {
+    ...applyhome,
+    houseTypes: [{ name: '084.9A', topPriceManwon: 40000, generalUnits: 1, specialUnits: 0 }],
+  };
+  const [notice] = toCalendarNotices(input({ sales: [sale] }));
+  assert.deepEqual(notice.countdown, { text: 'D-1', urgent: true });
+  assert.equal(notice.price, '분양가 4억원부터');
 });

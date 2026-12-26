@@ -113,15 +113,29 @@ function boxOf<T extends { position: LatLng }>(
   metersPerPixel: number,
   sizeOf: (point: T) => PinSize,
 ): Box {
-  const { lat, lng } = centerOf(members);
-  const x = (lng * METERS_PER_DEGREE_LNG) / metersPerPixel;
-  // 화면의 y는 아래로 커진다.
-  const y = -(lat * METERS_PER_DEGREE_LAT) / metersPerPixel;
   if (members.length > 1) {
+    const { x, y } = toPixels(centerOf(members), metersPerPixel);
     const half = CLUSTER_PX / 2 + GAP_PX / 2;
     return { left: x - half, right: x + half, top: y - half, bottom: y + half };
   }
-  const { width, height } = sizeOf(members[0]);
+  return pointBox(members[0].position, metersPerPixel, sizeOf(members[0]));
+}
+
+function toPixels({ lat, lng }: LatLng, metersPerPixel: number) {
+  return {
+    x: (lng * METERS_PER_DEGREE_LNG) / metersPerPixel,
+    // 화면의 y는 아래로 커진다.
+    y: -(lat * METERS_PER_DEGREE_LAT) / metersPerPixel,
+  };
+}
+
+/** 핀 하나가 화면에서 차지하는 자리(px) */
+export function pointBox(
+  position: LatLng,
+  metersPerPixel: number,
+  { width, height }: PinSize,
+): Box {
+  const { x, y } = toPixels(position, metersPerPixel);
   const half = width / 2 + GAP_PX / 2;
   return {
     left: x - half,
@@ -131,7 +145,7 @@ function boxOf<T extends { position: LatLng }>(
   };
 }
 
-const overlaps = (a: Box, b: Box) =>
+export const overlaps = (a: Box, b: Box) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 function centerOf(members: { position: LatLng }[]): LatLng {

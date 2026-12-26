@@ -5,6 +5,7 @@ import { missingTable } from '@/shared/lib/supabase/missingTable';
 import { createServerSupabase } from '@/shared/lib/supabase/serverClient';
 
 import { currentHousingDetail } from '../lib/currentHousingDetail';
+import { withBirthNote } from '../lib/withBirthNote';
 import { HousingCacheTag } from '../model/cacheTags';
 import type { HousingDetail } from '../model/housingDetail';
 import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
@@ -36,5 +37,7 @@ async function readSharedDetail(slug: string) {
     .maybeSingle<Row>();
   if (missingTable(error)) return undefined;
   if (error) throw new Error(`공고 상세 조회 실패: ${error.message}`);
-  return data ?? undefined;
+  return data
+    ? { ...data, result: { ...data.result, facts: withBirthNote(data.result) } }
+    : undefined;
 }

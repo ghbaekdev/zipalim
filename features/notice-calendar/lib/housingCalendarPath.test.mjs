@@ -87,7 +87,6 @@ test('임대는 달력처럼 공고문에서 정리한 날짜를 먼저 쓴다',
 
 test('달력에 없는 임대는 링크가 없다', () => {
   for (const fields of [
-    { regions: ['부산광역시 해운대구'] },
     { duplicateOf: 'rent-0' },
     { pdfStatus: 'cancelled' },
     { startsOn: null, endsOn: null },

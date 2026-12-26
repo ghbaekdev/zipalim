@@ -3,10 +3,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { housingDocuments } from '../../entities/housing-notices/lib/housingDocuments.ts';
-import {
-  isCapitalArea,
-  isHousingDetailTarget,
-} from '../../entities/housing-notices/lib/isHousingDetailTarget.ts';
+import { isHousingDetailTarget } from '../../entities/housing-notices/lib/isHousingDetailTarget.ts';
+import { readPrevious } from '../applyhome/sync.mjs';
 import { copyMyhomeDocuments } from './document-copies.mjs';
 import { processPdf, readDocument } from './document-files.mjs';
 import { createHwpConverter } from './hwp-conversion.mjs';
@@ -14,6 +12,7 @@ import { readJson, writeAtomic } from './json-files.mjs';
 import { consolidateLhCorrections } from './lh-corrections.mjs';
 import { fetchMyhome } from './myhome-notices.mjs';
 import { syncDocument, verifiedPdf } from './official-documents.mjs';
+import { privateSaleNotices } from './private-sales.mjs';
 import { convertedDocumentBase } from './provider-documents.mjs';
 import {
   enrichBoardNotice,
@@ -42,19 +41,31 @@ function shouldCheck(notice, now) {
   return koreanDate(notice.checkedAt) !== koreanDate(now);
 }
 
-/** 원문을 확인할 공고. 이번 조회에 나온 상세 정리 대상 중 오늘 확인하지 않은 것이다. */
+/** 공고를 조회하는 첫날. 이번 달을 넣어 여섯 달이다. */
+export function searchStart(now) {
+  const [year, month] = koreanDate(now).split('-').map(Number);
+  return new Date(Date.UTC(year, month - 6, 1)).toISOString().slice(0, 10);
+}
+
+/**
+ * 이번 조회에서 확인한 공고이거나 조회 범위보다 오래된 공고인지. 범위 안인데 나오지 않았으면
+ * 기관이 내린 공고일 수 있어 원문을 확인하지 않는다.
+ */
+const isListed = (notice, touched, now) =>
+  touched.has(notice.slug) ||
+  (notice.announceDate != null && notice.announceDate < searchStart(now));
+
+/** 원문을 확인할 공고. 목록에 있는 상세 정리 대상 중 오늘 확인하지 않은 것이다. */
 export function documentCandidates(notices, touched, now) {
   return notices
     .filter(
       (notice) =>
-        touched.has(notice.slug) &&
+        isListed(notice, touched, now) &&
         isHousingDetailTarget(notice, null, now.getTime()) &&
         shouldCheck(notice, now),
     )
     .sort(
-      // 수도권 밖 분양은 임대가 밀리지 않도록 뒤에 세운다.
       (a, b) =>
-        Number(isCapitalArea(b)) - Number(isCapitalArea(a)) ||
         Number(b.pdfStatus === 'correction_pending') -
           Number(a.pdfStatus === 'correction_pending') ||
         Number(Boolean(a.checkedAt)) - Number(Boolean(b.checkedAt)) ||
@@ -141,11 +152,8 @@ export async function sync(directory, parseLimit, publish, selected) {
   const key = decodeURIComponent(configured);
   const now = new Date();
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(now);
-  const [year, month] = today.split('-').map(Number);
-  const startMonth = new Date(Date.UTC(year, month - 6, 1))
-    .toISOString()
-    .slice(0, 7)
-    .replace('-', '');
+  const from = searchStart(now);
+  const startMonth = from.slice(0, 7).replace('-', '');
   const endMonth = today.slice(0, 7).replace('-', '');
   const catalogPath = path.join(directory, 'catalog.json');
   const local = await readJson(catalogPath, null);
@@ -163,7 +171,6 @@ export async function sync(directory, parseLimit, publish, selected) {
     published = data?.snapshot;
     publicationRevision = data?.write_revision ?? null;
   }
-  const from = `${startMonth.slice(0, 4)}-${startMonth.slice(4)}-01`;
   const [myhome, providers] = await Promise.all([
     Promise.all(notices.map((kind) => fetchMyhome(kind, startMonth, endMonth, key))),
     Promise.allSettled([
@@ -182,6 +189,13 @@ export async function sync(directory, parseLimit, publish, selected) {
     console.warn(`${provider} 공고 조회 실패: ${result.reason.message}`);
     return [];
   });
+  // 분양 목록은 이 수집 뒤에 갱신하므로 지난 목록을 쓴다. 읽지 못해도 다른 공고는 수집한다.
+  try {
+    const sales = await readPrevious(directory, client);
+    official.push(...privateSaleNotices(sales, today, process.env.APPLYHOME_NOTICES));
+  } catch (error) {
+    console.warn(`청약홈 민영 분양 조회 실패: ${error.message}`);
+  }
   const fetched = myhome.flat();
   const catalog = new Map();
   const previous = [local, published].filter(Boolean);
@@ -231,7 +245,7 @@ export async function sync(directory, parseLimit, publish, selected) {
   const changes = ordered.filter(changed).length;
   if (changes) await publishCatalog();
   const candidates = selected.length
-    ? ordered.filter(({ slug }) => touched.has(slug) && selected.includes(slug))
+    ? ordered.filter((notice) => selected.includes(notice.slug) && isListed(notice, touched, now))
     : documentCandidates(ordered, touched, now);
   const missing = selected.filter((slug) => !candidates.some((notice) => notice.slug === slug));
   if (missing.length) throw new Error(`동기화 대상 공고를 찾을 수 없습니다: ${missing.join(', ')}`);
