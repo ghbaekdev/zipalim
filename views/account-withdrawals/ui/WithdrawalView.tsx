@@ -68,7 +68,7 @@ export default function WithdrawalView({
                   type="submit"
                   name="intent"
                   value="confirm"
-                  className="min-h-13 cursor-pointer rounded-[0.875rem] bg-red-700 px-4 font-bold text-white hover:bg-red-800"
+                  className="bg-hub-danger hover:bg-hub-danger-hover min-h-13 cursor-pointer rounded-[0.875rem] px-4 font-bold text-white"
                 >
                   회원 탈퇴 확정
                 </Button>

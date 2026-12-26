@@ -65,7 +65,7 @@ app → views → widgets → features → entities → shared
 
 | 도메인                                                             | entities | features | widgets | views | 라우트                                                             |
 | ------------------------------------------------------------------ | -------- | -------- | ------- | ----- | ------------------------------------------------------------------ |
-| `benefits` (청년·신혼 정규화 혜택)                                 | ✓        | ✓        | ✓       | ✓     | `/benefits`                                                        |
+| `benefits` (청년·신혼 정규화 혜택)                                 | ✓        | ✓        | ✓       | ✓     | `/benefits`, `/api/benefits/[serviceId]`                           |
 | `gov24-services` (보조금24 원본)                                   | ✓        | ✓        | ✓       | ✓     | `/benefits/raw`, `/api/gov24/*`                                    |
 | `housing-notices` (마이홈·SH·GH·LH·청년안심 카탈로그)              | ✓        | ✓        | ✓       | ✓     | `/housing`, `/housing/[slug]`, `/api/housing/muse/*`               |
 | `sale-notices` (청약홈 분양)                                       | ✓        | ✓        | ✓       | ✓     | `/housing/sales`, `/housing/sales/[id]`                            |
@@ -85,7 +85,7 @@ app → views → widgets → features → entities → shared
 | `account-withdrawals` (탈퇴)                                       | ✓        | ✓        | —       | ✓     | `/my-page/withdrawal/*`                                            |
 | `legal-documents`·`site-footers` (약관·방침, 공통 푸터)            | —        | —        | ✓       | ✓     | `/terms`, `/privacy`                                               |
 | `inquiries` (문의하기)                                             | ✓        | ✓        | —       | ✓     | `/contact`                                                         |
-| `housing-articles`·`article-notices` (청약 해설 글, 글 속 공고 표) | —        | ✓        | ✓       | ✓     | `/articles`, `/articles/[slug]`, `/`                               |
+| `housing-articles`·`article-notices` (청약 해설 글, 글 속 공고 표) | ✓        | —        | ✓       | ✓     | `/articles`, `/articles/[slug]`, `/`                               |
 | `service-guides`·`feature-samples` (소개·이용 가이드)              | —        | —        | ✓       | ✓     | `/about`, `/guide`                                                 |
 
 ## Important Paths

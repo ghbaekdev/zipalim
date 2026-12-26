@@ -8,14 +8,14 @@ import { countLocalBenefits, filterBenefits } from '@/features/benefit-filters/l
 import { useBenefitFilters } from '@/features/benefit-filters/model/useBenefitFilters';
 import BenefitFilterPanel from '@/features/benefit-filters/ui/BenefitFilterPanel';
 
-import type { Benefit } from '@/entities/benefits/model/types';
+import type { BenefitSummary } from '@/entities/benefits/model/types';
 
 import SearchForm from '@/shared/ui/SearchForm';
 import SectionCard from '@/shared/ui/SectionCard';
 
 type Props = {
   query?: string;
-  benefits: Benefit[];
+  benefits: BenefitSummary[];
   regions: Record<string, string[]>;
 };
 
@@ -57,7 +57,7 @@ export default function BenefitsCatalog({ benefits, regions, query = '' }: Props
       </div>
       <SectionCard id="benefits-results" title="혜택 목록" count={shown.length} unit="건">
         {selectedLocal === 0 && (
-          <p className="mb-3 text-sm text-amber-900 sm:px-5">
+          <p className="text-hub-warning mb-3 text-sm sm:px-5">
             {sigungu}가 보조금24에 등록한 청년·신혼부부 대상 자체 사업이 없습니다. 전국·{sido} 단위
             혜택만 보여 드려요. 시·구청 홈페이지에 따로 공고된 사업이 있을 수 있습니다.
           </p>

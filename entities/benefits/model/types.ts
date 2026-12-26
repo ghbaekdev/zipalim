@@ -188,3 +188,26 @@ export type Benefit = {
   stale_suspect: boolean;
   confidence: Confidence | null;
 };
+
+/** 혜택 목록의 한 줄과 필터가 쓰는 값. 긴 조건·신청 글은 펼칠 때 따로 받는다. */
+export type BenefitSummary = Pick<
+  Benefit,
+  | 'service_id'
+  | 'name'
+  | 'level'
+  | 'sido'
+  | 'sigungu'
+  | 'relevance'
+  | 'youth_relevance'
+  | 'category'
+  | 'amount_max_krw'
+  | 'marriage_max_years'
+  | 'prospective_allowed'
+  | 'age_min'
+  | 'age_max'
+  | 'homeless_required'
+  | 'deadline_type'
+  | 'apply_start'
+  | 'apply_end'
+  | 'stale_suspect'
+>;

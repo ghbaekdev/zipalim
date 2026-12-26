@@ -8,7 +8,7 @@ const badgeVariants = cva('rounded-lg px-2 py-1 text-xs font-bold', {
     tone: {
       neutral: 'bg-hub-canvas text-hub-muted',
       blue: 'bg-hub-filter-blue-surface text-hub-blue-ink',
-      amber: 'bg-amber-50 text-amber-800',
+      amber: 'bg-hub-warning-surface text-hub-warning',
       new: 'bg-hub-filter-blue-surface text-hub-blue-ink rounded-md px-1.5 py-0.5 text-[0.6875rem] leading-4 tracking-wide',
     },
   },

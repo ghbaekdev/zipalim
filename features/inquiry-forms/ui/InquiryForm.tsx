@@ -24,7 +24,7 @@ import { useInquiryForm } from '../model/useInquiryForm';
 import InquiryComplete from './InquiryComplete';
 import InquiryError from './InquiryError';
 
-const invalidClass = 'aria-invalid:border-red-700';
+const invalidClass = 'aria-invalid:border-hub-danger';
 
 export default function InquiryForm() {
   const id = useId();

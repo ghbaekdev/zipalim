@@ -5,6 +5,7 @@ import BenefitsCatalog from '@/views/benefits/ui/BenefitsCatalog';
 import BenefitsView from '@/views/benefits/ui/BenefitsView';
 
 import { getBenefits } from '@/entities/benefits/api/getBenefits';
+import { toBenefitSummary } from '@/entities/benefits/lib/toBenefitSummary';
 
 import { parseSearchQuery } from '@/shared/lib/parseSearchQuery';
 import LoadingSkeleton from '@/shared/ui/LoadingSkeleton';
@@ -32,6 +33,10 @@ export default function Page({ searchParams }: PageProps<'/benefits'>) {
 async function BenefitsContent({ searchParams }: Pick<PageProps<'/benefits'>, 'searchParams'>) {
   const [benefits, params] = await Promise.all([getBenefits(), searchParams]);
   return (
-    <BenefitsCatalog benefits={benefits} regions={regions} query={parseSearchQuery(params.q)} />
+    <BenefitsCatalog
+      benefits={benefits.map(toBenefitSummary)}
+      regions={regions}
+      query={parseSearchQuery(params.q)}
+    />
   );
 }

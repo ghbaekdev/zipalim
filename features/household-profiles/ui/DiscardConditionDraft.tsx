@@ -76,7 +76,7 @@ export default function DiscardConditionDraft({ version }: Props) {
         </Button>
       )}
       {message && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-hub-danger">
           {message}
         </p>
       )}

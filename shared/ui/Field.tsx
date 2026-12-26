@@ -29,7 +29,7 @@ export function FieldError({ className, children, ...props }: ComponentProps<'p'
   return (
     <p
       data-slot="field-error"
-      className={cn('text-sm font-medium text-red-700', className)}
+      className={cn('text-hub-danger text-sm font-medium', className)}
       {...props}
     >
       {children}

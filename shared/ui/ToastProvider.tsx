@@ -38,7 +38,7 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
                 className={
                   tone === 'success'
                     ? 'bg-hub-soft text-hub-accent rounded-full p-2'
-                    : 'rounded-full bg-red-50 p-2 text-red-700'
+                    : 'bg-hub-danger-surface text-hub-danger rounded-full p-2'
                 }
               >
                 <Icon size={17} aria-hidden="true" />
