@@ -82,6 +82,28 @@ test('sale price filter applies per address and keeps sales only', () => {
   assert.deepEqual(run([rent, sale], { priceMin: 500000000, priceMax: 700000000 }), []);
 });
 
+test('sale price filter matches the range between the lowest and the top price of a home', () => {
+  const sale = notice('s', {
+    kind: '분양',
+    tenure: '분양',
+    places: [
+      place(37.5, 127, [
+        unit({ exclusiveAreaM2: 59, minSalePriceKrw: 480000000, salePriceKrw: 560000000 }),
+        unit({ exclusiveAreaM2: 84, minSalePriceKrw: 620000000, salePriceKrw: 700000000 }),
+      ]),
+    ],
+  });
+  const found = (filters) => run([sale], filters).length === 1;
+  assert.equal(found({ priceMax: 500000000 }), true);
+  assert.equal(found({ priceMin: 500000000, priceMax: 550000000 }), true);
+  assert.equal(found({ priceMax: 480000000 }), true);
+  assert.equal(found({ priceMax: 470000000 }), false);
+  assert.equal(found({ priceMin: 570000000, priceMax: 610000000 }), false);
+  assert.equal(found({ priceMin: 710000000 }), false);
+  // 59㎡의 최저가로 84㎡가 맞는 것처럼 보이면 안 된다.
+  assert.equal(found({ areaMin: 80, priceMax: 500000000 }), false);
+});
+
 test('conditions keep matchesConditions only', () => {
   const result = run([notice('a'), notice('b', { matchesConditions: true })], { conditions: true });
   assert.deepEqual(

@@ -30,6 +30,7 @@ import { SaleStatus } from '../../../entities/sale-notices/model/types.ts';
 import { koreanToday } from '../../../shared/lib/koreanToday.ts';
 import type { MapNotice, MapNoticeDetails, MapPlace, MapUnit } from '../model/types';
 import { MapNoticeStatus } from '../model/types.ts';
+import { withLowestPrices } from './lowestHomePrices.ts';
 import { toMapPlace } from './toMapPlace.ts';
 
 type Input = {
@@ -209,6 +210,14 @@ export function toMapNotices(input: Input): MapNotice[] {
     if ('applyhomeId' in item.source) {
       const notice = applyhomeById.get(item.source.applyhomeId);
       if (!notice) return [];
+      const minSalePriceKrw = item.minPriceManwon === null ? null : item.minPriceManwon * MANWON;
+      // 정리한 상세를 여는 공고만 주택형별 최저가를 안다.
+      const organized = catalogBySlug.get(item.href.replace('/housing/', ''));
+      const units = withLowestPrices(
+        applyhomeUnits(notice),
+        (organized && currentLocations(organized)?.flatMap((location) => location.units)) ?? [],
+        minSalePriceKrw,
+      );
       return [
         {
           ...shared,
@@ -224,8 +233,8 @@ export function toMapNotices(input: Input): MapNotice[] {
           recruitUnits: notice.totalUnits,
           // 청약홈은 주택형마다 최고가를 저장한다.
           listsLowestOnly: false,
-          minSalePriceKrw: item.minPriceManwon === null ? null : item.minPriceManwon * MANWON,
-          places: [place(notice.title, notice.address, applyhomeUnits(notice), null)],
+          minSalePriceKrw,
+          places: [place(notice.title, notice.address, units, null)],
         },
       ];
     }
