@@ -33,11 +33,21 @@ export const housingArticles: HousingArticle[] = [
   },
   {
     ...draft,
+    slug: 'homeless-household',
+    title: '부모님 집에 살아도 무주택세대구성원일까',
+    summary: '등본에 함께 있는 가족과 60세 이상 부모님',
+    topic: '누가 신청할 수 있나요',
+    group: ArticleGroup.QUESTION,
+    checkedOn: '2026-12-27',
+  },
+  {
+    ...draft,
     slug: 'special-supply',
     title: '신혼부부·생애최초 특별공급, 무엇으로 신청할까',
     summary: '유형별 자격과 뽑는 순서',
     topic: '누가 신청할 수 있나요',
     group: ArticleGroup.QUESTION,
+    checkedOn: '2026-12-27',
   },
   {
     ...draft,
@@ -86,6 +96,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '행복주택의 자격, 임대료, 거주 기간',
     topic: '행복주택',
     group: ArticleGroup.KIND,
+    checkedOn: '2026-12-27',
   },
   {
     ...draft,
@@ -94,6 +105,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '월세형과 전세형 매입임대의 차이',
     topic: '매입임대',
     group: ArticleGroup.KIND,
+    checkedOn: '2026-12-27',
   },
   {
     ...draft,

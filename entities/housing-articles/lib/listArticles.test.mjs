@@ -12,10 +12,11 @@ const articles = [
 ];
 const slugs = (list) => list.map(({ slug }) => slug);
 
-test('fourteen articles have their own address and split evenly into two groups', () => {
-  assert.equal(new Set(slugs(housingArticles)).size, 14);
+test('every article has its own address and belongs to a group', () => {
+  assert.equal(housingArticles.length, 15);
+  assert.equal(new Set(slugs(housingArticles)).size, 15);
   for (const group of Object.values(ArticleGroup))
-    assert.equal(housingArticles.filter((item) => item.group === group).length, 7);
+    assert.ok(housingArticles.some((item) => item.group === group));
 });
 
 test('a published article says when it was checked', () => {

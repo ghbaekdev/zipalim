@@ -3,9 +3,9 @@ import { notFound } from 'next/navigation';
 import ArticleListView from '@/views/housing-articles/ui/ArticleListView';
 
 import { visibleArticles } from '@/entities/housing-articles/lib/listArticles';
+import { showDrafts } from '@/entities/housing-articles/lib/showDrafts';
 
 import { pageMetadata } from '../_lib/seo';
-import { showDrafts } from './_lib/showDrafts';
 
 export const metadata = pageMetadata(
   '/articles',

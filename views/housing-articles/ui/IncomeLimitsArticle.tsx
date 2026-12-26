@@ -1,15 +1,14 @@
-import Link from 'next/link';
-
-import type { IncomeNotice } from '@/widgets/article-notices/lib/pickIncomeNotices';
-import IncomeNoticeTable from '@/widgets/article-notices/ui/IncomeNoticeTable';
-import LimitTable from '@/widgets/article-notices/ui/LimitTable';
+import type { IncomeNotice } from '@/widgets/article-notices/lib/pickArticleNotices';
+import ComparisonTable from '@/widgets/article-notices/ui/ComparisonTable';
 
 import type { HousingArticle } from '@/entities/housing-articles/model/articles';
 
 import { cn } from '@/shared/lib/cn';
 import DetailCard from '@/shared/ui/DetailCard';
 
+import { sourceUrl } from '../model/articleSources';
 import ArticleView from './ArticleView';
+import NoticesCard, { noticesTocItem } from './NoticesCard';
 
 type Props = {
   article: HousingArticle;
@@ -24,7 +23,7 @@ const toc = [
   { id: 'example', label: '계산 예시' },
   { id: 'same-percent', label: '같은 100%, 다른 금액' },
   { id: 'types', label: '유형마다 다른 점' },
-  { id: 'notices', label: '실제 공고에서는' },
+  noticesTocItem,
 ];
 
 /** 아래 금액은 모두 `sources`의 공고문에서 옮겼다. 해가 바뀌면 함께 고친다. */
@@ -99,6 +98,11 @@ const questions = [
     answer: '공공임대 공고에는 세전 금액이라고 적혀 있어요. 근로·사업·재산·기타소득을 더해서 봐요.',
   },
   {
+    question: '부모님과 함께 살면 부모님 소득도 더하나요?',
+    answer:
+      '행복주택과 공공분양은 신청자나 배우자와 같은 등본에 있는 부모님 소득도 더해요. 가구원 수도 함께 늘어서 한도가 올라가요. 등본이 따로면 더하지 않아요.',
+  },
+  {
     question: '태아도 가구원 수에 들어가나요?',
     answer:
       '매입임대Ⅱ와 장기전세주택2 공고에는 태아를 포함한다고 적혀 있어요. 가구원이 늘면 한도도 올라가요.',
@@ -110,45 +114,42 @@ const questions = [
   },
 ];
 
-const lhNotice = (id: string, type: string) =>
-  `https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=${id}&${type}`;
-
 const sources = [
   {
     label: '마이홈포털 행복주택 안내(2026년도 적용 소득 기준)',
-    url: 'https://www.myhome.go.kr/hws/portal/cont/selectHappyHouseView.do',
+    url: sourceUrl.MYHOME_HAPPY,
   },
   {
     label: 'LH 서울공릉, 서울양원S1BL 행복주택 공고문 6~12쪽',
-    url: lhNotice('2015122300021142', 'ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=10&mi=1026'),
+    url: sourceUrl.LH_GONGNEUNG,
   },
   {
     label: 'LH 충북지역본부 신혼·신생아 매입임대주택Ⅰ 공고문 2쪽',
-    url: lhNotice('2015122300021202', 'ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026'),
+    url: sourceUrl.LH_CHUNGBUK_1,
   },
   {
     label: 'LH 충북지역본부 신혼·신생아 매입임대주택Ⅱ(전세형) 공고문 2쪽',
-    url: lhNotice('2015122300021204', 'ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026'),
+    url: sourceUrl.LH_CHUNGBUK_2,
   },
   {
     label: 'SH 제9차 장기전세주택2(미리내집) 공고문 14~18쪽',
-    url: 'https://www.i-sh.co.kr/main/lay2/program/S1T294C295/www/brd/m_241/view.do?seq=315160',
+    url: sourceUrl.SH_JEONSE,
   },
   {
-    label: 'LH 수원당수 B-3블록 공공분양주택 공고문 17쪽',
-    url: lhNotice('0000061239', 'ccrCnntSysDsCd=02&uppAisTpCd=05&aisTpCd=05&mi=1027'),
+    label: 'LH 수원당수 B-3블록 공공분양주택 공고문 17~18쪽',
+    url: sourceUrl.LH_DANGSU,
   },
   {
     label: '서대문포레스트힐 중앙하이츠 공고문 16쪽',
-    url: 'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancDetail.do?houseManageNo=2026000652&pblancNo=2026000652',
+    url: sourceUrl.SEODAEMUN,
   },
   {
     label: 'LH 제천서부 통합공공임대주택 공고문 6쪽',
-    url: lhNotice('2015122300021176', 'ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=48&mi=1026'),
+    url: sourceUrl.LH_JECHEON,
   },
   {
     label: '화랑대역 에이트플레이스 청년안심주택 공고문 3쪽',
-    url: 'https://soco.seoul.go.kr/youth/bbs/BMSR00015/view.do?boardId=6953&menuNo=400008',
+    url: sourceUrl.SOCO_HWARANGDAE,
   },
 ];
 
@@ -216,10 +217,15 @@ export default function IncomeLimitsArticle({ article, notices, related }: Props
           2인 가구의 월 소득 한도예요. 만원 아래는 버렸고, 단계가 여럿이면 가장 낮은 한도와 높은
           한도를 적었어요.
         </p>
-        <LimitTable
+        <ComparisonTable
           caption="주택 유형별 2인 가구 월 소득 한도"
-          nameHeading="유형"
-          rows={types.map((type) => ({ key: type.name, ...type }))}
+          headings={['유형', '한 사람 소득', '맞벌이']}
+          rows={types.map(({ name, note, single, dual }) => ({
+            key: name,
+            name,
+            note,
+            values: [single, dual],
+          }))}
         />
         <p className="text-hub-muted mt-3 text-sm leading-relaxed">
           청년안심주택(민간임대)은 신혼부부를 받는 일반공급에 소득 기준이 없는 공고가 있어요. 대신
@@ -227,26 +233,7 @@ export default function IncomeLimitsArticle({ article, notices, related }: Props
         </p>
       </DetailCard>
 
-      <DetailCard id="notices" title="실제 공고에서는">
-        {notices.length > 0 ? (
-          <>
-            <p className="text-hub-muted mt-2 text-sm leading-relaxed">
-              신청할 수 있거나 최근에 나온 공고예요. 금액은 자녀 없는 2인 가구의 월 소득 한도예요.
-            </p>
-            <IncomeNoticeTable notices={notices} />
-          </>
-        ) : (
-          <p className="mt-2 leading-relaxed">
-            공고마다 한도가 달라요.{' '}
-            <Link
-              href="/housing"
-              className="text-hub-blue-ink font-semibold underline underline-offset-4"
-            >
-              지금 나온 공고 보기
-            </Link>
-          </p>
-        )}
-      </DetailCard>
+      <NoticesCard incomes={notices} />
     </ArticleView>
   );
 }

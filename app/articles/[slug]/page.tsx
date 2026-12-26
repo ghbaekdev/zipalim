@@ -1,16 +1,23 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 
+import HappyHousingArticle from '@/views/housing-articles/ui/HappyHousingArticle';
+import HomelessHouseholdArticle from '@/views/housing-articles/ui/HomelessHouseholdArticle';
 import IncomeLimitsArticle from '@/views/housing-articles/ui/IncomeLimitsArticle';
+import PurchasedRentalArticle from '@/views/housing-articles/ui/PurchasedRentalArticle';
+import SpecialSupplyArticle from '@/views/housing-articles/ui/SpecialSupplyArticle';
 
 import { findArticle, visibleArticles } from '@/entities/housing-articles/lib/listArticles';
+import { showDrafts } from '@/entities/housing-articles/lib/showDrafts';
 import { housingArticles } from '@/entities/housing-articles/model/articles';
+import type { HousingArticle } from '@/entities/housing-articles/model/articles';
+import { HousingKindGroup } from '@/entities/housing-notices/lib/housingKindGroup';
 
 import JsonLd from '@/shared/ui/JsonLd';
 
 import { articleJsonLd, articlePath, pageMetadata } from '../../_lib/seo';
-import { incomeNotices } from '../_lib/incomeNotices';
-import { showDrafts } from '../_lib/showDrafts';
+import { costNotices, incomeNotices } from '../_lib/articleNotices';
 
 const RELATED_COUNT = 3;
 
@@ -27,7 +34,7 @@ export async function generateMetadata({
   return pageMetadata(
     articlePath(slug),
     article.title,
-    `${article.summary}. 실제 공고 금액으로 설명합니다.`,
+    `${article.summary}. 실제 공고문으로 확인해 설명합니다.`,
   );
 }
 
@@ -35,27 +42,47 @@ export default async function Page({ params }: PageProps<'/articles/[slug]'>) {
   const { slug } = await params;
   const article = findArticle(slug, showDrafts);
   if (!article) notFound();
-  // 같은 묶음의 글을 먼저 권한다.
-  const related = visibleArticles(showDrafts)
-    .filter((other) => other.slug !== slug)
-    .toSorted((a, b) => Number(b.group === article.group) - Number(a.group === article.group))
-    .slice(0, RELATED_COUNT);
   const jsonLd = articleJsonLd(article);
+  return (
+    <>
+      {jsonLd && <JsonLd data={jsonLd} />}
+      {await articleBody(article)}
+    </>
+  );
+}
 
-  switch (slug) {
+async function articleBody(article: HousingArticle): Promise<ReactNode> {
+  const props = { article, related: relatedArticles(article) };
+  switch (article.slug) {
     case 'income-limits':
+      return <IncomeLimitsArticle {...props} notices={await incomeNotices()} />;
+    case 'homeless-household':
+      return <HomelessHouseholdArticle {...props} />;
+    case 'special-supply': {
+      const groups = [HousingKindGroup.PUBLIC_SALE, HousingKindGroup.PRIVATE_SALE];
+      return <SpecialSupplyArticle {...props} notices={await incomeNotices(groups)} />;
+    }
+    case 'happy-housing':
       return (
-        <>
-          {jsonLd && <JsonLd data={jsonLd} />}
-          <IncomeLimitsArticle
-            article={article}
-            notices={await incomeNotices()}
-            related={related}
-          />
-        </>
+        <HappyHousingArticle {...props} notices={await costNotices([HousingKindGroup.HAPPY])} />
+      );
+    case 'purchased-rental':
+      return (
+        <PurchasedRentalArticle
+          {...props}
+          notices={await costNotices([HousingKindGroup.PURCHASED])}
+        />
       );
     default:
       // 제목만 정하고 아직 쓰지 않은 글
       notFound();
   }
+}
+
+/** 같은 묶음의 글을 먼저 권한다. */
+function relatedArticles(article: HousingArticle) {
+  return visibleArticles(showDrafts)
+    .filter((other) => other.slug !== article.slug)
+    .toSorted((a, b) => Number(b.group === article.group) - Number(a.group === article.group))
+    .slice(0, RELATED_COUNT);
 }

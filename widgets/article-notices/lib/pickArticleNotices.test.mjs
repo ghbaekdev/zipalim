@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { housingDocumentVersion } from '../../../entities/housing-notices/lib/housingDocuments.ts';
 import { incomeNotices } from './incomeNotices.fixture.mjs';
-import { pickIncomeNotices } from './pickIncomeNotices.ts';
+import { pickCostNotices, pickIncomeNotices } from './pickArticleNotices.ts';
 
 const now = Date.parse('2026-12-27T12:00:00+09:00');
 const HAPPY = 'rent-21693';
@@ -39,12 +39,10 @@ function entry(slug, { from, closesAt = '2026-12-30T16:00', version, ...fields }
   return { notice, row, brief };
 }
 const pick = (...entries) =>
-  pickIncomeNotices({
-    notices: entries.map(({ notice }) => notice),
-    details: entries.map(({ row }) => row),
-    tracks: entries.map(({ brief }) => brief),
-    now,
-  });
+  pickIncomeNotices(
+    { notices: entries.map(({ notice }) => notice), details: entries.map(({ row }) => row), now },
+    entries.map(({ brief }) => brief),
+  );
 const slugs = (...entries) => pick(...entries).map(({ slug }) => slug);
 const purchased = { from: PURCHASED, supplyType: '매입임대' };
 const jeonse = { from: JEONSE, supplyType: '장기전세주택', supplier: 'SH' };
@@ -105,9 +103,45 @@ test('a row carries what the table shows', () => {
     status: '접수 중',
     opensOn: '2026-12-20',
     closesOn: '2026-12-30',
-    limits: {
+    value: {
       single: { min: 6452897, max: 6452897 },
       dual: { min: 7626151, max: 7626151 },
     },
   });
+});
+
+test('an article about one group takes only that group and fills the table with it', () => {
+  const entries = ['LH', 'SH', 'GH'].map((supplier) => entry(supplier, { from: HAPPY, supplier }));
+  const other = entry('other', purchased);
+  const source = {
+    notices: [...entries, other].map(({ notice }) => notice),
+    details: [...entries, other].map(({ row }) => row),
+    now,
+    groups: ['행복주택'],
+  };
+  const rows = pickIncomeNotices(
+    source,
+    entries.map(({ brief }) => brief),
+  );
+  assert.deepEqual(
+    rows.map(({ slug }) => slug),
+    ['LH', 'SH', 'GH'],
+  );
+});
+
+test('costs come from the current document only', () => {
+  const { notice, row } = entry('a', { from: HAPPY });
+  const home = {
+    notice_slug: 'a',
+    document_version: row.document_version,
+    locations: [
+      { units: [{ supplyType: '신혼부부', depositKrw: 84000000, monthlyRentKrw: 336000 }] },
+    ],
+  };
+  const source = { notices: [notice], details: [row], now };
+  assert.deepEqual(pickCostNotices(source, [home])[0].value, {
+    deposit: { min: 84000000, max: 84000000 },
+    rent: { min: 336000, max: 336000 },
+  });
+  assert.deepEqual(pickCostNotices(source, [{ ...home, document_version: 'old' }]), []);
 });
