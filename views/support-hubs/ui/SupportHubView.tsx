@@ -5,6 +5,7 @@ import { AdPlacement } from '@/shared/lib/adPlacements';
 import AdSlot from '@/shared/ui/AdSlot';
 
 import ChannelFollowCard from './ChannelFollowCard';
+import RecentArticlesCard from './RecentArticlesCard';
 
 type Props = {
   /** 지금 상황을 말하는 첫 문장 */
@@ -45,6 +46,7 @@ export default function SupportHubView({ headline, housingMatch, highlights, ben
               </div>
               {benefits}
             </section>
+            <RecentArticlesCard />
             <ChannelFollowCard />
             <AdSlot placement={AdPlacement.HOME} />
           </div>

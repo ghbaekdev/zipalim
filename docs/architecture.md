@@ -63,29 +63,30 @@ app → views → widgets → features → entities → shared
 
 ## 현재 도메인 구조
 
-| 도메인                                                  | entities | features | widgets | views | 라우트                                                             |
-| ------------------------------------------------------- | -------- | -------- | ------- | ----- | ------------------------------------------------------------------ |
-| `benefits` (청년·신혼 정규화 혜택)                      | ✓        | ✓        | ✓       | ✓     | `/benefits`                                                        |
-| `gov24-services` (보조금24 원본)                        | ✓        | ✓        | ✓       | ✓     | `/benefits/raw`, `/api/gov24/*`                                    |
-| `housing-notices` (마이홈·SH·GH·LH·청년안심 카탈로그)   | ✓        | ✓        | ✓       | ✓     | `/housing`, `/housing/[slug]`, `/api/housing/muse/*`               |
-| `sale-notices` (청약홈 분양)                            | ✓        | ✓        | ✓       | ✓     | `/housing/sales`, `/housing/sales/[id]`                            |
-| `home-highlights` (첫 화면의 임대·분양 공고)            |          |          | ✓       |       | `/`                                                                |
-| `housing-map` (임대·분양 공고 지도)                     | —        | ✓        | ✓       | ✓     | `/map`                                                             |
-| `geocoded-addresses` (주소 좌표 사전)                   | ✓        | —        | —       | —     | (`/map`, `/api/housing/muse/results`)                              |
-| `saved-housing-notices` (관심 공고)                     | ✓        | ✓        | —       | —     | `/my-page`, `/housing`, `/housing/sales/[id]`, `/map`, `/calendar` |
-| `notice-sharing` (공고 공유)                            | —        | ✓        | —       | —     | `/housing/[slug]`, `/housing/sales/[id]`, `/map`                   |
-| `home-finder` (공고 안에서 내게 맞는 집 찾기)           | —        | ✓        | —       | —     | `/housing/[slug]`                                                  |
-| `similar-notices` (끝난 공고에서 권하는 비슷한 공고)    | —        | ✓        | —       | —     | `/housing/[slug]`                                                  |
-| `rent-conversions` (보증금·월세 전환 계산기)            | —        | ✓        | —       | —     | `/housing/[slug]`                                                  |
-| `notice-calendar` (공고 캘린더)                         | —        | ✓        | —       | ✓     | `/calendar`                                                        |
-| `calendar-feeds` (캘린더 연결)                          | ✓        | ✓        | —       | —     | `/my-page`, `/api/calendar/*`                                      |
-| `push-alerts` (공고 알림)                               | ✓        | ✓        | —       | —     | `/my-page`, `/api/alerts/*` (저장 뒤 권유는 모든 화면)             |
-| `personalized-benefits` (맞춤 혜택)                     | —        | ✓        | ✓       | ✓     | `/benefits/personalized`, `/housing/[slug]`                        |
-| `accounts`·`account-sessions` (로그인)                  | ✓        | ✓        | —       | ✓     | `/login`, `/auth/*`                                                |
-| `account-withdrawals` (탈퇴)                            | ✓        | ✓        | —       | ✓     | `/my-page/withdrawal/*`                                            |
-| `legal-documents`·`site-footers` (약관·방침, 공통 푸터) | —        | —        | ✓       | ✓     | `/terms`, `/privacy`                                               |
-| `inquiries` (문의하기)                                  | ✓        | ✓        | —       | ✓     | `/contact`                                                         |
-| `service-guides`·`feature-samples` (소개·이용 가이드)   | —        | —        | ✓       | ✓     | `/about`, `/guide`                                                 |
+| 도메인                                                             | entities | features | widgets | views | 라우트                                                             |
+| ------------------------------------------------------------------ | -------- | -------- | ------- | ----- | ------------------------------------------------------------------ |
+| `benefits` (청년·신혼 정규화 혜택)                                 | ✓        | ✓        | ✓       | ✓     | `/benefits`                                                        |
+| `gov24-services` (보조금24 원본)                                   | ✓        | ✓        | ✓       | ✓     | `/benefits/raw`, `/api/gov24/*`                                    |
+| `housing-notices` (마이홈·SH·GH·LH·청년안심 카탈로그)              | ✓        | ✓        | ✓       | ✓     | `/housing`, `/housing/[slug]`, `/api/housing/muse/*`               |
+| `sale-notices` (청약홈 분양)                                       | ✓        | ✓        | ✓       | ✓     | `/housing/sales`, `/housing/sales/[id]`                            |
+| `home-highlights` (첫 화면의 임대·분양 공고)                       |          |          | ✓       |       | `/`                                                                |
+| `housing-map` (임대·분양 공고 지도)                                | —        | ✓        | ✓       | ✓     | `/map`                                                             |
+| `geocoded-addresses` (주소 좌표 사전)                              | ✓        | —        | —       | —     | (`/map`, `/api/housing/muse/results`)                              |
+| `saved-housing-notices` (관심 공고)                                | ✓        | ✓        | —       | —     | `/my-page`, `/housing`, `/housing/sales/[id]`, `/map`, `/calendar` |
+| `notice-sharing` (공고 공유)                                       | —        | ✓        | —       | —     | `/housing/[slug]`, `/housing/sales/[id]`, `/map`                   |
+| `home-finder` (공고 안에서 내게 맞는 집 찾기)                      | —        | ✓        | —       | —     | `/housing/[slug]`                                                  |
+| `similar-notices` (끝난 공고에서 권하는 비슷한 공고)               | —        | ✓        | —       | —     | `/housing/[slug]`                                                  |
+| `rent-conversions` (보증금·월세 전환 계산기)                       | —        | ✓        | —       | —     | `/housing/[slug]`                                                  |
+| `notice-calendar` (공고 캘린더)                                    | —        | ✓        | —       | ✓     | `/calendar`                                                        |
+| `calendar-feeds` (캘린더 연결)                                     | ✓        | ✓        | —       | —     | `/my-page`, `/api/calendar/*`                                      |
+| `push-alerts` (공고 알림)                                          | ✓        | ✓        | —       | —     | `/my-page`, `/api/alerts/*` (저장 뒤 권유는 모든 화면)             |
+| `personalized-benefits` (맞춤 혜택)                                | —        | ✓        | ✓       | ✓     | `/benefits/personalized`, `/housing/[slug]`                        |
+| `accounts`·`account-sessions` (로그인)                             | ✓        | ✓        | —       | ✓     | `/login`, `/auth/*`                                                |
+| `account-withdrawals` (탈퇴)                                       | ✓        | ✓        | —       | ✓     | `/my-page/withdrawal/*`                                            |
+| `legal-documents`·`site-footers` (약관·방침, 공통 푸터)            | —        | —        | ✓       | ✓     | `/terms`, `/privacy`                                               |
+| `inquiries` (문의하기)                                             | ✓        | ✓        | —       | ✓     | `/contact`                                                         |
+| `housing-articles`·`article-notices` (청약 해설 글, 글 속 공고 표) | —        | ✓        | ✓       | ✓     | `/articles`, `/articles/[slug]`, `/`                               |
+| `service-guides`·`feature-samples` (소개·이용 가이드)              | —        | —        | ✓       | ✓     | `/about`, `/guide`                                                 |
 
 ## Important Paths
 

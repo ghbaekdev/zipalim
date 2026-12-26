@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
 
+import { housingArticles } from './entities/housing-articles/model/articles';
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   // Vercel에서 요청 사이에 남지 않는 기본 메모리 캐시를 대신한다 (docs/state-management.md)
@@ -29,6 +31,16 @@ const nextConfig: NextConfig = {
   // 지도는 주택 공고 탭에서 공통 내비게이션으로 옮겼다. 예전 주소와 공유된 링크는 쿼리째 넘긴다.
   async redirects() {
     return [{ source: '/housing/map', destination: '/map', permanent: true }];
+  },
+  // 등록하지 않은 글 주소는 화면이 먼저 전송돼 200이 되므로, 없는 경로로 넘겨 404를 돌려준다.
+  // cacheComponents에서는 dynamicParams = false를 쓸 수 없다.
+  async rewrites() {
+    const slugs = housingArticles.map(({ slug }) => slug).join('|');
+    return {
+      beforeFiles: [
+        { source: `/articles/:slug((?!(?:${slugs})$)[^/]+)`, destination: '/articles/_/missing' },
+      ],
+    };
   },
   logging: {
     // 개발 서버가 서버 액션 인자(문의 이메일·내용 등)를 로그에 찍지 않게 한다.

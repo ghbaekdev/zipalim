@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { visibleArticles } from '@/entities/housing-articles/lib/listArticles';
+
 import { brand } from '@/shared/lib/brand';
 import ChannelSymbol from '@/shared/ui/ChannelSymbol';
 
@@ -20,6 +22,11 @@ export default function SiteFooter() {
           <Link href="/guide" className={linkClass}>
             이용 가이드
           </Link>
+          {visibleArticles(false).length > 0 && (
+            <Link href="/articles" className={linkClass}>
+              청약 해설
+            </Link>
+          )}
           <Link href="/terms" className={linkClass}>
             이용약관
           </Link>

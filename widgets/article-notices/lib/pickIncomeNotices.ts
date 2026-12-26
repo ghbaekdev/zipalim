@@ -47,6 +47,9 @@ const MAX_PER_GROUP = 2;
 /** 끝난 공고로 표를 채울 때 거슬러 올라가는 날수 */
 const RECENT_DAYS = 183;
 
+/** 고령자·장애인 등만 신청하는 집. 신혼부부 구간이 있어도 보통의 신혼부부는 신청할 수 없다. */
+const LIMITED_MOBILITY = '주거약자용';
+
 /** 마감일을 모르는 공고끼리(Infinity)도 순서를 지킨다. */
 const compare = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
 
@@ -56,7 +59,7 @@ export function pickIncomeNotices({ notices, details, tracks, now }: Params): In
   const briefs = new Map(tracks.map((row) => [row.notice_slug, row]));
 
   const candidates = notices.flatMap((notice) => {
-    if (notice.duplicateOf) return [];
+    if (notice.duplicateOf || notice.title.includes(LIMITED_MOBILITY)) return [];
     const row = currentHousingDetail(notice, rows.get(notice.slug));
     if (!row) return [];
     const { facts, mentionsRolling = false } = row;

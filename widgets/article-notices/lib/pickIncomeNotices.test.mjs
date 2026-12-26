@@ -90,6 +90,11 @@ test('old, outdated, cancelled and duplicate notices are left out', () => {
   assert.deepEqual(slugs(), []);
 });
 
+test('homes only for people with limited mobility are left out', () => {
+  const title = '신혼희망타운 행복주택(주거약자용) 예비입주자 모집';
+  assert.deepEqual(slugs(entry('a', { from: HAPPY, title })), []);
+});
+
 test('a row carries what the table shows', () => {
   const [row] = pick(entry('a', { from: HAPPY, title: '서울공릉 행복주택' }));
   assert.deepEqual(row, {

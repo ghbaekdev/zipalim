@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import type { HousingArticle } from '@/entities/housing-articles/model/articles';
 import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeCatalog';
 
 import { brand } from '@/shared/lib/brand';
@@ -80,9 +81,36 @@ export function saleNoticePath(id: string): `/housing/sales/${string}` {
   return `/housing/sales/${encodeURIComponent(id)}`;
 }
 
+export function articlePath(slug: string): `/articles/${string}` {
+  return `/articles/${encodeURIComponent(slug)}`;
+}
+
+/** 게시한 해설 글의 구조화 데이터 */
+export function articleJsonLd({ slug, title, summary, publishedOn, checkedOn }: HousingArticle) {
+  if (!siteOrigin || !publishedOn) return null;
+  const url = new URL(articlePath(slug), siteOrigin).href;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    description: summary,
+    url,
+    mainEntityOfPage: url,
+    image: new URL(brand.shareImage, siteOrigin).href,
+    datePublished: publishedOn,
+    dateModified: checkedOn && checkedOn > publishedOn ? checkedOn : publishedOn,
+    inLanguage: 'ko',
+    author: { '@id': organizationId },
+    publisher: { '@id': organizationId },
+    isPartOf: { '@id': siteId },
+  };
+}
+
 export function pageMetadata(
   path:
     | (typeof publicPaths)[number]
+    | '/articles'
+    | ReturnType<typeof articlePath>
     | ReturnType<typeof housingNoticePath>
     | ReturnType<typeof saleNoticePath>,
   title: string,
