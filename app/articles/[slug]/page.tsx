@@ -4,12 +4,16 @@ import type { ReactNode } from 'react';
 
 import AssetsAndCarsArticle from '@/views/housing-articles/ui/AssetsAndCarsArticle';
 import DepositAndRentArticle from '@/views/housing-articles/ui/DepositAndRentArticle';
+import DocumentsAndMistakesArticle from '@/views/housing-articles/ui/DocumentsAndMistakesArticle';
 import HappyHousingArticle from '@/views/housing-articles/ui/HappyHousingArticle';
 import HomelessHouseholdArticle from '@/views/housing-articles/ui/HomelessHouseholdArticle';
 import IncomeLimitsArticle from '@/views/housing-articles/ui/IncomeLimitsArticle';
 import LongTermJeonseArticle from '@/views/housing-articles/ui/LongTermJeonseArticle';
+import PrivateSaleArticle from '@/views/housing-articles/ui/PrivateSaleArticle';
+import PublicRentalArticle from '@/views/housing-articles/ui/PublicRentalArticle';
 import PublicSaleArticle from '@/views/housing-articles/ui/PublicSaleArticle';
 import PurchasedRentalArticle from '@/views/housing-articles/ui/PurchasedRentalArticle';
+import ResidencePeriodArticle from '@/views/housing-articles/ui/ResidencePeriodArticle';
 import SpecialSupplyArticle from '@/views/housing-articles/ui/SpecialSupplyArticle';
 import WaitingListArticle from '@/views/housing-articles/ui/WaitingListArticle';
 import YouthSafeHousingArticle from '@/views/housing-articles/ui/YouthSafeHousingArticle';
@@ -94,6 +98,19 @@ async function articleBody(article: HousingArticle): Promise<ReactNode> {
         <YouthSafeHousingArticle
           {...props}
           notices={await costNotices([HousingKindGroup.YOUTH_SAFE])}
+        />
+      );
+    case 'residence-period':
+      return <ResidencePeriodArticle {...props} />;
+    case 'documents-and-mistakes':
+      return <DocumentsAndMistakesArticle {...props} />;
+    case 'public-rental':
+      return <PublicRentalArticle {...props} />;
+    case 'private-sale':
+      return (
+        <PrivateSaleArticle
+          {...props}
+          notices={await incomeNotices([HousingKindGroup.PRIVATE_SALE])}
         />
       );
     default:

@@ -20,6 +20,8 @@ export const sourceUrl = {
     'ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026',
   ),
   LH_HANAM: lhNotice('2015122300021201', 'ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=07&mi=1026'),
+  LH_CHUNGJU:
+    'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=2015122300021233&ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=07&mi=1026',
   LH_GOESAN: lhNotice('2015122300021209', 'ccrCnntSysDsCd=03&uppAisTpCd=06&aisTpCd=09&mi=1026'),
   LH_BUSAN_DORM: lhNotice('2015122300021235', 'ccrCnntSysDsCd=03&uppAisTpCd=13&aisTpCd=26&mi=1026'),
   LH_DANGSU: lhNotice('0000061239', 'ccrCnntSysDsCd=02&uppAisTpCd=05&aisTpCd=05&mi=1027'),
@@ -31,6 +33,10 @@ export const sourceUrl = {
   SH_MIRINAE: shNotice('315491'),
   SEODAEMUN:
     'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancDetail.do?houseManageNo=2026000652&pblancNo=2026000652',
+  CHEONAN:
+    'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancDetail.do?houseManageNo=2026000534&pblancNo=2026000534',
+  DAEJEON:
+    'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancDetail.do?houseManageNo=2026000623&pblancNo=2026000623',
   SOCO_HWARANGDAE: youthNotice('6953'),
   SOCO_GYODAE: youthNotice('6930'),
   SOCO_YEONSINNAE: youthNotice('6942'),

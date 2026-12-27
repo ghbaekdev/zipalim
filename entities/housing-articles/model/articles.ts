@@ -89,6 +89,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '유형별 거주 기간과 재계약',
     topic: '당첨되면 어떻게 되나요',
     group: ArticleGroup.QUESTION,
+    checkedOn: '2026-12-27',
   },
   {
     ...draft,
@@ -97,6 +98,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '서류 목록과 공고문의 주의 사항',
     topic: '어떻게 신청하나요',
     group: ArticleGroup.QUESTION,
+    checkedOn: '2026-12-27',
   },
   {
     ...draft,
@@ -135,6 +137,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '오래 사는 공공임대 세 가지 비교',
     topic: '공공임대',
     group: ArticleGroup.KIND,
+    checkedOn: '2026-12-27',
   },
   {
     ...draft,
@@ -163,5 +166,6 @@ export const housingArticles: HousingArticle[] = [
     summary: '소득 단계와 추첨공급',
     topic: '민영분양',
     group: ArticleGroup.KIND,
+    checkedOn: '2026-12-27',
   },
 ];
