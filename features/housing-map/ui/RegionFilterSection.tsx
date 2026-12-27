@@ -1,10 +1,13 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
 
+import { compareProvince } from '@/shared/lib/geo/compareProvince';
+import { shortRegion } from '@/shared/lib/geo/shortRegion';
+import { toggleRegion } from '@/shared/lib/geo/toggleRegion';
+
 import { filterMapNotices } from '../lib/filterMapNotices';
-import { MapFilterSection, shortRegion } from '../lib/mapFilterOptions';
+import { MapFilterSection } from '../lib/mapFilterOptions';
 import type { MapFilters } from '../lib/mapSearchParams';
-import { toggleRegion } from '../lib/toggleRegion';
 import type { MapNotice } from '../model/types';
 import ChoiceGrid from './ChoiceGrid';
 import FilterSection from './FilterSection';
@@ -14,16 +17,6 @@ type Props = {
   draft: MapFilters;
   onChange: (regions: string[]) => void;
 };
-
-/** 수도권을 먼저, 나머지는 가나다순 */
-const PROVINCE_ORDER = ['서울특별시', '경기도', '인천광역시'];
-function compareProvince(a: string, b: string) {
-  const rank = (value: string) => {
-    const index = PROVINCE_ORDER.indexOf(value);
-    return index === -1 ? PROVINCE_ORDER.length : index;
-  };
-  return rank(a) - rank(b) || a.localeCompare(b, 'ko');
-}
 
 export default function RegionFilterSection({ notices, draft, onChange }: Props) {
   const byProvince = new Map<string, Set<string>>();

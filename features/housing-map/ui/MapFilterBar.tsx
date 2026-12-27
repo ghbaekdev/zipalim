@@ -10,8 +10,9 @@ import {
 } from '@/features/household-profiles/lib/conditionsOrigin';
 
 import { cn } from '@/shared/lib/cn';
+import { shortRegion } from '@/shared/lib/geo/shortRegion';
 
-import { areaValue, MapFilterSection, priceValue, shortRegion } from '../lib/mapFilterOptions';
+import { areaValue, MapFilterSection, priceValue } from '../lib/mapFilterOptions';
 import { type MapFilters, toMapSearch } from '../lib/mapSearchParams';
 import type { MapNotice } from '../model/types';
 import MapFilterSheet from './MapFilterSheet';

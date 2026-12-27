@@ -31,12 +31,14 @@ import { filterHousingNotices } from '../lib/filterHousingNotices';
 import {
   CONDITIONS_ON,
   housingConditionPath,
+  housingRegions,
   housingSearchParams,
   HousingSort,
   housingStatuses,
   rentalTenures,
 } from '../lib/housingSearchParams';
 import type { HousingViewKey } from '../lib/housingSearchParams';
+import RegionFilter from './RegionFilter';
 
 type Props = {
   notices: HousingNoticeSummary[];
@@ -49,7 +51,6 @@ type Props = {
 
 const koreanDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
 const formatDate = (value: number) => koreanDate.format(value).replaceAll('-', '. ');
-const formatRegion = (value: string) => value.replace('|', ' ');
 
 /** '내 조건에 맞는 공고만' 한 줄: 필터 칩과 같은 면, 켜지면 연파랑 */
 const CONDITION_ROW =
@@ -86,29 +87,23 @@ export default function HousingNoticeList({
 
   function resetFilters() {
     const next = new URLSearchParams(view);
-    for (const { key } of fields) next.delete(key);
-    next.delete('q');
+    for (const key of filterKeys) next.delete(key);
     replaceView(next);
   }
 
-  const regions = [
-    ...new Set(
-      notices.flatMap((notice) => notice.regions.flatMap((value) => [value.split('|')[0], value])),
-    ),
-  ].sort((a, b) => a.localeCompare(b, 'ko'));
   const targets = Object.values(HousingTarget).filter((target) =>
     notices.some(({ targetGroups }) => targetGroups.includes(target)),
   );
   const fields: { key: HousingViewKey; label: string; options: string[] }[] = [
-    { key: 'region', label: '지역', options: regions },
     { key: 'tenure', label: '거래 형태', options: rentalTenures },
     { key: 'target', label: '대상', options: targets },
     { key: 'status', label: '접수 상태', options: housingStatuses },
   ];
+  const filterKeys = ['q', 'region', ...fields.map(({ key }) => key)];
 
   const filters = {
     query: view.get('q') ?? '',
-    region: view.get('region') ?? '',
+    regions: housingRegions(view),
     tenure: view.get('tenure') ?? '',
     target: view.get('target') ?? '',
     status: view.get('status') ?? '',
@@ -118,7 +113,7 @@ export default function HousingNoticeList({
   const visible = showIneligible
     ? filterHousingNotices(notices, { ...filters, hideIneligible: false }).visible
     : narrowed.visible;
-  const filtered = fields.some(({ key }) => view.has(key)) || view.has('q');
+  const filtered = filterKeys.some((key) => view.has(key));
   const showAd = visible.length >= LIST_AD_MIN_RESULTS;
   const adIndex = showAd ? LIST_AD_AFTER : visible.length;
   const rows = visible.map((notice) => (
@@ -153,6 +148,18 @@ export default function HousingNoticeList({
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
+            <RegionFilter
+              notices={notices}
+              candidates={
+                filterHousingNotices(notices, {
+                  ...filters,
+                  regions: [],
+                  hideIneligible: useMyConditions && !showIneligible,
+                }).visible
+              }
+              regions={filters.regions}
+              onApply={(regions) => changeView('region', regions.join(','))}
+            />
             {fields.map(({ key, label, options }) => {
               // 목록에서 사라진 값으로 열어도 무엇으로 걸렀는지 보이게 한다.
               const value = view.get(key) ?? '';
@@ -169,7 +176,7 @@ export default function HousingNoticeList({
                   <SelectItem value="">{label}</SelectItem>
                   {choices.map((option) => (
                     <SelectItem key={option} value={option}>
-                      {formatRegion(option)}
+                      {option}
                     </SelectItem>
                   ))}
                 </Select>

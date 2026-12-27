@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { housingConditionPath, housingSearchParams } from './housingSearchParams.ts';
+import {
+  housingConditionPath,
+  housingRegions,
+  housingSearchParams,
+} from './housingSearchParams.ts';
 
 const keep = (input) => Object.fromEntries(housingSearchParams(new URLSearchParams(input)));
 
@@ -44,6 +48,18 @@ test('unknown filter values mean no filter', () => {
     keep({ tenure: '반전세', status: '접수 종료', target: '아무나', region: 'all', sort: 'x' }),
     {},
   );
+});
+
+test('several regions stay in the address, unknown and repeated ones do not', () => {
+  assert.deepEqual(keep({ region: '서울특별시,경기도|성남시' }), {
+    region: '서울특별시,경기도|성남시',
+  });
+  assert.deepEqual(keep({ region: '서울특별시,all,서울특별시,' }), { region: '서울특별시' });
+  assert.deepEqual(housingRegions(new URLSearchParams({ region: '서울특별시,경기도|성남시' })), [
+    '서울특별시',
+    '경기도|성남시',
+  ]);
+  assert.deepEqual(housingRegions(new URLSearchParams()), []);
 });
 
 test('the rental list has no sale filter', () => {

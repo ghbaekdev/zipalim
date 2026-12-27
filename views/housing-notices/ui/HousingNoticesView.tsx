@@ -8,8 +8,7 @@ import { MyhomeKind } from '@/entities/housing-notices/model/types';
 
 import PageHeading from '@/shared/ui/PageHeading';
 
-export const housingNoticesDescription =
-  '서울·경기·인천에서 접수 중이거나 접수 예정인 임대 공고예요.';
+export const housingNoticesDescription = '전국에서 접수 중이거나 접수 예정인 임대 공고예요.';
 
 type Props = {
   notices: HousingNoticeSummary[];

@@ -19,7 +19,7 @@ const notice = (slug, fields) => ({
 });
 const filters = {
   query: '',
-  region: '',
+  regions: [],
   tenure: '',
   target: '',
   status: '',
@@ -36,8 +36,21 @@ test('a district includes notices that only name its province', () => {
     notice('other', { regions: ['경기도|파주시'] }),
     notice('seoul'),
   ];
-  assert.deepEqual(slugs(notices, { region: '경기도|남양주시' }), ['district', 'province']);
-  assert.deepEqual(slugs(notices, { region: '경기도' }), ['district', 'province', 'other']);
+  assert.deepEqual(slugs(notices, { regions: ['경기도|남양주시'] }), ['district', 'province']);
+  assert.deepEqual(slugs(notices, { regions: ['경기도'] }), ['district', 'province', 'other']);
+});
+
+test('several regions keep notices in any of them', () => {
+  const notices = [
+    notice('seoul'),
+    notice('seongnam', { regions: ['경기도|성남시'] }),
+    notice('paju', { regions: ['경기도|파주시'] }),
+    notice('busan', { regions: ['부산광역시|중구'] }),
+  ];
+  assert.deepEqual(slugs(notices, { regions: ['서울특별시', '경기도|성남시'] }), [
+    'seoul',
+    'seongnam',
+  ]);
 });
 
 test('tenure, target and status leave out notices without the value', () => {
@@ -83,7 +96,7 @@ test('hides only ineligible notices and counts those the other filters kept', ()
   ];
   const result = filterHousingNotices(notices, {
     ...filters,
-    region: '서울특별시',
+    regions: ['서울특별시'],
     hideIneligible: true,
   });
   assert.deepEqual(
