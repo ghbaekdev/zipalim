@@ -59,6 +59,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '자산과 자동차 기준 보는 법',
     topic: '누가 신청할 수 있나요',
     group: ArticleGroup.QUESTION,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
@@ -68,6 +69,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '전환 이율과 한도로 계산하기',
     topic: '어떤 집이고, 얼마인가요',
     group: ArticleGroup.QUESTION,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
@@ -77,6 +79,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '순번이 뜻하는 것과 기다리는 동안 할 일',
     topic: '당첨되면 어떻게 되나요',
     group: ArticleGroup.QUESTION,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
@@ -122,6 +125,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '이름이 비슷한 서울 전세형 주택 비교',
     topic: '장기전세',
     group: ArticleGroup.KIND,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
@@ -139,6 +143,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '신혼부부가 신청할 수 있는 청년안심주택',
     topic: '청년안심주택',
     group: ArticleGroup.KIND,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
@@ -148,6 +153,7 @@ export const housingArticles: HousingArticle[] = [
     summary: '처음 내는 돈과 되팔 때의 차이',
     topic: '공공분양',
     group: ArticleGroup.KIND,
+    publishedOn: '2026-12-27',
     checkedOn: '2026-12-27',
   },
   {
