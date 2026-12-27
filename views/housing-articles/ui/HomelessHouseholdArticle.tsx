@@ -57,7 +57,11 @@ const types: { name: string; note?: string; values: [string, string] }[] = [
     note: '지금 세대가 아니라 같이 살 사람을 봐요',
     values: ['나와 함께 입주할 사람', '나와 함께 입주할 사람'],
   },
-  { name: '공공분양', values: [HOUSEHOLD, HOUSEHOLD] },
+  {
+    name: '공공분양',
+    note: '지분적립형·토지임대부의 청년 특별공급은 나만 봐요',
+    values: [HOUSEHOLD, HOUSEHOLD],
+  },
   { name: '민영분양 특별공급', values: [HOUSEHOLD, HOUSEHOLD] },
   {
     name: '민영분양 일반공급',

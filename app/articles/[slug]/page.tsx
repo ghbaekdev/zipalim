@@ -2,11 +2,17 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import AssetsAndCarsArticle from '@/views/housing-articles/ui/AssetsAndCarsArticle';
+import DepositAndRentArticle from '@/views/housing-articles/ui/DepositAndRentArticle';
 import HappyHousingArticle from '@/views/housing-articles/ui/HappyHousingArticle';
 import HomelessHouseholdArticle from '@/views/housing-articles/ui/HomelessHouseholdArticle';
 import IncomeLimitsArticle from '@/views/housing-articles/ui/IncomeLimitsArticle';
+import LongTermJeonseArticle from '@/views/housing-articles/ui/LongTermJeonseArticle';
+import PublicSaleArticle from '@/views/housing-articles/ui/PublicSaleArticle';
 import PurchasedRentalArticle from '@/views/housing-articles/ui/PurchasedRentalArticle';
 import SpecialSupplyArticle from '@/views/housing-articles/ui/SpecialSupplyArticle';
+import WaitingListArticle from '@/views/housing-articles/ui/WaitingListArticle';
+import YouthSafeHousingArticle from '@/views/housing-articles/ui/YouthSafeHousingArticle';
 
 import { findArticle, visibleArticles } from '@/entities/housing-articles/lib/listArticles';
 import { showDrafts } from '@/entities/housing-articles/lib/showDrafts';
@@ -71,6 +77,23 @@ async function articleBody(article: HousingArticle): Promise<ReactNode> {
         <PurchasedRentalArticle
           {...props}
           notices={await costNotices([HousingKindGroup.PURCHASED])}
+        />
+      );
+    case 'assets-and-cars':
+      return <AssetsAndCarsArticle {...props} />;
+    case 'deposit-and-rent':
+      return <DepositAndRentArticle {...props} />;
+    case 'waiting-list':
+      return <WaitingListArticle {...props} />;
+    case 'long-term-jeonse':
+      return <LongTermJeonseArticle {...props} />;
+    case 'public-sale':
+      return <PublicSaleArticle {...props} />;
+    case 'youth-safe-housing':
+      return (
+        <YouthSafeHousingArticle
+          {...props}
+          notices={await costNotices([HousingKindGroup.YOUTH_SAFE])}
         />
       );
     default:
