@@ -9,6 +9,10 @@ type Page = {
   url: string;
   /** 사이트 전체를 가리키는 WebSite의 @id */
   siteId: string;
+  /** 검색 설명과 같은 문장 */
+  description?: string;
+  /** 내용이 마지막으로 바뀐 날 YYYY-MM-DD */
+  modifiedOn?: string | null;
 };
 
 /** 한국 시각 YYYY-MM-DD는 그대로, YYYY-MM-DDTHH:mm에는 시간대를 붙인다. */
@@ -22,7 +26,7 @@ const koreanDate = (value: string | null) =>
 export function housingNoticeJsonLd(
   notice: MyhomeCatalogItem,
   facts: Pick<HousingFacts, 'application' | 'regions'> | null | undefined,
-  { url, siteId }: Page,
+  { url, siteId, description, modifiedOn }: Page,
 ) {
   const officialUrl = notice.resolvedOfficialUrl ?? notice.officialUrl ?? undefined;
   const { opensAt, closesAt } = housingApplicationDates(notice, facts);
@@ -35,8 +39,10 @@ export function housingNoticeJsonLd(
     '@type': 'WebPage',
     url,
     name: notice.title,
+    description: description || undefined,
     inLanguage: 'ko',
     datePublished: notice.announceDate ?? undefined,
+    dateModified: modifiedOn ?? undefined,
     isPartOf: { '@id': siteId },
     isBasedOn: officialUrl,
     mainEntity:

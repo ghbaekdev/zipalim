@@ -6,7 +6,8 @@ import type { MyhomeCatalogItem } from '@/entities/housing-notices/model/myhomeC
 import { brand } from '@/shared/lib/brand';
 
 export const siteName = brand.name;
-export const siteTitle = `${brand.name} - ${brand.slogan}`;
+/** 홈의 제목. 무엇을 찾는 곳인지 검색 결과에서 바로 읽히게 한다. */
+export const siteTitle = `${brand.name} - 청년·신혼부부 공공임대·청약 공고`;
 export const siteDescription = `${brand.description}. 정부 지원 혜택과 공공임대·공공분양 공고를 찾아보세요.`;
 export const siteOrigin = process.env.SITE_URL ? new URL(process.env.SITE_URL).origin : undefined;
 /** 링크 미리보기에 쓰는 공통 이미지. 페이지가 openGraph를 바꾸면 루트 값이 사라져 함께 넣는다. */
@@ -93,8 +94,13 @@ export function articlePath(slug: string): `/articles/${string}` {
   return `/articles/${encodeURIComponent(slug)}`;
 }
 
+/** 해설 글을 마지막으로 고친 날. 게시하기 전에 확인한 글은 게시일이다. */
+const articleModifiedOn = ({ publishedOn, checkedOn }: HousingArticle) =>
+  checkedOn && publishedOn && checkedOn > publishedOn ? checkedOn : publishedOn;
+
 /** 게시한 해설 글의 구조화 데이터 */
-export function articleJsonLd({ slug, title, summary, publishedOn, checkedOn }: HousingArticle) {
+export function articleJsonLd(article: HousingArticle) {
+  const { slug, title, summary, publishedOn } = article;
   if (!siteOrigin || !publishedOn) return null;
   const url = new URL(articlePath(slug), siteOrigin).href;
   return {
@@ -106,7 +112,7 @@ export function articleJsonLd({ slug, title, summary, publishedOn, checkedOn }: 
     mainEntityOfPage: url,
     image: new URL(brand.shareImage, siteOrigin).href,
     datePublished: publishedOn,
-    dateModified: checkedOn && checkedOn > publishedOn ? checkedOn : publishedOn,
+    dateModified: articleModifiedOn(article),
     inLanguage: 'ko',
     author: { '@id': organizationId },
     publisher: { '@id': organizationId },
@@ -140,6 +146,20 @@ export function pageMetadata(
       locale: 'ko_KR',
       type: 'website',
       images: shareImages,
+    },
+  };
+}
+
+/** 해설 글의 메타데이터. 공유한 곳에 글과 게시일로 알린다. */
+export function articleMetadata(article: HousingArticle, description: string): Metadata {
+  const metadata = pageMetadata(articlePath(article.slug), article.title, description);
+  return {
+    ...metadata,
+    openGraph: {
+      ...metadata.openGraph,
+      type: 'article',
+      publishedTime: article.publishedOn ?? undefined,
+      modifiedTime: articleModifiedOn(article) ?? undefined,
     },
   };
 }

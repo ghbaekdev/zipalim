@@ -108,6 +108,7 @@ import { isThinNotice } from '@/entities/housing-notices/lib/isThinNotice';
 import { mergeTieredUnits, placesInTier } from '@/entities/housing-notices/lib/mergeTieredUnits';
 import { switchablePriceTiers } from '@/entities/housing-notices/lib/myPriceTier';
 import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
+import { noticeModifiedOn } from '@/entities/housing-notices/lib/noticeModifiedOn';
 import { endedPeriod, noticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
 import {
   noticeSearchDescription,
@@ -260,7 +261,15 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
   const structured = structuredPage(canonicalHousingNoticePath(notice));
   return (
     <>
-      {structured && <JsonLd data={housingNoticeJsonLd(notice, detail?.facts, structured)} />}
+      {structured && (
+        <JsonLd
+          data={housingNoticeJsonLd(notice, detail?.facts, {
+            ...structured,
+            description: noticeSearchDescription({ notice, detail, state, now }),
+            modifiedOn: noticeModifiedOn(notice, row?.organized_at),
+          })}
+        />
+      )}
       <HousingNoticeCatalogView
         notice={notice}
         detail={detail}

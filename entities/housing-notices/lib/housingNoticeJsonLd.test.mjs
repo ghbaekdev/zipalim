@@ -71,3 +71,13 @@ test('a notice under correction does not state the catalog period', () => {
   assert.equal(mainEntity.availabilityStarts, undefined);
   assert.equal(mainEntity.availabilityEnds, undefined);
 });
+
+test('an organized notice carries its summary and the day it was organized', () => {
+  const result = read(notice, undefined, {
+    ...page,
+    description: '행복주택 90호를 모집해요.',
+    modifiedOn: '2026-12-03',
+  });
+  assert.equal(result.description, '행복주택 90호를 모집해요.');
+  assert.equal(result.dateModified, '2026-12-03');
+});

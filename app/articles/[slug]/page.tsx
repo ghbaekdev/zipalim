@@ -26,7 +26,7 @@ import { HousingKindGroup } from '@/entities/housing-notices/lib/housingKindGrou
 
 import JsonLd from '@/shared/ui/JsonLd';
 
-import { articleJsonLd, articlePath, pageMetadata } from '../../_lib/seo';
+import { articleJsonLd, articleMetadata } from '../../_lib/seo';
 import { costNotices, incomeNotices } from '../_lib/articleNotices';
 
 const RELATED_COUNT = 3;
@@ -41,11 +41,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const article = findArticle(slug, showDrafts);
   if (!article) notFound();
-  return pageMetadata(
-    articlePath(slug),
-    article.title,
-    `${article.summary}. 실제 공고문으로 확인해 설명합니다.`,
-  );
+  return articleMetadata(article, `${article.summary}. 실제 공고문으로 확인해 설명합니다.`);
 }
 
 export default async function Page({ params }: PageProps<'/articles/[slug]'>) {

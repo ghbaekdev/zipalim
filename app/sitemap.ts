@@ -6,6 +6,7 @@ import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDeta
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { currentHousingDetail } from '@/entities/housing-notices/lib/currentHousingDetail';
 import { isThinNotice } from '@/entities/housing-notices/lib/isThinNotice';
+import { noticeModifiedOn } from '@/entities/housing-notices/lib/noticeModifiedOn';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
 import { saleIndexing } from '@/entities/sale-notices/lib/saleIndexing';
 
@@ -54,17 +55,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return !organized && !thin;
     }) ?? [];
   const articles = visibleArticles(false);
-  // 공고 상세는 게시일에 내용이 정해지므로 게시일을 lastmod로 알린다.
+  // 공고 상세는 공고문을 정리하면 내용이 바뀌므로 공고일과 정리한 날 중 늦은 날을 lastmod로 알린다.
   const entries = new Map<string, string | null>([
     ...publicPaths.map((path) => [path, null] as const),
     ...(articles.length ? [['/articles', null] as const] : []),
     ...articles.map(({ slug, checkedOn }) => [articlePath(slug), checkedOn] as const),
-    ...notices.map((notice) => [canonicalHousingNoticePath(notice), notice.announceDate] as const),
+    ...notices.map(
+      (notice) =>
+        [
+          canonicalHousingNoticePath(notice),
+          noticeModifiedOn(
+            notice,
+            currentHousingDetail(notice, rows.get(notice.slug))?.organized_at,
+          ),
+        ] as const,
+    ),
     ...saleNotices.map(({ id, announceDate }) => [saleNoticePath(id), announceDate] as const),
   ]);
 
-  return Array.from(entries, ([path, announceDate]) => ({
+  return Array.from(entries, ([path, modifiedOn]) => ({
     url: new URL(path, siteOrigin).href,
-    lastModified: announceDate && ISO_DATE.test(announceDate) ? announceDate : undefined,
+    lastModified: modifiedOn && ISO_DATE.test(modifiedOn) ? modifiedOn : undefined,
   }));
 }
