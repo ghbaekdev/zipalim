@@ -41,6 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         !isThinNotice({
           notice,
           facts: currentHousingDetail(notice, rows.get(notice.slug))?.facts,
+          organizedBefore: rows.has(notice.slug),
           loadFailed: details === null,
           now,
         }),

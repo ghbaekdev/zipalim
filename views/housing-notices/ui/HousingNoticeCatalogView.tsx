@@ -25,6 +25,7 @@ import type { TrackPeriod } from '@/widgets/housing-notice-details/lib/trackSche
 import DepositChoices from '@/widgets/housing-notice-details/ui/DepositChoices';
 import HousingSourceLink from '@/widgets/housing-notice-details/ui/HousingSourceLink';
 import NoticeActions from '@/widgets/housing-notice-details/ui/NoticeActions';
+import NoticeArticlesCard from '@/widgets/housing-notice-details/ui/NoticeArticlesCard';
 import NoticeBodyFold from '@/widgets/housing-notice-details/ui/NoticeBodyFold';
 import NoticeHero from '@/widgets/housing-notice-details/ui/NoticeHero';
 import NoticeLinkButton from '@/widgets/housing-notice-details/ui/NoticeLinkButton';
@@ -377,6 +378,7 @@ export default function HousingNoticeCatalogView({
             <div data-area="rest" className="grid min-w-0 content-start gap-3 sm:gap-4">
               {body}
               {benefitControl}
+              <NoticeArticlesCard notice={notice} />
               {content?.contact && (
                 <DetailCard
                   id="detail-contact"

@@ -51,6 +51,14 @@ export function structuredPage(path: string) {
   return siteOrigin && siteId ? { url: new URL(path, siteOrigin).href, siteId } : null;
 }
 
+/** 해설 글 RSS */
+export const feedPath = '/rss.xml';
+
+/** 브라우저와 검색 로봇이 RSS를 찾게 하는 링크 */
+const feedAlternates = siteOrigin
+  ? { 'application/rss+xml': [{ url: feedPath, title: `${siteName} 청약 해설` }] }
+  : undefined;
+
 export const publicPaths = [
   '/',
   '/benefits',
@@ -123,7 +131,7 @@ export function pageMetadata(
   return {
     title,
     description,
-    alternates: url ? { canonical: url } : undefined,
+    alternates: url ? { canonical: url, types: feedAlternates } : undefined,
     openGraph: {
       title,
       description,

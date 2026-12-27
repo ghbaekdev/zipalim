@@ -109,6 +109,10 @@ import { mergeTieredUnits, placesInTier } from '@/entities/housing-notices/lib/m
 import { switchablePriceTiers } from '@/entities/housing-notices/lib/myPriceTier';
 import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
 import { endedPeriod, noticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
+import {
+  noticeSearchDescription,
+  noticeSearchTitle,
+} from '@/entities/housing-notices/lib/noticeSearchText';
 import { isEnded, NoticeState, noticeState } from '@/entities/housing-notices/lib/noticeState';
 import { upcomingSteps } from '@/entities/housing-notices/lib/scheduleSteps';
 import { viewerPriceTier } from '@/entities/housing-notices/lib/viewerPriceTier';
@@ -157,20 +161,30 @@ export async function generateMetadata({
   if (!result) notFound();
 
   const { notice } = result;
-  const description = [
-    notice.regions.join(', '),
-    notice.supplier,
-    notice.supplyType,
-    notice.noticeStatus,
-    '공고 내용과 공식 원문을 확인하세요.',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const [now, row] = await Promise.all([requestTime(), getHousingDetail(notice).catch(() => null)]);
-  const thin = isThinNotice({ notice, facts: row?.result.facts, loadFailed: row === null, now });
+  const [now, row, catalog, rows] = await Promise.all([
+    requestTime(),
+    getHousingDetail(notice).catch(() => null),
+    getMyhomeCatalog().catch(() => null),
+    getHousingDetails().catch(() => null),
+  ]);
+  const detail = row?.result;
+  const thin = isThinNotice({
+    notice,
+    facts: detail?.facts,
+    organizedBefore: rows?.some(({ notice_slug }) => notice_slug === notice.slug) ?? false,
+    loadFailed: row === null || rows === null,
+    now,
+  });
+  const title = noticeSearchTitle(notice, catalog?.notices ?? []);
+  const description = noticeSearchDescription({
+    notice,
+    detail,
+    state: noticeState({ notice, detail, loadFailed: row === null, now }),
+    now,
+  });
 
   return {
-    ...pageMetadata(canonicalHousingNoticePath(notice), notice.title, description),
+    ...pageMetadata(canonicalHousingNoticePath(notice), title, description),
     ...(thin && { robots: { index: false } }),
   };
 }
