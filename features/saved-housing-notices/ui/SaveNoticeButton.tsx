@@ -7,6 +7,7 @@ import { useActionState, useOptimistic } from 'react';
 import { loginPath } from '@/shared/lib/auth/loginPath';
 import { cn } from '@/shared/lib/cn';
 import { NOTICE_SAVED_EVENT } from '@/shared/lib/noticeSavedEvent';
+import { trackEvent } from '@/shared/lib/trackEvent';
 import Button from '@/shared/ui/Button';
 import { useToast } from '@/shared/ui/ToastProvider';
 
@@ -73,6 +74,7 @@ export default function SaveNoticeButton({
           className,
         )}
         href={loginPath(loginNext ?? `/housing/${slug}`)}
+        onClick={() => trackEvent('save_login_click', { notice: slug })}
         aria-label={customLabel ? `로그인하고 ${customLabel.save}` : '로그인하고 관심 공고 저장'}
         title={customLabel ? undefined : '로그인하고 저장'}
       >

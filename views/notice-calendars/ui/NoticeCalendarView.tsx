@@ -1,12 +1,9 @@
-import { CalendarDays, ChevronRight } from 'lucide-react';
-import Link from 'next/link';
-
+import CalendarConnectLink from '@/features/calendar-feeds/ui/CalendarConnectLink';
 import { calendarSummary } from '@/features/notice-calendar/lib/agendaText';
 import { agendaDays, openNotices } from '@/features/notice-calendar/lib/calendarAgenda';
 import type { CalendarNotice } from '@/features/notice-calendar/model/types';
 import NoticeCalendar from '@/features/notice-calendar/ui/NoticeCalendar';
 
-import { loginPath } from '@/shared/lib/auth/loginPath';
 import PageHeading from '@/shared/ui/PageHeading';
 
 type Props = {
@@ -23,8 +20,6 @@ type Props = {
   applyhomeMissing: boolean;
 };
 
-const calendarFeedPath = '/my-page?tab=calendar';
-
 export default function NoticeCalendarView({ applyhomeMissing, ...calendar }: Props) {
   const { notices, today } = calendar;
   const { open, always } = openNotices(notices, today);
@@ -34,14 +29,7 @@ export default function NoticeCalendarView({ applyhomeMissing, ...calendar }: Pr
     <main className="hub-page">
       <div className="hub-container hub-page-content">
         <PageHeading title="공고 캘린더" description={summary}>
-          <Link
-            href={calendar.signedIn ? calendarFeedPath : loginPath(calendarFeedPath)}
-            className="text-hub-blue-ink sm:bg-hub-filter-blue-surface sm:hover:bg-hub-filter-blue-hover inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-bold max-sm:-my-2 max-sm:hover:underline sm:min-h-12 sm:rounded-[0.875rem] sm:px-4.5"
-          >
-            <CalendarDays aria-hidden="true" className="size-4 max-sm:hidden" />
-            내 캘린더에 연결
-            <ChevronRight aria-hidden="true" className="-ml-1.5 size-4 sm:hidden" />
-          </Link>
+          <CalendarConnectLink signedIn={calendar.signedIn} />
         </PageHeading>
         {applyhomeMissing && (
           <p role="status" className="hub-card mb-3 px-5 py-4 text-sm sm:mb-4 sm:px-8">

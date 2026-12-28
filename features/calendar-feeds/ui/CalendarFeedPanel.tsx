@@ -3,6 +3,7 @@
 import { useTransition } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { trackEvent } from '@/shared/lib/trackEvent';
 import Button from '@/shared/ui/Button';
 import { useToast } from '@/shared/ui/ToastProvider';
 
@@ -25,6 +26,17 @@ const events = [
   { label: '발표', description: '분양 공고의 당첨자 발표일' },
   { label: '계약', description: '분양 공고의 계약 일정' },
 ];
+
+/** 어느 방법으로 추가했는지만 보낸다. 구독 주소에는 비밀 값이 있어 넣지 않는다. */
+function trackCalendarAdd(app: 'apple' | 'google' | 'address') {
+  trackEvent('calendar_app_add', { app });
+}
+
+/** 링크로 두면 GA가 외부 링크 클릭을 자동 수집하면서 비밀 값이 든 구독 주소까지 가져간다. */
+function openGoogleCalendar(address: string) {
+  trackCalendarAdd('google');
+  window.open(address, '_blank', 'noopener,noreferrer');
+}
 
 const linkClass =
   'bg-hub-filter-blue-surface text-hub-blue-ink hover:bg-hub-filter-blue-hover focus-visible:outline-ring inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl px-4 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-colors';
@@ -50,6 +62,7 @@ export default function CalendarFeedPanel({ links, appleCalendar }: Props) {
   async function copyAddress(address: string) {
     try {
       await navigator.clipboard.writeText(address);
+      trackCalendarAdd('address');
       toast({ tone: 'success', message: '주소를 복사했어요.' });
     } catch {
       toast({ tone: 'error', message: '주소를 복사하지 못했어요. 다시 시도해 주세요.' });
@@ -90,13 +103,21 @@ export default function CalendarFeedPanel({ links, appleCalendar }: Props) {
         ) : (
           <div className={cn('mt-4 grid gap-2', appleCalendar && 'sm:grid-cols-2 lg:grid-cols-1')}>
             {appleCalendar && (
-              <a href={links.webcal} className={linkClass}>
+              <a
+                href={links.webcal}
+                onClick={() => trackCalendarAdd('apple')}
+                className={linkClass}
+              >
                 애플 캘린더에 추가
               </a>
             )}
-            <a href={links.google} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            <button
+              type="button"
+              onClick={() => openGoogleCalendar(links.google)}
+              className={linkClass}
+            >
               구글 캘린더에 추가
-            </a>
+            </button>
           </div>
         )}
       </section>
