@@ -390,3 +390,20 @@ test('the own-home answer never outlives the household answer it came with', () 
     { housing_conditions: none },
   );
 });
+
+test('changing whose home it is sends both home values', () => {
+  const family = { householdHomeOwnership: 'owned', applicantHomeOwnership: 'not_owned' };
+  const mine = { householdHomeOwnership: 'owned', applicantHomeOwnership: 'owned' };
+  const submit = (answer, saved) => {
+    const form = new FormData();
+    form.set('housing_conditions', JSON.stringify(answer));
+    return readConditionGroup([5], form, regions, { housing_conditions: saved }).patch;
+  };
+  assert.deepEqual(submit(mine, family), { housing_conditions: mine });
+  assert.deepEqual(submit(family, family), {});
+  assert.deepEqual(submit(family, { householdHomeOwnership: 'owned' }), {
+    housing_conditions: family,
+  });
+  const cleared = mergeConditionProfile({ housing_conditions: family }, submit({}, family));
+  assert.equal(cleared.profile.housing_conditions, null);
+});

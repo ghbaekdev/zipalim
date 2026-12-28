@@ -134,6 +134,7 @@ export function assessHomeless(
         : {
             ...unknown(
               '본인 명의 집이 없으면 신청할 수 있는 공고도 있어요. 공고문에서 확인해 주세요',
+              'applicantHomeOwnership',
             ),
             requirement,
             mine: '세대에 주택 있음',
@@ -153,7 +154,7 @@ export function assessHomeless(
     };
   }
   return {
-    ...unknown('세대원 모두 무주택인지 확인해 주세요', 'householdHomeOwnership'),
+    ...unknown(`${requirement}인지 확인해 주세요`, 'householdHomeOwnership'),
     requirement,
   };
 }

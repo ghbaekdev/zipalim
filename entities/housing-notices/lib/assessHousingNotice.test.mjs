@@ -776,7 +776,7 @@ test('a home in the household is not enough to turn youth away', () => {
   for (const target of ['청년', '대학생', '자립준비청년'])
     assert.equal(status({ targetGroups: [target], ageRange }, singleYouth), '확인 필요', target);
   const answered = item('homeless', { targetGroups: ['청년'], ageRange }, owner(singleYouth));
-  assert.equal(answered.missing, undefined);
+  assert.equal(answered.missing, 'applicantHomeOwnership');
   assert.equal(answered.requirement, '무주택');
 
   assert.equal(status({ targetGroups: ['청년'], ageRange }, singleOlder), '부적합');

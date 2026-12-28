@@ -3,8 +3,15 @@
 import { type ReactNode, useState } from 'react';
 
 import {
+  HomeAnswer,
+  homeAnswerOf,
+  homeQuestion,
+  toHomeOwnership,
+} from '@/entities/household-profiles/lib/homeAnswer';
+import {
   CurrentHousing,
   EmploymentStatus,
+  HomeOwnership,
   type HousingConditions,
 } from '@/entities/household-profiles/model/types';
 
@@ -15,7 +22,7 @@ import Label from '@/shared/ui/Label';
 import Reveal from '@/shared/ui/Reveal';
 
 import { ConditionStep, manwonInputNames, type ManwonKey } from '../lib/conditionDraft';
-import { formatManwon, HomeOwnershipChoice } from '../lib/parseHouseholdProfile';
+import { formatManwon } from '../lib/parseHouseholdProfile';
 import ChildrenFields from './ChildrenFields';
 
 type Props = {
@@ -68,14 +75,9 @@ const employmentOptions = [
   { value: EmploymentStatus.OTHER, label: '그 외' },
 ] as const;
 
-const ownershipOptions = [
-  { value: HomeOwnershipChoice.NOT_OWNED, label: '모두 무주택' },
-  { value: HomeOwnershipChoice.OWNED, label: '소유자 있음' },
-  { value: HomeOwnershipChoice.UNKNOWN, label: '잘 모르겠어요' },
-] as const;
-
 export default function HousingConditionFields({ initial, questions, hasPartner }: Props) {
   const [conditions, setConditions] = useState<HousingConditions>(initial ?? {});
+  const home: HomeAnswer | null = homeAnswerOf(conditions);
 
   function change(next: Partial<HousingConditions>) {
     setConditions((previous) => ({ ...previous, ...next }));
@@ -177,10 +179,22 @@ export default function HousingConditionFields({ initial, questions, hasPartner 
       {questions.includes(ConditionStep.INCOME) && (
         <Section legend="주택 소유·소득">
           <ChoiceGroup
-            label="세대원 모두 무주택인가요?"
-            options={ownershipOptions}
-            value={conditions.householdHomeOwnership ?? ''}
-            onValueChange={(value) => change({ householdHomeOwnership: value || undefined })}
+            label={homeQuestion.title}
+            hint={
+              home === null && conditions.householdHomeOwnership === HomeOwnership.OWNED
+                ? `전에 세대에 집이 있다고 답했어요. 누구 집인지 골라 주세요. ${homeQuestion.hint}`
+                : homeQuestion.hint
+            }
+            options={homeQuestion.options}
+            twoColumns
+            value={home ?? ''}
+            onValueChange={(value) =>
+              change(
+                value
+                  ? toHomeOwnership(value)
+                  : { applicantHomeOwnership: undefined, householdHomeOwnership: undefined },
+              )
+            }
           />
           {amount(
             'assessedHouseholdIncomeKrw',

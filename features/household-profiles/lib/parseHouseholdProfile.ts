@@ -1,17 +1,7 @@
-import type {
-  HomeOwnership,
-  HouseholdProfile,
-  MarriageStatus,
-} from '@/entities/household-profiles/model/types';
+import type { HouseholdProfile, MarriageStatus } from '@/entities/household-profiles/model/types';
 
 import { toDesiredRegions } from '../../../entities/household-profiles/lib/desiredRegions.ts';
 import { parseHousingConditions } from '../../../entities/household-profiles/lib/parseHousingConditions.ts';
-
-export const HomeOwnershipChoice = {
-  OWNED: 'owned',
-  NOT_OWNED: 'not_owned',
-  UNKNOWN: 'unknown',
-} as const satisfies Record<string, HomeOwnership>;
 
 export const MarriageStatusChoice = {
   PROSPECTIVE: 'prospective',

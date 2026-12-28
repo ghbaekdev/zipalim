@@ -64,10 +64,15 @@ export const conditionQuestions = [
     housing: ['pregnant', 'children'],
   },
   {
-    title: '세대의 주택 소유와 소득을 알려주세요',
+    title: '주택 소유와 소득을 알려주세요',
     label: '주택 소유·소득',
     fields: [],
-    housing: ['householdHomeOwnership', 'assessedHouseholdIncomeKrw', 'dualIncome'],
+    housing: [
+      'applicantHomeOwnership',
+      'householdHomeOwnership',
+      'assessedHouseholdIncomeKrw',
+      'dualIncome',
+    ],
   },
   {
     title: '세대의 자산과 자동차를 알려주세요',
@@ -173,6 +178,9 @@ const emptyProfile = {
   marriage_registered_on: null,
   household_size: null,
 } satisfies HouseholdProfile;
+
+/** 집 질문 하나의 답을 이루는 두 값 */
+export const homeKeys = ['applicantHomeOwnership', 'householdHomeOwnership'] as const;
 
 /** 본인 집 답은 세대 답과 한 질문이라, 세대 답이 바뀌거나 지워지면 따로 남기지 않는다. */
 const withOwnHome = (keys: readonly HousingKey[]): readonly HousingKey[] =>
@@ -479,12 +487,15 @@ export function changedConditionFields(
     const empty = Array.isArray(value) ? [] : null;
     return JSON.stringify(value) !== JSON.stringify(base?.[key as ProfileKey] ?? empty);
   });
-  const housing = Object.entries(submitted ?? {}).filter(
-    ([key, value]) => JSON.stringify(value) !== JSON.stringify(saved?.[key as HousingKey]),
+  // 본인 집과 세대 집은 한 질문의 답이라 하나만 바뀌어도 함께 보낸다.
+  const homeChanged = homeKeys.some(
+    (key) => submitted?.[key] !== undefined && submitted[key] !== saved?.[key],
   );
-  const own = submitted?.applicantHomeOwnership;
-  if (own && housing.some(([key]) => key === 'householdHomeOwnership'))
-    housing.push(['applicantHomeOwnership', own]);
+  const housing = Object.entries(submitted ?? {}).filter(([key, value]) =>
+    (homeKeys as readonly string[]).includes(key)
+      ? homeChanged
+      : JSON.stringify(value) !== JSON.stringify(saved?.[key as HousingKey]),
+  );
   const clearHousing = visibleHousing.filter(
     (key) => saved?.[key] !== undefined && submitted?.[key] === undefined,
   );

@@ -17,6 +17,7 @@ import {
   homeSelectionOf,
   listsHomes,
 } from '@/widgets/housing-notice-details/lib/homeSelectionNote';
+import { nextQuickStep } from '@/widgets/housing-notice-details/lib/judgeQuickMatch';
 import {
   homeUnit,
   noticeFigures as toNoticeFigures,
@@ -39,6 +40,7 @@ import HousingSourceLink from '@/widgets/housing-notice-details/ui/HousingSource
 import MatchAndFinder from '@/widgets/housing-notice-details/ui/MatchAndFinder';
 import MatchHeadline from '@/widgets/housing-notice-details/ui/MatchHeadline';
 import NoticeLinkButton from '@/widgets/housing-notice-details/ui/NoticeLinkButton';
+import QuickMatchCard from '@/widgets/housing-notice-details/ui/QuickMatchCard';
 import SinglesOnlyCard from '@/widgets/housing-notice-details/ui/SinglesOnlyCard';
 import SinglesOnlyNote from '@/widgets/housing-notice-details/ui/SinglesOnlyNote';
 import TierPriceList from '@/widgets/housing-notice-details/ui/TierPriceList';
@@ -221,6 +223,8 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
   const selection = detail ? homeSelectionOf(detail) : null;
   const hidesMap =
     selection === HomeSelection.FIND_OWN || selection === HomeSelection.ASSIGNED_LATER;
+  // 처음 온 사람에게 묻는 첫 질문. 머리, 자리 표시, 내 조건 카드가 함께 쓴다.
+  const firstStep = comparable ? nextQuickStep(quickInput({ notice, detail, now }), null) : null;
   const singlesOnly = comparable && detail?.facts.marriage?.unmarriedRequired === true;
   const share = {
     title: notice.title,
@@ -332,8 +336,22 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
         matchLine={
           comparable &&
           detail && (
-            <Suspense fallback={<Skeleton className="h-13 rounded-[0.875rem] lg:hidden" />}>
-              <NoticeMatchLine notice={notice} detail={detail} upcoming={upcoming} now={now} />
+            <Suspense
+              fallback={
+                // 처음 온 사람이 가장 많아 그 사람이 볼 높이로 자리를 잡아 둔다.
+                <Skeleton
+                  className={`rounded-[0.875rem] lg:hidden ${firstStep ? 'h-62' : 'h-13'}`}
+                />
+              }
+            >
+              <NoticeMatchLine
+                notice={notice}
+                detail={detail}
+                upcoming={upcoming}
+                now={now}
+                searchParams={searchParams}
+                firstStep={firstStep}
+              />
             </Suspense>
           )
         }
@@ -365,6 +383,7 @@ export default async function Page({ params, searchParams }: PageProps<'/housing
                 relatedSlugs={relatedSlugs}
                 now={now}
                 searchParams={searchParams}
+                firstStep={firstStep}
               />
             </Suspense>
           )
@@ -772,6 +791,8 @@ type NoticeAssessmentProps = Pick<NoticeBenefitsProps, 'notice' | 'now' | 'searc
   detail?: HousingDetail;
   upcoming: boolean;
   relatedSlugs: string[];
+  /** 조건이 없는 사람에게 묻는 첫 질문. 물을 것이 없으면 null */
+  firstStep: React.ComponentProps<typeof QuickMatchCard>['first'];
 };
 
 /** 머리의 한 줄과 내 조건 카드가 함께 쓴다. 조건이 없으면 profile이 null, 읽지 못하면 undefined다. */
@@ -798,20 +819,53 @@ const selfChecksOf = (detail: HousingDetail | undefined) =>
   (detail && noticeBrief(detail)?.selfChecks) ?? [];
 
 /** 조건을 읽지 못하면 아래 카드가 알리므로 뺀다. */
-async function NoticeMatchLine({ upcoming, ...input }: AssessmentInput & { upcoming: boolean }) {
-  const { profile } = await getViewer();
+async function NoticeMatchLine({
+  upcoming,
+  searchParams,
+  firstStep,
+  ...input
+}: AssessmentInput & Pick<NoticeAssessmentProps, 'upcoming' | 'searchParams' | 'firstStep'>) {
+  const [{ profile }, params] = await Promise.all([getViewer(), readListParams(searchParams)]);
   if (profile === undefined) return null;
-  // 바로 아래의 카드가 신청할 수 없다고 알린다.
-  if (coupleAccess(input.detail?.facts, profile) === CoupleAccess.BLOCKED) return null;
+  // 답을 저장해 물을 것이 없어져도 방금 본 결과가 남도록 카드 안에 한 줄을 넣는다.
   return (
-    <MatchHeadline
-      match={
-        profile &&
-        viewerMatch(
-          { ...matchInput(input), upcoming, hasSelfChecks: selfChecksOf(input.detail).length > 0 },
-          profile,
-        )
-      }
+    <QuickMatch
+      notice={input.notice}
+      first={profile ? nextQuickStep(quickInput(input), profile) : firstStep}
+      params={params}
+      className="border-hub-canvas border-t pt-4 lg:hidden"
+    >
+      {/* 미혼만 신청하는 공고의 기혼인 사람에게는 바로 아래의 카드가 신청할 수 없다고 알린다. */}
+      {coupleAccess(input.detail?.facts, profile) !== CoupleAccess.BLOCKED && (
+        <MatchHeadline
+          match={profile && viewerMatch({ ...quickInput(input), upcoming }, profile)}
+        />
+      )}
+    </QuickMatch>
+  );
+}
+
+const quickInput = (input: AssessmentInput) => ({
+  ...matchInput(input),
+  hasSelfChecks: selfChecksOf(input.detail).length > 0,
+});
+
+const noticeConditionPath = (notice: MyhomeCatalogItem, params: URLSearchParams) =>
+  `${housingConditionPath(params)}&notice=${encodeURIComponent(notice.slug)}`;
+
+type QuickMatchProps = Pick<
+  React.ComponentProps<typeof QuickMatchCard>,
+  'first' | 'className' | 'children'
+> & { notice: MyhomeCatalogItem; params: URLSearchParams };
+
+function QuickMatch({ notice, params, ...card }: QuickMatchProps) {
+  return (
+    <QuickMatchCard
+      slug={notice.slug}
+      supplier={notice.supplier}
+      conditionPath={noticeConditionPath(notice, params)}
+      others={otherNotices(notice)}
+      {...card}
     />
   );
 }
@@ -1029,6 +1083,7 @@ async function NoticeAssessment({
   relatedSlugs,
   now,
   searchParams,
+  firstStep,
   checkOfficial,
 }: NoticeAssessmentProps & { checkOfficial: boolean }) {
   const [{ account, profile }, params] = await Promise.all([
@@ -1054,7 +1109,17 @@ async function NoticeAssessment({
       checkOfficial={checkOfficial}
       upcoming={upcoming}
       supplier={notice.supplier}
-      conditionPath={`${housingConditionPath(params)}&notice=${encodeURIComponent(notice.slug)}`}
+      conditionPath={noticeConditionPath(notice, params)}
+      quickMatch={
+        firstStep && (
+          <QuickMatch
+            notice={notice}
+            first={firstStep}
+            params={params}
+            className="hub-card hidden p-5 lg:block"
+          />
+        )
+      }
       loginHref={account ? null : loginPath(matchPath)}
       others={otherNotices(notice)}
       sources={sources}

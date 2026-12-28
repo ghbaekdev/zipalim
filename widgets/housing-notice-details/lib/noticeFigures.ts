@@ -138,19 +138,22 @@ const recruitCount = ({ recruitUnits }: HousingFacts, places: NoticePlace[]) =>
 const unitsText = (count: number, tenure: HousingTenure) =>
   `${count.toLocaleString('ko-KR')}${homeUnit(tenure)}`;
 
-/** 특별공급과 일반공급의 합이 전체 모집 수와 맞을 때만 나눈다. */
+/** 특별공급과 일반공급의 합이 전체 모집 수와 맞을 때만 나눠 적는다. */
 function splitRecruit(
   facts: HousingFacts,
   places: NoticePlace[],
   tracks: TrackUnits[],
 ): Figure[] | null {
-  const parts = ['특별공급', '일반공급'].map((label) => ({
+  const parts = ['특별', '일반'].map((label) => ({
     label,
-    count: sumUnits(tracks.filter(({ name }) => name.includes(label))),
+    count: sumUnits(tracks.filter(({ name }) => name.includes(`${label}공급`))),
   }));
   const total = parts.reduce((sum, { count }) => sum + (count ?? NaN), 0);
   if (total !== recruitCount(facts, places)) return null;
-  return parts.map(({ label, count }) => ({ label, value: unitsText(count ?? 0, facts.tenure) }));
+  const value = parts
+    .map(({ label, count }) => `${label} ${unitsText(count ?? 0, facts.tenure)}`)
+    .join(' · ');
+  return [{ label: '모집', value }];
 }
 
 /** '일반공급 · 60㎡ 이하'와 '초과'가 같은 합계를 되풀이하면 한 번만 센다. 모르는 수가 있으면 null */

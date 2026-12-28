@@ -43,3 +43,19 @@ test('a condition line shows a lone answer bare and joins several with their nam
   );
   assert.equal(line, '가구원 수 2명 · 본인 출생 연도 1994년');
 });
+
+test('the home answer is one line, even when it only says the household owns one', () => {
+  const line = (housing_conditions) =>
+    conditionSummary({ housing_conditions }, 5).find(({ label }) => label === '주택 소유').value;
+  assert.equal(
+    conditionSummary({ housing_conditions: {} }, 5).filter(({ label }) => label === '주택 소유')
+      .length,
+    1,
+  );
+  assert.equal(line({}), '미입력');
+  assert.equal(line({ householdHomeOwnership: 'not_owned' }), '모두 무주택');
+  assert.equal(line({ householdHomeOwnership: 'owned' }), '세대에 집 있음');
+  const owned = { householdHomeOwnership: 'owned' };
+  assert.equal(line({ ...owned, applicantHomeOwnership: 'not_owned' }), '가족 집만 있음');
+  assert.equal(line({ ...owned, applicantHomeOwnership: 'owned' }), '내 집 있음');
+});

@@ -3,7 +3,7 @@ import type {
   HousingConditions,
 } from '@/entities/household-profiles/model/types';
 
-import type { ConditionPatch } from './conditionDraft.ts';
+import { type ConditionPatch, homeKeys } from './conditionDraft.ts';
 
 function same(a: unknown, b: unknown) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -23,6 +23,9 @@ export function conditionDifference(from: HouseholdProfile, to: HouseholdProfile
     const name = key as keyof HousingConditions;
     if (!same(before[name], after[name])) housing[key] = after[name];
   }
+  // 집 답은 두 값을 함께 봐야 뜻이 정해진다.
+  if (homeKeys.some((key) => Object.hasOwn(housing, key)))
+    for (const key of homeKeys) housing[key] = after[key];
   if (Object.keys(housing).length) patch.housing_conditions = housing;
   return patch as ConditionPatch;
 }

@@ -211,7 +211,7 @@ const recruit = (recruitUnits, tracks, tenure = '분양', homes = saleHome) =>
     .slice(1)
     .map(({ label, value }) => `${label} ${value}`);
 
-test('특별공급과 일반공급의 합이 전체와 맞으면 모집을 둘로 나눈다', () => {
+test('특별공급과 일반공급의 합이 전체와 맞으면 모집을 나눠 적는다', () => {
   // sale-1539: 일반공급은 면적별 항목이 같은 합계 99를 되풀이한다.
   const tracks = [
     supply('기관추천 특별공급', 41),
@@ -219,12 +219,11 @@ test('특별공급과 일반공급의 합이 전체와 맞으면 모집을 둘�
     supply('일반공급 · 60㎡ 이하', 99),
     supply('일반공급 · 60㎡ 초과', 99),
   ];
-  assert.deepEqual(recruit(394, tracks), ['특별공급 295세대', '일반공급 99세대']);
+  assert.deepEqual(recruit(394, tracks), ['모집 특별 295세대 · 일반 99세대']);
   const areas = [...tracks.slice(0, 2), supply('일반공급 · A', 40), supply('일반공급 · B', 59)];
-  assert.deepEqual(recruit(394, areas), ['특별공급 295세대', '일반공급 99세대']);
+  assert.deepEqual(recruit(394, areas), ['모집 특별 295세대 · 일반 99세대']);
   assert.deepEqual(recruit(5, [supply('청년 특별공급', 2), supply('청년 일반공급', 3)], '월세'), [
-    '특별공급 2호',
-    '일반공급 3호',
+    '모집 특별 2호 · 일반 3호',
   ]);
 });
 

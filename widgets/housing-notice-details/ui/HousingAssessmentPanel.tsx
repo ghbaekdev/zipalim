@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { AssessmentKey } from '@/entities/housing-notices/model/housingNotice';
 import type { HousingAssessment } from '@/entities/housing-notices/model/housingNotice';
@@ -16,19 +16,28 @@ type Props = Omit<ComponentProps<typeof MatchResultCard>, 'assessment'> & {
   hasDetail: boolean;
   /** 원문을 구할 수 없거나 정리할 때가 지나, 정리한 내용이 생기지 않는 공고 */
   checkOfficial: boolean;
+  /** 조건이 없을 때 넓은 화면에서 바로 묻는 질문. 물을 것이 없으면 비운다. */
+  quickMatch?: ReactNode;
 };
 
 export default function HousingAssessmentPanel({
   assessment,
   hasDetail,
   checkOfficial,
+  quickMatch,
   ...result
 }: Props) {
   if (hasDetail)
     return assessment ? (
       <MatchResultCard assessment={assessment} {...result} />
     ) : (
-      <MatchLockedCard conditionPath={result.conditionPath} loginHref={result.loginHref} />
+      <>
+        {quickMatch}
+        {/* 좁은 화면은 질문이 머리에 있고, 넓은 화면은 이 자리에 있다. */}
+        <div className={quickMatch ? 'lg:hidden' : undefined}>
+          <MatchLockedCard conditionPath={result.conditionPath} loginHref={result.loginHref} />
+        </div>
+      </>
     );
   if (!assessment) return null;
   const region = assessment.items.find(({ key }) => key === AssessmentKey.REGION);

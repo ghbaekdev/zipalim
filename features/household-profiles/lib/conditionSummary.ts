@@ -1,6 +1,13 @@
-import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
+import type {
+  HouseholdProfile,
+  HousingConditions,
+} from '@/entities/household-profiles/model/types';
 
-import { EmploymentStatusLabel } from '../../../entities/household-profiles/model/types.ts';
+import { HomeAnswer, homeAnswerOf } from '../../../entities/household-profiles/lib/homeAnswer.ts';
+import {
+  EmploymentStatusLabel,
+  HomeOwnership,
+} from '../../../entities/household-profiles/model/types.ts';
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { type ConditionPatch, conditionQuestions } from './conditionDraft.ts';
 
@@ -13,7 +20,7 @@ const labels = {
   partnerBirthYear: '배우자 출생 연도',
   children: '자녀',
   pregnant: '임신 중',
-  householdHomeOwnership: '세대 주택 소유',
+  householdHomeOwnership: '주택 소유',
   assessedHouseholdIncomeKrw: '세대 월평균소득',
   dualIncome: '맞벌이',
   totalAssetsKrw: '세대 총자산',
@@ -33,12 +40,23 @@ const labels = {
   smeEmployee: '중소기업 재직',
 } as const;
 
+const homeLabels: Record<HomeAnswer, string> = {
+  [HomeAnswer.NONE]: '모두 무주택',
+  [HomeAnswer.FAMILY]: '가족 집만 있음',
+  [HomeAnswer.MINE]: '내 집 있음',
+  [HomeAnswer.UNKNOWN]: '잘 모르겠어요',
+};
+
+/** 예전에 세대에 집이 있다고만 답했으면 누구 집인지 모른다. */
+function homeLine(housing: ConditionPatch['housing_conditions']) {
+  const answer = homeAnswerOf(housing);
+  if (answer) return homeLabels[answer];
+  return housing?.householdHomeOwnership === HomeOwnership.OWNED
+    ? '세대에 집 있음'
+    : unenteredCondition;
+}
+
 const choices: Record<string, Record<string, string>> = {
-  householdHomeOwnership: {
-    owned: '소유자 있음',
-    not_owned: '모두 무주택',
-    unknown: '잘 모르겠어요',
-  },
   marriage_status: { married: '혼인신고 함', prospective: '예비부부', other: '미혼' },
   currentHousing: {
     monthly_rent: '월세',
@@ -55,6 +73,10 @@ export function conditionSummary(profile: ConditionPatch | HouseholdProfile | nu
   const question = conditionQuestions[step];
   if (!question) return [];
   const housing = profile?.housing_conditions;
+  // 집 답은 두 값을 한 줄로 보여준다.
+  const housingKeys = (question.housing as readonly (keyof HousingConditions)[]).filter(
+    (key) => key !== 'applicantHomeOwnership',
+  );
   return [
     ...question.fields.map((key) => {
       const value = profile?.[key];
@@ -66,21 +88,25 @@ export function conditionSummary(profile: ConditionPatch | HouseholdProfile | nu
           : format(value, key),
       };
     }),
-    ...question.housing.map((key) => {
+    ...housingKeys.map((key) => {
       const value = housing?.[key];
       return {
         key,
         label: labels[key],
-        value: Array.isArray(value)
-          ? value.map(({ bornOn }) => (bornOn ? `${bornOn} 출생` : '출생 연월 모름')).join(', ') ||
-            '없음'
-          : value === null &&
-              key !== 'children' &&
-              !key.endsWith('Krw') &&
-              !key.endsWith('BirthYear') &&
-              key !== 'subscriptionPayments'
-            ? '잘 모르겠어요'
-            : format(value, key),
+        value:
+          key === 'householdHomeOwnership'
+            ? homeLine(housing)
+            : Array.isArray(value)
+              ? value
+                  .map(({ bornOn }) => (bornOn ? `${bornOn} 출생` : '출생 연월 모름'))
+                  .join(', ') || '없음'
+              : value === null &&
+                  key !== 'children' &&
+                  !key.endsWith('Krw') &&
+                  !key.endsWith('BirthYear') &&
+                  key !== 'subscriptionPayments'
+                ? '잘 모르겠어요'
+                : format(value, key),
       };
     }),
   ];

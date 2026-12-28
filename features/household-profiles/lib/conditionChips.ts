@@ -1,5 +1,6 @@
 import type { HouseholdProfile } from '@/entities/household-profiles/model/types';
 
+import { HomeAnswer, homeAnswerOf } from '../../../entities/household-profiles/lib/homeAnswer.ts';
 import { HomeOwnership, MarriageStatus } from '../../../entities/household-profiles/model/types.ts';
 
 /** 칩으로 보여주는 희망 지역 수. 나머지는 '외 n곳'으로 줄인다. */
@@ -26,6 +27,8 @@ export function conditionChips(profile: HouseholdProfile) {
     regions.length > REGION_LIMIT && `외 ${regions.length - REGION_LIMIT}곳`,
     profile.marriage_status && marriageLabels[profile.marriage_status],
     children && (children.length ? `자녀 ${children.length}명` : '자녀 없음'),
-    ownership && ownershipLabels[ownership],
+    homeAnswerOf(profile.housing_conditions) === HomeAnswer.FAMILY
+      ? '가족 집 있음'
+      : ownership && ownershipLabels[ownership],
   ].filter((chip): chip is string => Boolean(chip));
 }

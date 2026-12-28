@@ -4,6 +4,8 @@ import { motion } from 'motion/react';
 import { ToggleGroup } from 'radix-ui';
 import { useId } from 'react';
 
+import { cn } from '@/shared/lib/cn';
+
 type ChoiceGroupProps<T extends string> = {
   label: string;
   hint?: string;
@@ -11,6 +13,8 @@ type ChoiceGroupProps<T extends string> = {
   value: T | '';
   onValueChange: (value: T | '') => void;
   options: readonly { value: T; label: string }[];
+  /** 글자가 길어 한 줄에 다 넣기 좁을 때 두 칸씩 놓는다. */
+  twoColumns?: boolean;
 };
 
 /** 하나만 고르는 버튼 묶음. 고른 버튼을 다시 누르면 선택이 풀리고 값이 빈 문자열이 된다. */
@@ -21,6 +25,7 @@ export default function ChoiceGroup<T extends string>({
   value,
   onValueChange,
   options,
+  twoColumns,
 }: ChoiceGroupProps<T>) {
   const id = useId();
   return (
@@ -41,7 +46,7 @@ export default function ChoiceGroup<T extends string>({
         aria-describedby={hint ? `${id}-hint` : undefined}
         value={value}
         onValueChange={(next) => onValueChange(next as T | '')}
-        className="grid auto-cols-fr grid-flow-col gap-2"
+        className={cn('grid gap-2', twoColumns ? 'grid-cols-2' : 'auto-cols-fr grid-flow-col')}
       >
         {options.map((option) => (
           <ToggleGroup.Item

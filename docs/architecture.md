@@ -90,52 +90,53 @@ app → views → widgets → features → entities → shared
 
 ## Important Paths
 
-| 용도                             | 경로                                                                                     |
-| -------------------------------- | ---------------------------------------------------------------------------------------- |
-| 환경변수                         | `.env.local` (예시: `.env.example`)                                                      |
-| Supabase 서버 클라이언트         | `shared/lib/supabase/serverClient.ts`                                                    |
-| 공공데이터포털 인증키·에러       | `shared/lib/api/dataGoKr.ts`                                                             |
-| 보조금24 클라이언트              | `shared/lib/api/gov24Client.ts`                                                          |
-| Entity API                       | `entities/[entity]/api/`                                                                 |
-| Entity 타입·라벨                 | `entities/[entity]/model/types.ts`                                                       |
-| 정적 데이터                      | `data/regions.json`, `data/benefits.*.json`                                              |
-| DB 스키마                        | `supabase/migrations/`                                                                   |
-| 적재 스크립트                    | `scripts/load-benefits.mjs`                                                              |
-| 청년 혜택 수집·검증·병합         | `scripts/benefits/`                                                                      |
-| 주택 공고 수집·품질 보고         | `scripts/myhome/`                                                                        |
-| Muse 작업 지시문                 | `entities/housing-notices/data/muse-task.md`                                             |
-| 청약홈 분양 수집                 | `scripts/applyhome/sync.mjs`                                                             |
-| 지도 화면 상태·필터·공고 패널    | `features/housing-map/` (`ui/MapNoticePanel.tsx`)                                        |
-| 지원 혜택 필터 상태·순수 필터    | `features/benefit-filters/model/useBenefitFilters.ts`, `lib/filterBenefits.ts`           |
-| 지원 혜택 목록 조합·한 줄        | `views/benefits/ui/BenefitsCatalog.tsx`, `widgets/benefit-results/ui/BenefitRow.tsx`     |
-| 공고 상세 "내 조건과 비교"       | `widgets/housing-notice-details/ui/HousingAssessmentPanel.tsx`                           |
-| 공고 상세 배치                   | `views/housing-notices/ui/HousingNoticeCatalogView.tsx`                                  |
-| 공고 상세의 질문별 묶음          | `widgets/housing-notice-details/lib/questionGroups.ts`                                   |
-| 공고 상태별 화면 구분            | `entities/housing-notices/lib/noticeState.ts`                                            |
-| 공급 유형별 판정·비교            | `entities/housing-notices/lib/assessSupplyTracks.ts`, `trackRequirements.ts`             |
-| 공급 유형 고르기·접수일          | `widgets/housing-notice-details/ui/TrackMatchCard.tsx`, `lib/trackSchedule.ts`           |
-| 소득 구간별 금액·내 구간         | `entities/housing-notices/lib/myPriceTier.ts`, `viewerPriceTier.ts`                      |
-| 분양 납부 일정                   | `widgets/housing-notice-details/lib/paymentTimeline.ts`, `ui/PaymentPlanCard.tsx`        |
-| 보증금 비율 고르기               | `widgets/housing-notice-details/lib/depositChoices.ts`, `ui/DepositChoices.tsx`          |
-| 집을 고르는 방식 안내·지원 내용  | `widgets/housing-notice-details/lib/homeSelectionNote.ts`, `ui/SupportCard.tsx`          |
-| 청약홈 공고 → 정리된 상세 주소   | `entities/sale-notices/lib/saleNoticeHref.ts`, `housing-notices/api/getHousingBriefs.ts` |
-| 본문 위 탭·현재 섹션             | `shared/ui/PageTabs.tsx`, `shared/lib/useCurrentSection.ts`                              |
-| 로그인 전 조건(쿠키) 읽기·검증   | `entities/household-profiles/lib/guestConditions.ts`, `api/getViewerHouseholdProfile.ts` |
-| 임대 목록 공고·저장 slug 변환    | `entities/housing-notices/lib/listRentalNotices.ts`, `toCurrentSavedSlugs.ts`            |
-| 캘린더 날짜별 공고·주소 파라미터 | `features/notice-calendar/lib/toCalendarNotices.ts`, `lib/calendarSearchParams.ts`       |
-| 상세 화면의 캘린더 링크 경로     | `features/notice-calendar/lib/housingCalendarPath.ts`                                    |
-| 보낼 알림 계산·문구              | `features/push-alerts/lib/planAlerts.ts`, `lib/alertMessage.ts`                          |
-| 알림 발송                        | `features/push-alerts/model/sendAlerts.ts`, `app/api/alerts/send/route.ts`               |
-| 서비스 워커(푸시 전용)           | `public/sw.js`                                                                           |
-| Muse 하루 작업 순서              | `entities/housing-notices/data/muse-daily.md`                                            |
-| 공고 공유 버튼·카카오톡 카드     | `features/notice-sharing/ui/ShareNoticeButton.tsx`, `lib/kakaoNoticeCard.ts`             |
-| 분양 공고 저장 키                | `entities/sale-notices/lib/saleSaveKey.ts`, `saleSaveLinks.ts`                           |
-| 마이페이지 저장 공고 줄          | `entities/saved-housing-notices/lib/toSavedNoticeRows.ts`                                |
-| Muse 대기 목록 입력·지시문       | `entities/housing-notices/api/getHousingQueueInput.ts`, `getMuseTaskInstructions.ts`     |
-| Muse 주소 좌표 저장              | `entities/geocoded-addresses/api/geocodeAndSaveAddresses.ts`                             |
-| 로그인·돌아갈 주소               | `shared/lib/auth/loginPath.ts`, `shared/lib/auth/returnPath.ts`                          |
-| 인증 사이트 주소(서버)           | `shared/lib/supabase/authSiteUrl.ts`                                                     |
-| 카카오 지도 컴포넌트             | `shared/ui/KakaoMap.tsx`, `shared/lib/kakao/`                                            |
-| 날짜 계산 공용(하루 ms·요일)     | `shared/lib/calendarDate.ts`                                                             |
-| 페이지 요청 시각                 | `app/_lib/requestTime.ts`                                                                |
-| 광고 자리(슬롯·크기)·광고 칸     | `shared/lib/adPlacements.ts`, `shared/ui/AdSlot.tsx`                                     |
+| 용도                             | 경로                                                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 환경변수                         | `.env.local` (예시: `.env.example`)                                                                           |
+| Supabase 서버 클라이언트         | `shared/lib/supabase/serverClient.ts`                                                                         |
+| 공공데이터포털 인증키·에러       | `shared/lib/api/dataGoKr.ts`                                                                                  |
+| 보조금24 클라이언트              | `shared/lib/api/gov24Client.ts`                                                                               |
+| Entity API                       | `entities/[entity]/api/`                                                                                      |
+| Entity 타입·라벨                 | `entities/[entity]/model/types.ts`                                                                            |
+| 정적 데이터                      | `data/regions.json`, `data/benefits.*.json`                                                                   |
+| DB 스키마                        | `supabase/migrations/`                                                                                        |
+| 적재 스크립트                    | `scripts/load-benefits.mjs`                                                                                   |
+| 청년 혜택 수집·검증·병합         | `scripts/benefits/`                                                                                           |
+| 주택 공고 수집·품질 보고         | `scripts/myhome/`                                                                                             |
+| Muse 작업 지시문                 | `entities/housing-notices/data/muse-task.md`                                                                  |
+| 청약홈 분양 수집                 | `scripts/applyhome/sync.mjs`                                                                                  |
+| 지도 화면 상태·필터·공고 패널    | `features/housing-map/` (`ui/MapNoticePanel.tsx`)                                                             |
+| 지원 혜택 필터 상태·순수 필터    | `features/benefit-filters/model/useBenefitFilters.ts`, `lib/filterBenefits.ts`                                |
+| 지원 혜택 목록 조합·한 줄        | `views/benefits/ui/BenefitsCatalog.tsx`, `widgets/benefit-results/ui/BenefitRow.tsx`                          |
+| 공고 상세 "내 조건과 비교"       | `widgets/housing-notice-details/ui/HousingAssessmentPanel.tsx`                                                |
+| 공고 상세의 3문항 카드           | `widgets/housing-notice-details/ui/QuickMatchCard.tsx`, `lib/judgeQuickMatch.ts`, `model/answerQuickMatch.ts` |
+| 공고 상세 배치                   | `views/housing-notices/ui/HousingNoticeCatalogView.tsx`                                                       |
+| 공고 상세의 질문별 묶음          | `widgets/housing-notice-details/lib/questionGroups.ts`                                                        |
+| 공고 상태별 화면 구분            | `entities/housing-notices/lib/noticeState.ts`                                                                 |
+| 공급 유형별 판정·비교            | `entities/housing-notices/lib/assessSupplyTracks.ts`, `trackRequirements.ts`                                  |
+| 공급 유형 고르기·접수일          | `widgets/housing-notice-details/ui/TrackMatchCard.tsx`, `lib/trackSchedule.ts`                                |
+| 소득 구간별 금액·내 구간         | `entities/housing-notices/lib/myPriceTier.ts`, `viewerPriceTier.ts`                                           |
+| 분양 납부 일정                   | `widgets/housing-notice-details/lib/paymentTimeline.ts`, `ui/PaymentPlanCard.tsx`                             |
+| 보증금 비율 고르기               | `widgets/housing-notice-details/lib/depositChoices.ts`, `ui/DepositChoices.tsx`                               |
+| 집을 고르는 방식 안내·지원 내용  | `widgets/housing-notice-details/lib/homeSelectionNote.ts`, `ui/SupportCard.tsx`                               |
+| 청약홈 공고 → 정리된 상세 주소   | `entities/sale-notices/lib/saleNoticeHref.ts`, `housing-notices/api/getHousingBriefs.ts`                      |
+| 본문 위 탭·현재 섹션             | `shared/ui/PageTabs.tsx`, `shared/lib/useCurrentSection.ts`                                                   |
+| 로그인 전 조건(쿠키) 읽기·검증   | `entities/household-profiles/lib/guestConditions.ts`, `api/getViewerHouseholdProfile.ts`                      |
+| 임대 목록 공고·저장 slug 변환    | `entities/housing-notices/lib/listRentalNotices.ts`, `toCurrentSavedSlugs.ts`                                 |
+| 캘린더 날짜별 공고·주소 파라미터 | `features/notice-calendar/lib/toCalendarNotices.ts`, `lib/calendarSearchParams.ts`                            |
+| 상세 화면의 캘린더 링크 경로     | `features/notice-calendar/lib/housingCalendarPath.ts`                                                         |
+| 보낼 알림 계산·문구              | `features/push-alerts/lib/planAlerts.ts`, `lib/alertMessage.ts`                                               |
+| 알림 발송                        | `features/push-alerts/model/sendAlerts.ts`, `app/api/alerts/send/route.ts`                                    |
+| 서비스 워커(푸시 전용)           | `public/sw.js`                                                                                                |
+| Muse 하루 작업 순서              | `entities/housing-notices/data/muse-daily.md`                                                                 |
+| 공고 공유 버튼·카카오톡 카드     | `features/notice-sharing/ui/ShareNoticeButton.tsx`, `lib/kakaoNoticeCard.ts`                                  |
+| 분양 공고 저장 키                | `entities/sale-notices/lib/saleSaveKey.ts`, `saleSaveLinks.ts`                                                |
+| 마이페이지 저장 공고 줄          | `entities/saved-housing-notices/lib/toSavedNoticeRows.ts`                                                     |
+| Muse 대기 목록 입력·지시문       | `entities/housing-notices/api/getHousingQueueInput.ts`, `getMuseTaskInstructions.ts`                          |
+| Muse 주소 좌표 저장              | `entities/geocoded-addresses/api/geocodeAndSaveAddresses.ts`                                                  |
+| 로그인·돌아갈 주소               | `shared/lib/auth/loginPath.ts`, `shared/lib/auth/returnPath.ts`                                               |
+| 인증 사이트 주소(서버)           | `shared/lib/supabase/authSiteUrl.ts`                                                                          |
+| 카카오 지도 컴포넌트             | `shared/ui/KakaoMap.tsx`, `shared/lib/kakao/`                                                                 |
+| 날짜 계산 공용(하루 ms·요일)     | `shared/lib/calendarDate.ts`                                                                                  |
+| 페이지 요청 시각                 | `app/_lib/requestTime.ts`                                                                                     |
+| 광고 자리(슬롯·크기)·광고 칸     | `shared/lib/adPlacements.ts`, `shared/ui/AdSlot.tsx`                                                          |
