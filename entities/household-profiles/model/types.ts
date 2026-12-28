@@ -40,6 +40,8 @@ export const EmploymentStatusLabel: Record<EmploymentStatus, string> = {
 export type HousingConditions = {
   applicantBirthYear?: number | null;
   partnerBirthYear?: number | null;
+  /** 본인과 배우자의 집. `householdHomeOwnership`과 함께 저장한다. 예전에 답했으면 없다. */
+  applicantHomeOwnership?: HomeOwnership | null;
   householdHomeOwnership?: HomeOwnership | null;
   assessedHouseholdIncomeKrw?: number | null;
   dualIncome?: boolean | null;

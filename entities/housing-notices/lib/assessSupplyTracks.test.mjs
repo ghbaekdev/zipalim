@@ -587,6 +587,25 @@ test('a home in the household blocks everyone but youth', () => {
   assert.equal(oneOf(rent21693, '신혼부부·한부모가족 계층', couple(owned)).verdict, 'blocked');
 });
 
+test('a supply type reads whose home it is', () => {
+  const owned = (applicantHomeOwnership) => ({
+    householdHomeOwnership: 'owned',
+    applicantHomeOwnership,
+  });
+  const verdict = (name, profile) => oneOf(rent21693, name, profile).verdict;
+  assert.equal(verdict('청년 계층', youth(owned('owned'))), 'blocked');
+  assert.equal(verdict('청년 계층', youth(owned('not_owned'))), 'check');
+  assert.equal(
+    itemOf(oneOf(rent21693, '고령자 계층', youth(owned('not_owned'))), 'homeless').status,
+    '부적합',
+  );
+  const newlyweds = '신혼부부·한부모가족 계층';
+  const engaged = { marriage_status: 'prospective', marriage_registered_on: null };
+  assert.equal(verdict(newlyweds, couple(owned('not_owned'), engaged)), 'check');
+  assert.equal(verdict(newlyweds, couple(owned('owned'), engaged)), 'blocked');
+  assert.equal(verdict(newlyweds, couple(owned('not_owned'))), 'blocked');
+});
+
 test('a child does not make a single person a newlywed', () => {
   const parent = { ...youth({ children: [{ bornOn: '2022-03' }] }), ...suwon, household_size: 2 };
   assert.equal(oneOf(rent21698, '신혼부부·한부모가족', parent).verdict, 'check');

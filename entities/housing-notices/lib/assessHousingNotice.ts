@@ -8,6 +8,7 @@ import {
   assessAge,
   assessMarriage,
   assessTarget,
+  leavesFamilyHome,
   mayApplyAsYouth,
   takesYouth,
 } from './assessHousehold.ts';
@@ -101,7 +102,7 @@ function assessRegion(
   return ineligible('희망 지역에 공급하는 주택이 없어요');
 }
 
-/** 세대의 집만 물어서, 본인만 볼 수도 있는 청년에게는 세대에 집이 있어도 부적합이라고 하지 않는다. */
+/** 청년은 본인만, 예비부부는 결혼해서 이룰 세대만 보는 공고가 많아 가족 집만으로는 부적합이라고 하지 않는다. */
 export function assessHomeless(
   facts: HousingFacts,
   profile: HouseholdProfile,
@@ -120,14 +121,37 @@ export function assessHomeless(
   const requirement = homelessRequirement(facts);
   if (household === HomeOwnership.NOT_OWNED)
     return { ...eligible(requirement), requirement, mine: '무주택' };
-  if (household === HomeOwnership.OWNED && mayApplyAsYouth(facts, profile, asOf))
+  if (household === HomeOwnership.OWNED) {
+    const own = profile.housing_conditions?.applicantHomeOwnership;
+    const mine = own === HomeOwnership.OWNED ? '내 집 있음' : undefined;
+    if (!mine && mayApplyAsYouth(facts, profile, asOf))
+      return own === HomeOwnership.NOT_OWNED
+        ? {
+            ...unknown('본인 집만 보는 공고도 있어요. 공고문의 무주택 기준을 확인해 주세요'),
+            requirement,
+            mine: '가족 집 있음',
+          }
+        : {
+            ...unknown(
+              '본인 명의 집이 없으면 신청할 수 있는 공고도 있어요. 공고문에서 확인해 주세요',
+            ),
+            requirement,
+            mine: '세대에 주택 있음',
+          };
+    if (leavesFamilyHome(profile))
+      return {
+        ...unknown('결혼해서 이룰 세대만 보는 공고도 있어요. 공고문의 무주택 기준을 확인해 주세요'),
+        requirement,
+        mine: '가족 집 있음',
+      };
     return {
-      ...unknown('본인 명의 집이 없으면 신청할 수 있는 공고도 있어요. 공고문에서 확인해 주세요'),
+      ...ineligible(
+        takesYouth(facts) ? '집이 없어야 신청할 수 있어요' : '무주택 세대만 신청할 수 있어요',
+      ),
       requirement,
-      mine: '세대에 주택 있음',
+      mine: mine ?? '주택 있음',
     };
-  if (household === HomeOwnership.OWNED)
-    return { ...ineligible('무주택 세대만 신청할 수 있어요'), requirement, mine: '주택 있음' };
+  }
   return {
     ...unknown('세대원 모두 무주택인지 확인해 주세요', 'householdHomeOwnership'),
     requirement,

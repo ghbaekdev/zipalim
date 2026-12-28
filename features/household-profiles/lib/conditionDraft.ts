@@ -174,6 +174,10 @@ const emptyProfile = {
   household_size: null,
 } satisfies HouseholdProfile;
 
+/** 본인 집 답은 세대 답과 한 질문이라, 세대 답이 바뀌거나 지워지면 따로 남기지 않는다. */
+const withOwnHome = (keys: readonly HousingKey[]): readonly HousingKey[] =>
+  keys.includes('householdHomeOwnership') ? [...keys, 'applicantHomeOwnership'] : keys;
+
 export function overlayConditionPatch(
   base: ConditionPatch | null,
   patch: ConditionPatch,
@@ -181,13 +185,15 @@ export function overlayConditionPatch(
   const { housing_conditions: current, clearHousing: cleared, ...currentFields } = base ?? {};
   const { housing_conditions: next, clearHousing: removed, ...nextFields } = patch;
   const housing = { ...current, ...next };
+  if (Object.hasOwn(next ?? {}, 'householdHomeOwnership') && !next?.applicantHomeOwnership)
+    delete housing.applicantHomeOwnership;
   const clearHousing = [
     ...new Set([
       ...(cleared ?? []).filter((key) => !Object.hasOwn(next ?? {}, key)),
       ...(removed ?? []),
     ]),
   ];
-  for (const key of clearHousing) delete housing[key];
+  for (const key of withOwnHome(clearHousing)) delete housing[key];
   return {
     ...currentFields,
     ...nextFields,
@@ -311,7 +317,7 @@ function removeFields(
   const { housing_conditions, clearHousing, ...rest } = draft;
   for (const key of fields) delete rest[key];
   const conditions = { ...housing_conditions };
-  for (const key of housing) delete conditions[key];
+  for (const key of withOwnHome(housing)) delete conditions[key];
   const cleared = clearHousing?.filter((key) => !housing.includes(key));
   return {
     ...rest,
@@ -476,6 +482,9 @@ export function changedConditionFields(
   const housing = Object.entries(submitted ?? {}).filter(
     ([key, value]) => JSON.stringify(value) !== JSON.stringify(saved?.[key as HousingKey]),
   );
+  const own = submitted?.applicantHomeOwnership;
+  if (own && housing.some(([key]) => key === 'householdHomeOwnership'))
+    housing.push(['applicantHomeOwnership', own]);
   const clearHousing = visibleHousing.filter(
     (key) => saved?.[key] !== undefined && submitted?.[key] === undefined,
   );

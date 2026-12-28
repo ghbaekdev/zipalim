@@ -1,6 +1,10 @@
 import { hasPartner } from '../../household-profiles/lib/hasPartner.ts';
 import type { HouseholdProfile } from '../../household-profiles/model/types';
-import { EmploymentStatus, MarriageStatus } from '../../household-profiles/model/types.ts';
+import {
+  EmploymentStatus,
+  HomeOwnership,
+  MarriageStatus,
+} from '../../household-profiles/model/types.ts';
 import type { HousingFacts } from '../model/housingDetail';
 import { HousingTarget } from '../model/housingDetail.ts';
 import type { MissingCondition } from '../model/housingNotice';
@@ -34,6 +38,11 @@ export const mayApplyAsYouth = (facts: HousingFacts, profile: HouseholdProfile, 
   takesYouth(facts) &&
   profile.marriage_status !== MarriageStatus.MARRIED &&
   inTarget(HousingTarget.YOUTH, facts, profile, asOf) !== false;
+
+/** 결혼하면 나올 세대에만 집이 있는 예비부부인지. 결혼해서 이룰 세대를 보는 공고가 많다. */
+export const leavesFamilyHome = (profile: HouseholdProfile) =>
+  profile.marriage_status === MarriageStatus.PROSPECTIVE &&
+  profile.housing_conditions?.applicantHomeOwnership === HomeOwnership.NOT_OWNED;
 
 /** 신혼부부·예비신혼부부만 신청하는 공고. 대상을 모르면 false */
 export function isNewlywedsOnly(targetGroups: HousingTarget[]) {

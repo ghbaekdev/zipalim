@@ -784,6 +784,44 @@ test('a home in the household is not enough to turn youth away', () => {
   assert.equal(status({ targetGroups: ['일반'], ageRange }, singleYouth), '부적합');
 });
 
+test('youth are turned away for their own home, not for a family home', () => {
+  const homeless = (applicantHomeOwnership, facts, profile = singleYouth) =>
+    item('homeless', facts, {
+      ...profile,
+      desired_regions: [],
+      housing_conditions: {
+        ...profile.housing_conditions,
+        householdHomeOwnership: 'owned',
+        applicantHomeOwnership,
+      },
+    });
+  const young = { targetGroups: ['청년'], ageRange: { min: 19, max: 39 } };
+  const mine = homeless('owned', young);
+  assert.deepEqual([mine.status, mine.mine], ['부적합', '내 집 있음']);
+  const family = homeless('not_owned', young);
+  assert.deepEqual([family.status, family.mine], ['확인 필요', '가족 집 있음']);
+  assert.equal(homeless('unknown', young).status, '확인 필요');
+  assert.equal(homeless('owned', { ...young, homelessRequired: null }).status, '확인 필요');
+  assert.equal(homeless('owned', { ...young, homelessRequired: false }), undefined);
+  assert.equal(homeless('not_owned', { targetGroups: ['일반'] }).status, '부적합');
+});
+
+test('a family home does not turn an engaged couple away', () => {
+  const homeless = (marriage_status, applicantHomeOwnership) =>
+    item(
+      'homeless',
+      { targetGroups: ['신혼부부', '예비신혼부부'] },
+      couple(
+        { marriage_status, marriage_registered_on: null },
+        { householdHomeOwnership: 'owned', applicantHomeOwnership },
+      ),
+    ).status;
+  assert.equal(homeless('prospective', 'not_owned'), '확인 필요');
+  assert.equal(homeless('prospective', 'owned'), '부적합');
+  assert.equal(homeless('prospective', undefined), '부적합');
+  assert.equal(homeless('married', 'not_owned'), '부적합');
+});
+
 test('an unsettled home rule fits people without a home and blocks nobody', () => {
   const status = (householdHomeOwnership) =>
     item('homeless', { homelessRequired: null }, couple({}, { householdHomeOwnership })).status;

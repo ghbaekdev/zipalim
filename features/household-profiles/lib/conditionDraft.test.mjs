@@ -367,3 +367,26 @@ test('rebasing keeps youth answers when the draft itself keeps the household you
   const rebased = rebaseConditionDraft(youthDraft, change, applied);
   assert.deepEqual(rebased, youthDraft);
 });
+
+test('the own-home answer never outlives the household answer it came with', () => {
+  const family = { householdHomeOwnership: 'owned', applicantHomeOwnership: 'not_owned' };
+  const base = { ...singleYouth, housing_conditions: { ...family, totalAssetsKrw: 0 } };
+  const merged = (patch) => mergeConditionProfile(base, patch).profile.housing_conditions;
+  assert.deepEqual(merged({ housing_conditions: { householdHomeOwnership: 'not_owned' } }), {
+    householdHomeOwnership: 'not_owned',
+    totalAssetsKrw: 0,
+  });
+  assert.deepEqual(merged({ clearHousing: ['householdHomeOwnership'] }), { totalAssetsKrw: 0 });
+  assert.deepEqual(merged({ housing_conditions: { totalAssetsKrw: 1 } }), {
+    ...family,
+    totalAssetsKrw: 1,
+  });
+  const change = { housing_conditions: { householdHomeOwnership: 'not_owned' } };
+  assert.deepEqual(rebaseConditionDraft({ housing_conditions: family }, change, base), {});
+  // 세대 답만 바뀌어도 두 값을 함께 보내야 본인 답이 지워지지 않는다.
+  const none = { householdHomeOwnership: 'not_owned', applicantHomeOwnership: 'not_owned' };
+  assert.deepEqual(
+    changedConditionFields({ housing_conditions: none }, { housing_conditions: family }),
+    { housing_conditions: none },
+  );
+});

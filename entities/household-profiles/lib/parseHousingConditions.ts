@@ -8,6 +8,7 @@ const money = [
   'subscriptionPayments',
 ] as const;
 const birthYears = ['applicantBirthYear', 'partnerBirthYear'] as const;
+const homes = ['applicantHomeOwnership', 'householdHomeOwnership'] as const;
 const flags = [
   'dualIncome',
   'hasVehicle',
@@ -60,7 +61,7 @@ export function parseHousingConditions(value: unknown): HousingConditions | null
       if (entry !== null && !isBirthYear(entry)) return undefined;
     } else if ((flags as readonly string[]).includes(key)) {
       if (entry !== null && typeof entry !== 'boolean') return undefined;
-    } else if (key === 'householdHomeOwnership') {
+    } else if ((homes as readonly string[]).includes(key)) {
       if (![null, 'owned', 'not_owned', 'unknown'].includes(entry as string | null))
         return undefined;
     } else if (key === 'currentHousing') {
