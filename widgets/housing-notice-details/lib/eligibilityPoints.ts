@@ -4,6 +4,7 @@ import {
   isNewlywedsOnly,
   newlywedTargets,
 } from '../../../entities/housing-notices/lib/assessHousehold.ts';
+import { homelessRequirement } from '../../../entities/housing-notices/lib/assessHousingNotice.ts';
 import { isWelfareExemption } from '../../../entities/housing-notices/lib/assessmentResult.ts';
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 
@@ -16,7 +17,7 @@ export type EligibilityPoint = { label: string; value: string };
 export function eligibilityPoints(facts: HousingFacts): EligibilityPoint[] {
   const rows: [string, string | null][] = [
     ['대상', facts.targetGroups.join(', ') || null],
-    ['주택', facts.homelessRequired ? '세대원 모두 무주택' : null],
+    ['주택', facts.homelessRequired ? homelessRequirement(facts) : null],
     ['혼인', marriageText(facts)],
     ['소득', incomeText(facts.income)],
     ['총자산', assetsText(facts.assets)],

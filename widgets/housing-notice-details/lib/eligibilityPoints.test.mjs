@@ -126,3 +126,10 @@ test('나이는 아는 쪽만 적는다', () => {
   assert.equal(value({ ageRange: { min: 65, max: null } }), '만 65세 이상');
   assert.equal(value({ ageRange: { min: null, max: 39 } }), '만 39세 이하');
 });
+
+test('청년을 뽑는 공고는 본인만 볼 수도 있어 세대원 모두라고 적지 않는다', () => {
+  const home = (targetGroups) =>
+    points({ targetGroups, homelessRequired: true }).find(({ label }) => label === '주택').value;
+  assert.equal(home(['청년', '신혼부부']), '무주택');
+  assert.equal(home(['일반']), '세대원 모두 무주택');
+});

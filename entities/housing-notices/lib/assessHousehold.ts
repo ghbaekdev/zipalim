@@ -19,6 +19,22 @@ export const YOUTH = { min: 19, max: 39 };
 export const SENIOR = { min: 65, max: null };
 export const newlywedTargets: HousingTarget[] = [HousingTarget.NEWLYWED, HousingTarget.ENGAGED];
 
+const youthTargets: HousingTarget[] = [
+  HousingTarget.YOUTH,
+  HousingTarget.STUDENT,
+  HousingTarget.CARE_LEAVER,
+];
+
+/** 청년을 뽑는 공고인지. 청년은 세대원이 아니라 본인만 무주택이면 되는 곳이 많다. */
+export const takesYouth = ({ targetGroups }: Pick<HousingFacts, 'targetGroups'>) =>
+  targetGroups.some((target) => youthTargets.includes(target));
+
+/** 청년으로 신청할 수도 있는 사람인지. 기혼이거나 공고의 나이 밖이면 아니다. */
+export const mayApplyAsYouth = (facts: HousingFacts, profile: HouseholdProfile, asOf: string) =>
+  takesYouth(facts) &&
+  profile.marriage_status !== MarriageStatus.MARRIED &&
+  inTarget(HousingTarget.YOUTH, facts, profile, asOf) !== false;
+
 /** 신혼부부·예비신혼부부만 신청하는 공고. 대상을 모르면 false */
 export function isNewlywedsOnly(targetGroups: HousingTarget[]) {
   return (

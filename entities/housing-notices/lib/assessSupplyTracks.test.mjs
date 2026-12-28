@@ -399,10 +399,25 @@ const youthGeneral = track('청년 일반공급', {
   assetLabels: ['기준 없음(일반공급)', '일반공급 자동차'],
 });
 
-test('youth housing is not for married couples', () => {
+test('a youth track rules out married couples only where it says unmarried', () => {
   for (const item of [youthSpecial, youthGeneral]) {
-    assert.equal(one(item, couple(), socoFacts).verdict, 'other');
     assert.equal(one(item, youth(), socoFacts).verdict, 'fits');
+    const result = one(item, couple(), socoFacts);
+    assert.equal(result.verdict, 'check');
+    assert.equal(
+      itemOf(result, 'target').reason,
+      '기혼자도 신청할 수 있는지 공고문에서 확인해 주세요',
+    );
+    for (const stated of [
+      { requiresAny: ['미혼 청년'] },
+      { selfChecks: ['혼인 중이 아니어야 해요'] },
+      { selfChecks: ['만 19세 이상 39세 이하 미혼이어야 해요'] },
+    ])
+      assert.equal(one({ ...item, ...stated }, couple(), socoFacts).verdict, 'other');
+    const child = { selfChecks: ['미혼 자녀가 있어야 해요'] };
+    assert.equal(one({ ...item, ...child }, couple(), socoFacts).verdict, 'check');
+    const older = couple({ applicantBirthYear: 1970, partnerBirthYear: 1971 });
+    assert.equal(one(item, older, socoFacts).verdict, 'blocked');
   }
   const second = one(youthSpecial, youth({ assessedHouseholdIncomeKrw: 4_000_000 }), socoFacts);
   assert.deepEqual(second.stages, [
@@ -424,7 +439,7 @@ test('general youth supply only compares the car', () => {
 
 test('a group named only in the track is never taken as mine', () => {
   const plain = { subscription: null };
-  assert.equal(one(track('대학생 계층', plain), couple()).verdict, 'other');
+  assert.equal(one(track('대학생 계층', plain), couple()).verdict, 'check');
   assert.equal(one(track('대학생 계층', plain), youth()).verdict, 'check');
   assert.equal(
     one(track('대학생 계층', plain), youth({ employmentStatus: 'student' })).verdict,
@@ -558,6 +573,18 @@ test('a young child may open a newlywed track after seven years of marriage', ()
   assert.deepEqual(verdictsOf([{ bornOn: '2018-03' }]), Array(5).fill('other'));
   assert.deepEqual(verdictsOf([]), Array(5).fill('other'));
   assert.equal(verdictsOf([], { pregnant: true }).includes('other'), false);
+});
+
+test('a home in the household blocks everyone but youth', () => {
+  const owned = { householdHomeOwnership: 'owned' };
+  const single = youth(owned);
+  const homeless = (name, profile) => itemOf(oneOf(rent21693, name, profile), 'homeless').status;
+  assert.equal(oneOf(rent21693, '청년 계층', single).verdict, 'check');
+  assert.equal(homeless('청년 계층', single), '확인 필요');
+  assert.equal(homeless('대학생 계층', single), '확인 필요');
+  // 같은 공고라도 세대 전체를 보는 계층은 그대로 거른다.
+  assert.equal(homeless('고령자 계층', single), '부적합');
+  assert.equal(oneOf(rent21693, '신혼부부·한부모가족 계층', couple(owned)).verdict, 'blocked');
 });
 
 test('a child does not make a single person a newlywed', () => {

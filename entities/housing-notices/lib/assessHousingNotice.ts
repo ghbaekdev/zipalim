@@ -4,7 +4,13 @@ import type { HousingFacts } from '../model/housingDetail';
 import type { AssessmentItem, HousingAssessment } from '../model/housingNotice';
 import { AssessmentKey } from '../model/housingNotice.ts';
 import { assessAssets } from './assessAssets.ts';
-import { assessAge, assessMarriage, assessTarget } from './assessHousehold.ts';
+import {
+  assessAge,
+  assessMarriage,
+  assessTarget,
+  mayApplyAsYouth,
+  takesYouth,
+} from './assessHousehold.ts';
 import { assessIncome } from './assessIncome.ts';
 import type { Result } from './assessmentResult';
 import {
@@ -34,7 +40,7 @@ export function assessHousingNotice(
   const assets = assessAssets(facts, profile, asOf);
   const results: [AssessmentItem['key'], string, Result | null][] = [
     ['region', '지역', assessRegion(facts, profile)],
-    ['homeless', '무주택', assessHomeless(facts, profile)],
+    ['homeless', '무주택', assessHomeless(facts, profile, asOf)],
     ['income', '소득', assessIncomeWithBirths(facts, profile, asOf)],
     ['totalAssets', '총자산', assets.total],
     ['car', '자동차', assets.car],
@@ -95,16 +101,31 @@ function assessRegion(
   return ineligible('희망 지역에 공급하는 주택이 없어요');
 }
 
-function assessHomeless(
-  { homelessRequired }: HousingFacts,
+/** 세대의 집만 물어서, 본인만 볼 수도 있는 청년에게는 세대에 집이 있어도 부적합이라고 하지 않는다. */
+export function assessHomeless(
+  facts: HousingFacts,
   profile: HouseholdProfile,
+  asOf: string,
 ): Result | null {
+  const { homelessRequired } = facts;
   if (homelessRequired === false) return null;
-  if (homelessRequired === null) return unknown('무주택 요건을 공고에서 확인해 주세요');
-  const requirement = '세대원 모두 무주택';
   const household = profile.housing_conditions?.householdHomeOwnership;
+  if (homelessRequired === null)
+    return household === HomeOwnership.NOT_OWNED
+      ? { ...eligible('무주택'), mine: '무주택' }
+      : unknown(
+          '무주택 요건을 공고에서 확인해 주세요',
+          household === HomeOwnership.OWNED ? undefined : 'householdHomeOwnership',
+        );
+  const requirement = homelessRequirement(facts);
   if (household === HomeOwnership.NOT_OWNED)
     return { ...eligible(requirement), requirement, mine: '무주택' };
+  if (household === HomeOwnership.OWNED && mayApplyAsYouth(facts, profile, asOf))
+    return {
+      ...unknown('본인 명의 집이 없으면 신청할 수 있는 공고도 있어요. 공고문에서 확인해 주세요'),
+      requirement,
+      mine: '세대에 주택 있음',
+    };
   if (household === HomeOwnership.OWNED)
     return { ...ineligible('무주택 세대만 신청할 수 있어요'), requirement, mine: '주택 있음' };
   return {
@@ -112,6 +133,9 @@ function assessHomeless(
     requirement,
   };
 }
+
+export const homelessRequirement = (facts: Pick<HousingFacts, 'targetGroups'>) =>
+  takesYouth(facts) ? '무주택' : '세대원 모두 무주택';
 
 /** 우선 조건으로 적힌 지역일 수도 있어 달라도 부적합으로 보지 않는다. */
 function assessResidence(

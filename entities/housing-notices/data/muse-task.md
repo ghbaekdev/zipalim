@@ -143,7 +143,7 @@
     "methods": ["온라인", "방문"], // 온라인, 방문, 우편
   },
   "recruitUnits": 14, // 이번 공고의 모집 호수(예비 포함) 합계
-  "homelessRequired": true, // 무주택 세대구성원 요건
+  "homelessRequired": true, // 무주택 요건. 공고가 기준을 완화해 다른 지역에 집이 있어도 신청할 수 있으면 null. 소형·저가주택 같은 흔한 예외만 있으면 true
   "subscriptionAccount": { "required": true, "minPayments": 6 }, // 신청에 필요한 최소 납입 횟수(가장 낮은 순위 기준)
   "income": [
     {

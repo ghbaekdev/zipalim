@@ -6,7 +6,7 @@ import { HousingTarget, HousingTenure, TrackRequirement } from '../model/housing
 import type { AssessmentItem, MissingCondition } from '../model/housingNotice';
 import { AssessmentKey } from '../model/housingNotice.ts';
 import { missingForTarget } from './assessHousehold.ts';
-import { assessHousingNotice } from './assessHousingNotice.ts';
+import { assessHomeless, assessHousingNotice } from './assessHousingNotice.ts';
 import {
   ELIGIBLE,
   eligible,
@@ -24,6 +24,7 @@ import {
   meetsTrack,
   openSelfChecks,
   requirementsOf,
+  requiresUnmarried,
 } from './trackRequirements.ts';
 
 export const TrackVerdict = {
@@ -113,6 +114,8 @@ function assessTrack(
     switch (item.key) {
       case AssessmentKey.REGION:
         return [];
+      case AssessmentKey.HOMELESS:
+        return [{ ...item, ...homelessInTrack(trackFacts, track, profile, asOf) }];
       case AssessmentKey.TARGET:
         return targetItem(item, track, met, trackFacts, profile, asOf);
       case AssessmentKey.INCOME: {
@@ -140,6 +143,21 @@ function assessTrack(
     items,
     stages: stages.map(({ label, limitKrw, mine: isMine }) => ({ label, limitKrw, mine: isMine })),
   };
+}
+
+/** 공고가 청년도 뽑더라도 청년 유형이 아니면 세대 전체의 집을 본다. */
+function homelessInTrack(
+  facts: HousingFacts,
+  track: SupplyTrack,
+  profile: HouseholdProfile,
+  asOf: string,
+) {
+  const isYouth = requirementsOf(track).includes(TrackRequirement.SINGLE_YOUTH);
+  return assessHomeless(
+    { ...facts, targetGroups: isYouth ? [HousingTarget.YOUTH] : [] },
+    profile,
+    asOf,
+  );
 }
 
 function verdictOf(
@@ -324,6 +342,19 @@ function targetItem(
         })
         .find(Boolean);
   const subject = mine ? track.name : names;
+  const mayTakeMarried =
+    profile.marriage_status === MarriageStatus.MARRIED &&
+    requirements.includes(TrackRequirement.SINGLE_YOUTH) &&
+    !requiresUnmarried(track);
+  if (mayTakeMarried)
+    return [
+      {
+        key,
+        label,
+        ...unknown('기혼자도 신청할 수 있는지 공고문에서 확인해 주세요', missing),
+        requirement: track.name,
+      },
+    ];
   return [
     { key, label, ...unknown(`${subject}에 해당하는지 확인해 주세요`, missing), requirement },
   ];

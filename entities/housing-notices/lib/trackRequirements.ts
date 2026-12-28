@@ -40,6 +40,14 @@ export function requirementsOf({
   ];
 }
 
+/** 유형 이름이 아니라 적힌 조건에서 미혼이어야 한다고 했는지. '미혼 자녀'는 아니다. */
+export const requiresUnmarried = ({
+  requiresAny,
+  selfChecks,
+}: Pick<SupplyTrack, 'requiresAny' | 'selfChecks'>) =>
+  requiresAny.includes(SINGLE_YOUTH) ||
+  selfChecks.some((text) => /혼인 중이 아니|미혼(?!인? ?자녀)/.test(text));
+
 /** 저장한 조건이 유형의 가구 조건에 맞는지. 답하지 않았거나 경계면 null */
 export function meetsRequirement(
   requirement: TrackRequirement,
@@ -90,10 +98,17 @@ const CHILD_INSTEAD = /혼인.*\d+년 이내(?:이거나|\s*또는).*(?<!\d)6세
  */
 export function meetsInTrack(
   requirement: TrackRequirement,
-  track: Pick<SupplyTrack, 'maxMarriageYears' | 'selfChecks'>,
+  track: Pick<SupplyTrack, 'requiresAny' | 'maxMarriageYears' | 'selfChecks'>,
   profile: HouseholdProfile,
   asOf: string,
 ): boolean | null {
+  // 이름에만 청년이라고 적힌 유형은 기혼자도 받을 수 있다. 나이는 따로 비교한다.
+  if (
+    requirement === SINGLE_YOUTH &&
+    profile.marriage_status === MarriageStatus.MARRIED &&
+    !requiresUnmarried(track)
+  )
+    return null;
   const { maxMarriageYears, selfChecks } = track;
   const met = meetsRequirement(requirement, profile, asOf, maxMarriageYears);
   if (

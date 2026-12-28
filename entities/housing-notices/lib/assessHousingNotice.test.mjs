@@ -119,7 +119,9 @@ test('unsettled facts are never a reason to reject', () => {
   };
   const profile = couple({}, { applicantBirthYear: 1950, totalAssetsKrw: 9e9 });
   const { items } = assessHousingNotice(unsettled, profile, asOf);
-  assert.deepEqual([...new Set(items.map((entry) => entry.status))], ['확인 필요']);
+  // 집이 없으면 무주택 기준이 어떻든 맞는다.
+  const open = items.filter(({ key }) => key !== 'homeless');
+  assert.deepEqual([...new Set(open.map((entry) => entry.status))], ['확인 필요']);
   assert.equal(status('income', { income: [] }, profile), '확인 필요');
 });
 
@@ -759,7 +761,33 @@ test('region and home ownership name the answer that is missing', () => {
   assert.deepEqual(homeless('owned'), [requirement, '주택 있음', undefined]);
   for (const value of [null, 'unknown'])
     assert.deepEqual(homeless(value), [requirement, undefined, 'householdHomeOwnership']);
-  assert.equal(homeless(null, { homelessRequired: null })[2], undefined);
+  assert.equal(homeless(null, { homelessRequired: null })[2], 'householdHomeOwnership');
+  assert.equal(homeless('owned', { homelessRequired: null })[2], undefined);
+});
+
+test('a home in the household is not enough to turn youth away', () => {
+  const owner = (profile) => ({
+    ...profile,
+    desired_regions: [],
+    housing_conditions: { ...profile.housing_conditions, householdHomeOwnership: 'owned' },
+  });
+  const status = (facts, profile) => item('homeless', facts, owner(profile)).status;
+  const ageRange = { min: 19, max: 39 };
+  for (const target of ['청년', '대학생', '자립준비청년'])
+    assert.equal(status({ targetGroups: [target], ageRange }, singleYouth), '확인 필요', target);
+  const answered = item('homeless', { targetGroups: ['청년'], ageRange }, owner(singleYouth));
+  assert.equal(answered.missing, undefined);
+  assert.equal(answered.requirement, '무주택');
+
+  assert.equal(status({ targetGroups: ['청년'], ageRange }, singleOlder), '부적합');
+  assert.equal(status({ targetGroups: ['청년', '신혼부부'], ageRange }, couple()), '부적합');
+  assert.equal(status({ targetGroups: ['일반'], ageRange }, singleYouth), '부적합');
+});
+
+test('an unsettled home rule fits people without a home and blocks nobody', () => {
+  const status = (householdHomeOwnership) =>
+    item('homeless', { homelessRequired: null }, couple({}, { householdHomeOwnership })).status;
+  assert.deepEqual(['not_owned', 'owned', null].map(status), ['적합', '확인 필요', '확인 필요']);
 });
 
 test('the age row names the birth year that is missing', () => {
@@ -1003,11 +1031,11 @@ test('every open row names a missing answer or stays open once everything is ans
       );
     assert.ok(answered.every((row) => !row.missing));
   }
-  // 공고가 기준을 밝히지 않은 항목은 답을 묻지 않는다
+  // 공고가 기준을 밝히지 않은 항목은 답을 묻지 않는다. 무주택은 집이 없으면 정해져 묻는다.
   const asked = assessHousingNotice(unsettled, empty, asOf).items.filter((row) => row.missing);
   assert.deepEqual(
     asked.map(({ key }) => key),
-    ['region', 'residence'],
+    ['region', 'homeless', 'residence'],
   );
 });
 
