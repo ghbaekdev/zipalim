@@ -300,3 +300,41 @@ test('http error throws so the caller can retry later', async () => {
   };
   await assert.rejects(geocodeAddress({ address: '서울특별시 서초구 방배동 1955' }, failingDeps));
 });
+
+const dangsu = {
+  address: '경기도 수원시 권선구 금곡동, 당수동 일원',
+  name: '수원당수 A-5블록 신혼희망타운 행복주택',
+};
+const dangsuPlace = (place_name) => [
+  kakao('keyword', '수원당수 A5블록 신혼희망타운'),
+  {
+    documents: [
+      { place_name, address_name: '경기 수원시 권선구 당수동 412-17', x: '126.945', y: '37.284' },
+    ],
+  },
+];
+
+test('a complex name is retried without the block hyphen and the supply type', async () => {
+  const routes = [dangsuPlace('수원당수A5블록신혼희망타운아파트 (2027년06월예정)')];
+  const result = await geocodeAddress(dangsu, { kakaoKey: 'test', fetch: fakeFetch(routes) });
+  assert.equal(result.status, 'found');
+  assert.equal(result.precision, 'approximate');
+  assert.equal(result.lat, 37.284);
+});
+
+test('the retried name must match the same block', async () => {
+  for (const place of ['수원당수A3블록신혼희망타운아파트', '수원당수BA5블록아파트']) {
+    const deps = { kakaoKey: 'test', fetch: fakeFetch([dangsuPlace(place)]) };
+    assert.equal((await geocodeAddress(dangsu, deps)).status, 'not_found', place);
+  }
+});
+
+test('a complex name without a block is not widened', async () => {
+  const calls = [];
+  const deps = { kakaoKey: 'test', fetch: fakeFetch([], calls) };
+  await geocodeAddress({ ...dangsu, name: '수원당수 행복주택' }, deps);
+  assert.deepEqual(
+    calls.map(({ url }) => url.searchParams.get('query')),
+    ['수원당수 행복주택'],
+  );
+});

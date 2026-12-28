@@ -5,6 +5,7 @@ import {
   STATION_RADIUS_M,
 } from '../model/types.ts';
 import { addressQuery } from './addressQuery.ts';
+import { blockSearchName } from './blockSearchName.ts';
 
 type GeocodeDeps = {
   kakaoKey: string;
@@ -161,19 +162,36 @@ export async function geocodeAddress(
     };
   }
 
-  const names = [...keywords, input.name?.trim()].filter((name): name is string => Boolean(name));
-  for (const name of [...new Set(names)]) {
+  async function keywordPoint(name: string, isSamePlace: (placeName: string) => boolean) {
     const documents = await kakao('keyword', { query: name });
-    const match = documents.find(({ address_name }) => isInsideRegion(address_name, sido, sigungu));
-    const found = match && toPoint(match);
-    if (found)
-      return {
-        status: GeocodeStatus.FOUND,
-        precision: GeocodePrecision.APPROXIMATE,
-        ...found,
-        stationName: null,
-        stationDistanceM: null,
-      };
+    const match = documents.find(
+      ({ address_name, place_name }) =>
+        isInsideRegion(address_name, sido, sigungu) && isSamePlace(place_name ?? ''),
+    );
+    return match ? toPoint(match) : null;
   }
+
+  async function approximatePoint() {
+    const name = input.name?.trim();
+    const names = [...keywords, name].filter((value): value is string => Boolean(value));
+    for (const value of new Set(names)) {
+      const found = await keywordPoint(value, () => true);
+      if (found) return found;
+    }
+    // 공고의 `A-5블록`이 지도에는 `A5블록`으로 등록돼 있기도 하다.
+    const block = name ? blockSearchName(name) : null;
+    if (!block || names.includes(block.query)) return null;
+    return keywordPoint(block.query, block.isSameBlock);
+  }
+
+  const approximate = await approximatePoint();
+  if (approximate)
+    return {
+      status: GeocodeStatus.FOUND,
+      precision: GeocodePrecision.APPROXIMATE,
+      ...approximate,
+      stationName: null,
+      stationDistanceM: null,
+    };
   return NOT_FOUND;
 }
