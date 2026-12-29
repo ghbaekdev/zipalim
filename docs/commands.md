@@ -67,7 +67,7 @@ node --env-file=.env.local scripts/load-benefits.mjs
 - 기존 정규화 행은 `youth_relevance`와 `eligibility.youth`만 덮어쓴다.
 - 테스트: `node --test scripts/benefits/*.test.mjs`
 
-외부 API 응답 캐시는 `.cache/`에 쌓인다. 파일을 쓸 수 없는 운영(Vercel)에서는 서버 메모리에만 남는다. 화면의 "API에서 새로 받기" 버튼이나 `?refresh=1`로 갱신한다.
+외부 API 응답 캐시는 `.cache/`에 쌓인다. 파일을 쓸 수 없는 운영(Vercel)에서는 서버 메모리에만 남는다. 화면의 "API에서 새로 받기" 버튼이나 `?refresh=1`로 갱신한다. 받은 지 1시간이 지나지 않았으면 저장한 목록을 그대로 쓴다.
 
 ## 마이홈 주택 공고 동기화
 
@@ -262,4 +262,5 @@ node --env-file=.env.local scripts/myhome/rent-conversions.mjs --apply --backup 
 ```
 
 - 첫 명령은 표만 출력한다. 표를 확인한 뒤에만 `--apply`를 쓰고, 전환 계산기가 배포된 뒤에 실행한다.
+- `--slug <공고>`를 붙이면 그 공고만 다룬다.
 - 원문이 정정됐거나 검사 오류가 있는 공고는 쓰지 않고 이유를 표에 적는다. 쓰기 전 상세는 `--backup` 파일에 남는다.
