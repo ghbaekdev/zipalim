@@ -151,3 +151,13 @@ test('accepts only a plausible whole birth year', () => {
     assert.equal(parse(year).data.housing_conditions.applicantBirthYear, year);
   for (const year of [1991.5, 1800, '1991', thisYear + 1]) assert.ok(parse(year).error);
 });
+
+test('rejects a marriage registration date after today', () => {
+  const parse = (date) =>
+    parseHouseholdProfile(profileForm({ marriage_registered_on: date }), regions, '2026-12-29');
+  assert.equal(parse('2026-12-29').data.marriage_registered_on, '2026-12-29');
+  for (const date of ['2026-12-30', '2099-01-01']) {
+    assert.equal(parse(date).data, null);
+    assert.match(parse(date).error, /혼인신고일/);
+  }
+});

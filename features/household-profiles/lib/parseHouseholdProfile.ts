@@ -2,6 +2,7 @@ import type { HouseholdProfile, MarriageStatus } from '@/entities/household-prof
 
 import { toDesiredRegions } from '../../../entities/household-profiles/lib/desiredRegions.ts';
 import { parseHousingConditions } from '../../../entities/household-profiles/lib/parseHousingConditions.ts';
+import { koreanToday } from '../../../shared/lib/koreanToday.ts';
 
 export const MarriageStatusChoice = {
   PROSPECTIVE: 'prospective',
@@ -16,7 +17,11 @@ const maxHouseholdSize = 2_147_483_647;
 type RegionMap = Record<string, readonly string[]>;
 type ParseResult = { data: HouseholdProfile; error: null } | { data: null; error: string };
 
-export function parseHouseholdProfile(form: FormData, regions: RegionMap): ParseResult {
+export function parseHouseholdProfile(
+  form: FormData,
+  regions: RegionMap,
+  today = koreanToday(Date.now()),
+): ParseResult {
   function invalid(error: string): ParseResult {
     return { data: null, error };
   }
@@ -50,6 +55,9 @@ export function parseHouseholdProfile(form: FormData, regions: RegionMap): Parse
   ) {
     return invalid('거주 시작 연월 또는 혼인신고일을 확인해 주세요.');
   }
+
+  if (marriageRegisteredOn && marriageRegisteredOn > today)
+    return invalid('혼인신고일은 오늘이나 지난 날짜로 입력해 주세요.');
 
   const marriageStatus = optionalChoice(form.get('marriage_status'), MarriageStatusChoice);
   if (marriageStatus === undefined) return invalid('혼인 상태를 다시 선택해 주세요.');
