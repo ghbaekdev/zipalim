@@ -106,3 +106,13 @@ test('hides only ineligible notices and counts those the other filters kept', ()
   assert.equal(result.hidden, 1);
   assert.equal(filterHousingNotices(notices, filters).hidden, 0);
 });
+
+test('every word of the query must match, in any field and order', () => {
+  const notices = [
+    notice('seoul', { title: '행복주택 예비입주자 모집' }),
+    notice('gyeonggi', { title: '행복주택 예비입주자 모집', regions: ['경기도|구리시'] }),
+    notice('purchase', { title: '매입임대주택 모집' }),
+  ];
+  assert.deepEqual(slugs(notices, { query: '서울 행복' }), ['seoul']);
+  assert.deepEqual(slugs(notices, { query: ' 행복  서울 ' }), ['seoul']);
+});

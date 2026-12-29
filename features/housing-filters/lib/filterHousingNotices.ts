@@ -30,21 +30,22 @@ export function inRegions(regions: string[], selected: string[]) {
   });
 }
 
+/** 띄어 쓴 검색어가 순서와 상관없이 모두 들어 있는지 */
+function hasEveryTerm(fields: string[], terms: string[]) {
+  const text = fields.join(' ').replaceAll('|', ' ').toLocaleLowerCase('ko');
+  return terms.every((term) => text.includes(term));
+}
+
 /** 조건에 맞는 공고와, 다른 조건은 맞지만 부적합이라 숨긴 건수 */
 export function filterHousingNotices(notices: HousingNoticeSummary[], filters: Filters) {
-  const term = filters.query.trim().toLocaleLowerCase('ko');
+  const terms = filters.query.toLocaleLowerCase('ko').split(/\s+/).filter(Boolean);
   const matched = notices.filter(
     (notice) =>
       inRegions(notice.regions, filters.regions) &&
       (!filters.tenure || notice.tenure === filters.tenure) &&
       (!filters.target || notice.targetGroups.some((target) => target === filters.target)) &&
       (!filters.status || notice.applicationStatus === filters.status) &&
-      (!term ||
-        [notice.title, notice.supplier, notice.supplyType, ...notice.regions]
-          .join(' ')
-          .replaceAll('|', ' ')
-          .toLocaleLowerCase('ko')
-          .includes(term)),
+      hasEveryTerm([notice.title, notice.supplier, notice.supplyType, ...notice.regions], terms),
   );
   const visible = filters.hideIneligible
     ? matched.filter(({ assessment }) => assessment?.status !== AssessmentStatus.INELIGIBLE)

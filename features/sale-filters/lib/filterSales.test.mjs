@@ -67,3 +67,11 @@ test('shows the most recently closed sales first', () => {
   ];
   assert.deepEqual(hrefs(items, { status: '마감', sort: 'deadline' }), ['recent', 'earlier']);
 });
+
+test('every word of the query must match, in any field and order', () => {
+  const items = [
+    item('siheung', { title: '거모 자이', location: '경기 시흥시 거모동' }),
+    item('busan', { title: '해운대 자이', regions: ['부산광역시|해운대구'] }),
+  ];
+  assert.deepEqual(hrefs(items, { query: '자이 시흥' }), ['siheung']);
+});

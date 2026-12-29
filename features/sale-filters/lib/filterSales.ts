@@ -13,8 +13,14 @@ type Filters = {
   sort: string;
 };
 
+/** 띄어 쓴 검색어가 순서와 상관없이 모두 들어 있는지 */
+function hasEveryTerm(fields: string[], terms: string[]) {
+  const text = fields.join(' ').replaceAll('|', ' ').toLocaleLowerCase('ko');
+  return terms.every((term) => text.includes(term));
+}
+
 export function filterSales(items: SaleListItem[], filters: Filters) {
-  const term = filters.query.trim().toLocaleLowerCase('ko');
+  const terms = filters.query.toLocaleLowerCase('ko').split(/\s+/).filter(Boolean);
   const closed = filters.status === SaleStatus.CLOSED;
   return items
     .filter(
@@ -23,12 +29,7 @@ export function filterSales(items: SaleListItem[], filters: Filters) {
         (!filters.region || item.regions.some((region) => region.startsWith(filters.region))) &&
         (!filters.kind || item.kind === filters.kind) &&
         (!filters.newlywedOnly || item.hasNewlywedUnits) &&
-        (!term ||
-          [item.title, item.kind, item.location, ...item.regions]
-            .join(' ')
-            .replaceAll('|', ' ')
-            .toLocaleLowerCase('ko')
-            .includes(term)),
+        hasEveryTerm([item.title, item.kind, item.location, ...item.regions], terms),
     )
     .toSorted((a, b) => {
       if (filters.sort !== SaleSort.DEADLINE)
