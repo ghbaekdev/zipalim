@@ -8,6 +8,7 @@ import { brand } from '@/shared/lib/brand';
 import { cn } from '@/shared/lib/cn';
 import { type KakaoShareSdk, loadKakaoShare } from '@/shared/lib/kakao/loadKakaoShare';
 import { trackEvent } from '@/shared/lib/trackEvent';
+import { withUtm } from '@/shared/lib/withUtm';
 import Button from '@/shared/ui/Button';
 import KakaoSymbol from '@/shared/ui/KakaoSymbol';
 import { useToast } from '@/shared/ui/ToastProvider';
@@ -33,8 +34,10 @@ const itemClass =
 const usesShareSheet = () =>
   typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
+type ShareMethod = 'share_sheet' | 'kakao' | 'copy_link';
+
 /** 어느 방법으로 공유했는지만 보낸다. 카카오톡은 공유창을 연 것까지만 알 수 있다. */
-function trackShare(method: 'share_sheet' | 'kakao' | 'copy_link') {
+function trackShare(method: ShareMethod) {
   trackEvent('share', { method });
 }
 
@@ -45,7 +48,9 @@ export default function ShareNoticeButton({ title, period, path, appKey, compact
   const [kakaoLoading, setKakaoLoading] = useState(false);
   const [kakao, setKakao] = useState<KakaoShareSdk | null>(null);
 
-  const shareUrl = () => new URL(path, window.location.origin).href;
+  /** 받은 사람이 열면 어느 방법으로 공유한 링크인지 GA에 남는다. */
+  const shareUrl = (method: ShareMethod) =>
+    withUtm(new URL(path, window.location.origin).href, { source: 'share', medium: method });
 
   function changeOpen(next: boolean) {
     if (next && usesShareSheet()) {
@@ -59,7 +64,7 @@ export default function ShareNoticeButton({ title, period, path, appKey, compact
 
   async function openShareSheet() {
     try {
-      await navigator.share({ title, url: shareUrl() });
+      await navigator.share({ title, url: shareUrl('share_sheet') });
       trackShare('share_sheet');
     } catch (error) {
       // 공유창을 그냥 닫았다.
@@ -83,7 +88,7 @@ export default function ShareNoticeButton({ title, period, path, appKey, compact
         kakaoNoticeCard({
           title,
           period,
-          url: shareUrl(),
+          url: shareUrl('kakao'),
           imageUrl: new URL(brand.shareImage, window.location.origin).href,
         }),
       );
@@ -99,7 +104,7 @@ export default function ShareNoticeButton({ title, period, path, appKey, compact
   async function copyLink() {
     setOpen(false);
     try {
-      await navigator.clipboard.writeText(shareUrl());
+      await navigator.clipboard.writeText(shareUrl('copy_link'));
       trackShare('copy_link');
       toast({ tone: 'success', message: '링크를 복사했어요.' });
     } catch {

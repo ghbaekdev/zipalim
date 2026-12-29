@@ -12,6 +12,8 @@ const notice = (key, opensOn, closesOn, extra = {}) => ({
   ...extra,
 });
 
+const utm = '?utm_source=calendar&utm_medium=feed';
+
 test('저장한 공고만, 사이트 캘린더의 내 관심 공고 줄과 같게 낸다', () => {
   const events = feedEvents(
     [
@@ -44,9 +46,9 @@ test('저장한 공고만, 사이트 캘린더의 내 관심 공고 줄과 같�
       ['2026-12-20', '당첨자 발표 · 분양'],
     ],
   );
-  assert.equal(events[1].url, 'https://zipalim.app/housing/rent');
-  assert.equal(events[1].description, '서울 강남구\nhttps://zipalim.app/housing/rent');
-  assert.equal(events[0].description, 'https://zipalim.app/housing/sales/1');
+  assert.equal(events[1].url, `https://zipalim.app/housing/rent${utm}`);
+  assert.equal(events[1].description, `서울 강남구\nhttps://zipalim.app/housing/rent${utm}`);
+  assert.equal(events[0].description, `https://zipalim.app/housing/sales/1${utm}`);
 });
 test('날짜가 바뀌어도 UID는 같고, 한 공고의 일정끼리는 겹치지 않는다', () => {
   const at = (closesOn) =>

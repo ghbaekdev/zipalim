@@ -1,7 +1,10 @@
 import { AlertKind } from '../../../entities/push-alerts/model/types.ts';
 import { daysBetween } from '../../../shared/lib/calendarDate.ts';
+import { withUtm } from '../../../shared/lib/withUtm.ts';
 import type { PlannedAlert } from '../model/types';
 import { formatAlertDate } from './formatAlertDate.ts';
+
+const PUSH_UTM = { source: 'push', medium: 'push' };
 
 export type AlertMessage = { title: string; body: string; url: string; tag: string };
 
@@ -26,12 +29,15 @@ export function alertMessage({ kind, items }: PlannedAlert, today: string): Aler
   const [{ targetOn, notice }] = items;
   const title = `${label(kind, targetOn, today)} · ${notice.title}`;
   const tag = `${kind}-${today}`;
-  if (items.length === 1) return { title, body: singleBody(kind, targetOn), url: notice.href, tag };
+  if (items.length === 1) {
+    const url = withUtm(notice.href, PUSH_UTM);
+    return { title, body: singleBody(kind, targetOn), url, tag };
+  }
   const isMatch = kind === AlertKind.MATCHES;
   return {
     title: `${title} 외 ${items.length - 1}건`,
     body: isMatch ? '캘린더에서 확인해 주세요' : '관심 공고에서 확인해 주세요',
-    url: isMatch ? '/calendar?conditions=on' : '/my-page?tab=saved',
+    url: withUtm(isMatch ? '/calendar?conditions=on' : '/my-page?tab=saved', PUSH_UTM),
     tag,
   };
 }

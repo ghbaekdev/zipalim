@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { CalendarNotice } from '@/features/notice-calendar/model/types';
 
+import { withUtm } from '../../../shared/lib/withUtm.ts';
 import { calendarDays } from '../../notice-calendar/lib/calendarDays.ts';
 import type { FeedEvent } from '../model/types.ts';
 
@@ -19,7 +20,7 @@ export function feedEvents(notices: CalendarNotice[], origin: string): FeedEvent
       const count = (seen.get(base) ?? 0) + 1;
       seen.set(base, count);
       const input = count === 1 ? base : `${base}\n${count}`;
-      const url = `${origin}${notice.href}`;
+      const url = withUtm(`${origin}${notice.href}`, { source: 'calendar', medium: 'feed' });
       events.push({
         uid: `${createHash('sha1').update(input).digest('hex')}@${UID_DOMAIN}`,
         on,
