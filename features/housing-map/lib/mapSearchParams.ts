@@ -107,6 +107,11 @@ export function mapSearchParams(source: { get(key: string): string | null }): {
   };
 }
 
+/** 조건을 모를 때 '내 조건으로 보기'를 켜 두면 공고가 이유 없이 모두 사라지므로 끈 것으로 본다. */
+export function usableMapFilters(filters: MapFilters, canFilterConditions: boolean): MapFilters {
+  return { ...filters, conditions: filters.conditions && canFilterConditions };
+}
+
 /** 기본값은 쓰지 않는다. */
 export function toMapSearch(filters: MapFilters, selection: MapSelection): URLSearchParams {
   const result = new URLSearchParams();

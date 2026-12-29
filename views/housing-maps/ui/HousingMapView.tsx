@@ -17,6 +17,7 @@ import {
   emptyMapFilters,
   mapSearchParams,
   toMapSearch,
+  usableMapFilters,
 } from '@/features/housing-map/lib/mapSearchParams';
 import { pinLabel, pinName } from '@/features/housing-map/lib/pinText';
 import { PlaceSort, sortPlaces } from '@/features/housing-map/lib/selectedPlaces';
@@ -87,7 +88,8 @@ export default function HousingMapView({
   // 처음 값은 서버 props가 아니라 지금 주소에서 읽는다. 주소는 history.replaceState로만 바뀌어서,
   // 뒤로 가기로 돌아오면 라우터가 처음 검색 파라미터로 그린 화면을 다시 쓰기 때문이다.
   const [initial] = useState(() => {
-    const { filters, selection } = mapSearchParams(searchParams);
+    const { filters: requested, selection } = mapSearchParams(searchParams);
+    const filters = usableMapFilters(requested, hasConditions && !conditionsFailed);
     return {
       filters,
       selection,

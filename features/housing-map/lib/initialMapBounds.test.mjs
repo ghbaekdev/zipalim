@@ -69,3 +69,11 @@ test('initialMapBounds ignores desired-region notices the filters hide', () => {
     { south: 37.5, west: 127.05, north: 37.5, east: 127.05 },
   );
 });
+
+test('initialMapBounds opens at the filtered regions rather than the desired ones', () => {
+  const none = { notice: null, place: null };
+  const filters = { ...emptyMapFilters, regions: ['경기도'] };
+  const gyeonggi = { south: 37.26, west: 127.02, north: 37.4, east: 127.1 };
+  assert.deepEqual(initialMapBounds(notices, none, [], filters), gyeonggi);
+  assert.deepEqual(initialMapBounds(notices, none, ['서울특별시'], filters), gyeonggi);
+});

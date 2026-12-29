@@ -6,6 +6,7 @@ import {
   mapSearchParams,
   resolveSelection,
   toMapSearch,
+  usableMapFilters,
 } from './mapSearchParams.ts';
 
 const place = { name: 'a', address: 'a', position: { lat: 37, lng: 127 }, units: [] };
@@ -72,4 +73,10 @@ test('selection falls back for unknown notice and place', () => {
   assert.equal(resolveSelection(notices, { notice: 'nope', place: 0 }), null);
   assert.equal(resolveSelection(notices, { notice: 'rent-1', place: 9 }).place, null);
   assert.equal(resolveSelection(notices, { notice: 'rent-1', place: 0 }).notice, notices[0]);
+});
+
+test('the condition filter is off while there are no conditions to compare', () => {
+  const filters = { ...emptyMapFilters, regions: ['경기도'], conditions: true };
+  assert.deepEqual(usableMapFilters(filters, false), { ...filters, conditions: false });
+  assert.deepEqual(usableMapFilters(filters, true), filters);
 });
