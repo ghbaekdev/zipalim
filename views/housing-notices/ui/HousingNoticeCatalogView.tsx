@@ -50,6 +50,7 @@ import { mergeTieredUnits } from '@/entities/housing-notices/lib/mergeTieredUnit
 import type { NoticePlace } from '@/entities/housing-notices/lib/mergeTieredUnits';
 import { noticeBrief } from '@/entities/housing-notices/lib/noticeBrief';
 import type { NoticePeriod } from '@/entities/housing-notices/lib/noticePeriod';
+import { noticeSourceLinks } from '@/entities/housing-notices/lib/noticeSourceLinks';
 import { isEnded, NoticeState } from '@/entities/housing-notices/lib/noticeState';
 import type { StepItem } from '@/entities/housing-notices/lib/scheduleSteps';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
@@ -179,11 +180,7 @@ export default function HousingNoticeCatalogView({
   );
   // 막대의 아이콘 버튼에 주는 회색 바탕이 링크에도 걸려 파란 바탕을 다시 정한다.
   const barClass = 'bg-primary!';
-  const sources = new Map(
-    (notice.aliases ?? []).flatMap(({ slug, officialUrl: url }) =>
-      url && url !== officialUrl ? [[url, slug] as const] : [],
-    ),
-  );
+  const sources = noticeSourceLinks(notice);
 
   const foldTitle = ended ? '지난 공고 내용 보기' : singlesOnly && '공고 내용 보기';
   const groups = detail && content && (
@@ -312,9 +309,9 @@ export default function HousingNoticeCatalogView({
                   <p className="text-hub-muted mt-1 leading-relaxed">{locations.join(', ')}</p>
                 </details>
               )}
-              {(sources.size > 0 || applyhomeLinks) && (
+              {(sources.length > 0 || applyhomeLinks) && (
                 <ul aria-label="연결된 공고" className="mt-2 flex flex-wrap gap-x-4 text-sm">
-                  {[...sources].map(([url, slug]) => (
+                  {sources.map(({ url, label }) => (
                     <li key={url}>
                       <a
                         href={url}
@@ -322,9 +319,7 @@ export default function HousingNoticeCatalogView({
                         rel="noreferrer"
                         className="hub-source-link inline-flex min-h-11 items-center"
                       >
-                        {slug.startsWith('rent-') || slug.startsWith('sale-')
-                          ? '마이홈 공고'
-                          : '연결된 기관 공고'}
+                        {label}
                       </a>
                     </li>
                   ))}
