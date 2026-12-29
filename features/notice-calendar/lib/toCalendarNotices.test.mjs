@@ -368,3 +368,14 @@ test('정리하지 않은 청약홈 공고도 남은 날과 분양가를 적는�
   assert.deepEqual(notice.countdown, { text: 'D-1', urgent: true });
   assert.equal(notice.price, '분양가 4억원부터');
 });
+
+test('마감 시각이 지난 공고는 마감일이 오늘이어도 끝난 공고로 표시한다', () => {
+  const application = (closesAt) =>
+    facts({ application: { opensAt: '2026-12-10', closesAt, methods: [] } });
+  const at = (closesAt) =>
+    toCalendarNotices(
+      input({ catalog: [rental], facts: [factsRow(rental, application(closesAt))] }),
+    )[0];
+  assert.equal(at('2026-12-15T10:00').closed, true);
+  assert.equal(at('2026-12-15T18:00').closed, false);
+});

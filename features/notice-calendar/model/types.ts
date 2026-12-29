@@ -20,6 +20,8 @@ export type CalendarNotice = {
   closesOn: string | null;
   /** '접수 중', '다음 접수 01.04(월)' */
   status: string;
+  /** 접수가 끝났는지. 마감일이 오늘이어도 마감 시각이 지났으면 true */
+  closed: boolean;
   /** 상세와 같은 남은 날. 끝났거나 날짜를 모르면 null */
   countdown: NoticeCountdown | null;
   /** 상세와 같은 가장 낮은 금액. 모르면 null */

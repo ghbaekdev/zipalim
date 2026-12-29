@@ -43,6 +43,7 @@ function isAlways(notice: CalendarNotice, today: string) {
 }
 
 function isOpen(notice: CalendarNotice, today: string) {
+  if (notice.closed) return false;
   const deadline = deadlineOf(notice);
   if (notice.opensOn && notice.opensOn > today) return false;
   if (!deadline) return notice.rolling || notice.ongoing;

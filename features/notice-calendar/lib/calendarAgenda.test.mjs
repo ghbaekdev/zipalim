@@ -125,3 +125,16 @@ test('texts of the period, the distance and the summary', () => {
     '지금 11건이 접수 중이고, 12월 28일 월요일에 1건이 시작해요.',
   );
 });
+
+test('a notice that closed earlier today is no longer open', () => {
+  const { open, always } = openNotices(
+    [
+      notice('closed-today', '2026-12-20', today, { closed: true }),
+      notice('closes-tonight', '2026-12-20', today, { closed: false }),
+      notice('rolling-closed', '2026-12-20', null, { rolling: true, closed: true }),
+    ],
+    today,
+  );
+  assert.deepEqual(keys(open), ['closes-tonight']);
+  assert.deepEqual(keys(always), []);
+});

@@ -90,6 +90,7 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
         (status !== ApplicationStatus.CLOSED && started && (rolling || ongoing)
           ? ApplicationStatus.OPEN
           : status),
+      closed: status === ApplicationStatus.CLOSED,
       countdown: digest ? digest.countdown : dateCountdown(status, dates, today),
       price: digest?.price ?? null,
       rolling,
