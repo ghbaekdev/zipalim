@@ -635,6 +635,27 @@ function separateCorrections(notices) {
   return pairs;
 }
 
+/**
+ * SH가 내리고 같은 날 같은 제목으로 다시 올린 공고. 내린 글이 이번 목록에 없을 때만 새 글로 잇는다.
+ * SH 조회가 실패하면 둘 다 목록에 없으므로 이전에 이은 결과를 유지한다.
+ */
+function shReposts(notices, touched) {
+  const listed = notices.filter(({ officialSource }) => officialSource === 'sh');
+  const pairs = new Map();
+  for (const notice of listed) {
+    if (touched.has(notice.slug) || !notice.announceDate) continue;
+    const repost = listed.find(
+      (other) =>
+        other !== notice &&
+        (touched.has(other.slug) || notice.duplicateOf === other.slug) &&
+        other.announceDate === notice.announceDate &&
+        sameRecruitment(notice, other),
+    );
+    if (repost) pairs.set(notice.slug, repost);
+  }
+  return pairs;
+}
+
 export function mergeNotices(previous, myhome, official) {
   const catalog = new Map(previous.map((notice) => [notice.slug, notice]));
   const identities = new Map();
@@ -736,17 +757,22 @@ export function mergeNotices(previous, myhome, official) {
     index(base);
     touched.add(slug);
   }
+  const reposts = shReposts([...catalog.values()], touched);
   const shRounds = new Map(
     [...catalog.values()]
-      .filter((notice) => notice.officialSource === 'sh' && youthRound(notice))
+      .filter(
+        (notice) =>
+          notice.officialSource === 'sh' && !reposts.has(notice.slug) && youthRound(notice),
+      )
       .map((notice) => [youthRound(notice), notice]),
   );
   const merged = [...catalog.values()].map((notice) => {
     const primary =
-      notice.officialSource === 'soco'
+      reposts.get(notice.slug) ??
+      (notice.officialSource === 'soco'
         ? notice.supplier === 'SH' && shRounds.get(youthRound(notice))
         : !notice.officialSource &&
-          matches(notice).find((other) => other.officialSource && sameRecruitment(notice, other));
+          matches(notice).find((other) => other.officialSource && sameRecruitment(notice, other)));
     if (primary) return { ...notice, duplicateOf: primary.slug };
     return notice.duplicateOf || notice.correctedNoticeUrl
       ? { ...notice, duplicateOf: undefined, correctedNoticeUrl: undefined }

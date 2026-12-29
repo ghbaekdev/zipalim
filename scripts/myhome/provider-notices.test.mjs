@@ -524,3 +524,39 @@ test('a correction posted as a separate Myhome notice replaces its original', ()
     assert.equal(kept.get('sale-1525').correctedNoticeUrl, undefined);
   }
 });
+
+test('an SH notice taken down and posted again the same day is listed once', () => {
+  const sh = (id, fields) => ({
+    slug: `sh-${id}`,
+    officialSource: 'sh',
+    kind: '임대',
+    supplier: 'SH',
+    title: '2026년 3차 청년안심주택(공공임대) 입주자 모집공고',
+    announceDate: '2026-12-28',
+    officialUrl: `https://www.i-sh.co.kr/view.do?seq=${id}`,
+    regions: ['서울특별시'],
+    ...fields,
+  });
+  const soco = parseSocoBoard(
+    socoBody([
+      socoRow({ boardId: 1, nttSj: '[공공임대] 2026년 3차 청년안심주택 모집공고', optn2: '1' }),
+    ]),
+  ).notices[0];
+  const owners = (notices) =>
+    Object.fromEntries(notices.map(({ slug, duplicateOf }) => [slug, duplicateOf]));
+  const expected = { 'sh-10': 'sh-11', 'sh-11': undefined, 'soco-1': 'sh-11' };
+
+  const first = mergeNotices([], [], [sh(10), soco]).notices;
+  // 목록 순서와 무관하게 남은 글을 고른다
+  const reposted = mergeNotices(first, [], [sh(11), soco]).notices.reverse();
+  assert.deepEqual(owners(reposted), expected);
+  // SH 조회가 실패한 날에도 다시 두 건이 되지 않는다
+  assert.deepEqual(owners(mergeNotices(reposted, [], [soco]).notices), expected);
+
+  // 두 글이 모두 게시 중이거나 공고일이 다르면 따로 둔다
+  for (const [previous, current] of [
+    [[sh(10)], [sh(10), sh(11)]],
+    [[sh(10, { announceDate: '2026-11-28' })], [sh(11)]],
+  ])
+    assert.ok(mergeNotices(previous, [], current).notices.every((notice) => !notice.duplicateOf));
+});
