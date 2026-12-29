@@ -335,6 +335,9 @@ export function checkHousingDetail(
       if (share !== null && !(typeof share === 'number' && share > 0 && share <= 1))
         fail(`${where}.${key}.${shareKey}`, '0 초과 1 이하 숫자 또는 null이에요. 60%면 0.6이에요.');
     }
+    const minAdded = record(value.increase).minAddedKrw ?? null;
+    if (!isWon(minAdded) || minAdded === 0)
+      fail(`${where}.increase.minAddedKrw`, '원 단위 양의 정수 또는 null이에요.');
     if (value.allowed === false && (value.increase || value.decrease))
       fail(where, '전환할 수 없으면 increase와 decrease가 모두 null이에요.');
     if (!isWon(value.stepKrw) || value.stepKrw === 0)

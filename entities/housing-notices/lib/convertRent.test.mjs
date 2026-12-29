@@ -84,3 +84,10 @@ test('안 되는 방향과 한도를 모르는 방향은 기본 보증금에서 
     stepKrw: 1000000,
   });
 });
+
+test('공고문의 최소 증액을 범위에 담고, 없으면 넣지 않는다', () => {
+  const increase = { ratePercent: 7, maxRentShare: null, minAddedKrw: 5000000 };
+  const limits = unit(3222000, 482600, { maxDepositKrw: 53222000 });
+  assert.equal(depositRange(limits, { ...lh, increase }).minAddedKrw, 5000000);
+  assert.ok(!('minAddedKrw' in depositRange(limits, lh)));
+});

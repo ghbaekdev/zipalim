@@ -9,6 +9,7 @@ export function describeTerms({ increase, decrease, stepKrw }: ConversionTerms) 
   const stated = [
     increase && `증액 연 ${increase.ratePercent}%`,
     decrease && `감액 연 ${decrease.ratePercent}%`,
+    increase?.minAddedKrw && `${formatKrw(increase.minAddedKrw)}부터`,
     stepKrw && `${formatKrw(stepKrw)} 단위`,
   ].filter(Boolean);
   const basis = `${stated.join(', ')} (공고문 기준)`;

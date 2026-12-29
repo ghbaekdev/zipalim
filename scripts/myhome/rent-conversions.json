@@ -345,5 +345,28 @@
       }
     },
     "unitLimits": []
+  },
+  {
+    "slug": "gh-apply-01-949",
+    "documentVersion": "[\"c271f6214f8a61beaf68bbf0f37a386b6731c9572ac31ed585dee4ebe471db75\",[],null]",
+    "conversion": {
+      "allowed": true,
+      "increase": {
+        "ratePercent": 7,
+        "maxRentShare": null,
+        "minAddedKrw": 5000000
+      },
+      "decrease": null,
+      "stepKrw": 1000000,
+      "notes": [
+        "보증금은 기본보증금에 5백만원을 더한 금액부터 1백만원 단위로 올릴 수 있어요.",
+        "주택형마다 올릴 수 있는 보증금 상한이 정해져 있어요."
+      ],
+      "source": {
+        "page": 2,
+        "documentHash": "c271f6214f8a61beaf68bbf0f37a386b6731c9572ac31ed585dee4ebe471db75"
+      }
+    },
+    "unitLimits": []
   }
 ]

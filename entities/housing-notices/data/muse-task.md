@@ -176,7 +176,7 @@
   "exclusiveAreaM2": { "min": 59.81, "max": 59.81 },
   "conversion": {
     "allowed": true,
-    "increase": { "ratePercent": 6, "maxRentShare": 0.6 }, // 보증금을 올려 월세를 낮춤
+    "increase": { "ratePercent": 6, "maxRentShare": 0.6, "minAddedKrw": null }, // 보증금을 올려 월세를 낮춤
     "decrease": { "ratePercent": 3.5, "maxDepositShare": null }, // 보증금을 낮춰 월세를 올림
     "stepKrw": 1000000, // 전환 단위
     "notes": ["전환은 연 1회만 할 수 있어요."],
@@ -200,7 +200,8 @@
 - 전환은 되지만 이율이 없거나 계약할 때 정한다고 하면 `allowed`는 `true`, `increase`·`decrease`는 `null`이다.
 - 한쪽 방향만 되면 다른 방향을 `null`로 두고 그 사실을 `notes`에 적는다.
 - 전환 언급이 없는 공고와 전세·분양 공고는 `conversion`이 `null`이다.
-- 횟수 제한, 첫 증액 금액, 일부 주택에만 다른 한도, "월세 24개월분보다 커야 함" 같은 하한은 `notes`에 한 문장씩 적는다.
+- "기본보증금에 5백만원을 더한 금액부터 올릴 수 있음"처럼 올릴 때의 최소 금액이 있으면 `increase.minAddedKrw`에 더하는 금액(`5000000`)을 원 단위로 적는다. 없으면 `null`이다.
+- 횟수 제한, 일부 주택에만 다른 한도, "월세 24개월분보다 커야 함" 같은 하한은 `notes`에 한 문장씩 적는다.
 - 움직일 수 있는 범위를 공고문만으로 확정할 수 없으면 한도 비율을 적지 않는다. "월세는 주택별 하한기준액 이하로 낮아질 수 없음"인데 하한기준액이 없으면 `increase.maxRentShare`를, "월세 24개월분보다 커야 함" 같은 보증금 하한이 있으면 `decrease.maxDepositShare`를 `null`로 두고, 적혀 있던 비율과 이유는 `notes`에 적는다. 이율은 그대로 적는다.
 
 모든 키를 빠뜨리지 않고 적는다. 값이 없으면 키를 지우지 말고 `null`이나 `[]`로 둔다.

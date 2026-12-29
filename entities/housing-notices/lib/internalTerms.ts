@@ -8,7 +8,7 @@ const terms = new Set(
   subscriptionAccount minPayments income basis monthlyLimitKrwByHouseholdSize assets
   totalAssetsKrw carKrw ageRange maxYears includesEngaged unmarriedRequired residency
   depositMinKrw depositMaxKrw monthlyRentMinKrw monthlyRentMaxKrw salePriceMinKrw salePriceMaxKrw
-  exclusiveAreaM2 conversion ratePercent maxRentShare maxDepositShare stepKrw
+  exclusiveAreaM2 conversion ratePercent maxRentShare minAddedKrw maxDepositShare stepKrw
   supplyType houseType count depositKrw minDepositKrw maxDepositKrw monthlyRentKrw salePriceKrw
   selfChecks contractDepositPercent priceTiers supplyTracks paymentPlans depositOptions
   homeSelection incomeOverKrwByHouseholdSize incomeUpToKrwByHouseholdSize requiresAny

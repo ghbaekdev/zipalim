@@ -369,6 +369,13 @@ test('accepts conversion terms and deposit limits', () => {
   assert.deepEqual(checkHousingDetail(blocked, notice).errors, []);
 });
 
+test('accepts a smallest increase, or null when the notice has none', () => {
+  for (const amount of [5000000, null]) {
+    const result = convertible((c) => (c.increase.minAddedKrw = amount));
+    assert.deepEqual(checkHousingDetail(result, notice).errors, []);
+  }
+});
+
 test('accepts a result without conversion terms', () => {
   const result = validResult((r) => (r.facts.conversion = null));
   assert.deepEqual(checkHousingDetail(result, notice).errors, []);
@@ -380,6 +387,8 @@ const brokenConversion = {
   'the rent share is written as a percent': (c) => (c.increase.maxRentShare = 60),
   'the deposit share is zero': (c) => (c.decrease.maxDepositShare = 0),
   'the step is zero': (c) => (c.stepKrw = 0),
+  'the smallest increase is zero': (c) => (c.increase.minAddedKrw = 0),
+  'the smallest increase is text': (c) => (c.increase.minAddedKrw = '500만원'),
   'a note is not text': (c) => (c.notes = [1]),
   'the source is missing': (c) => delete c.source,
   'a direction is missing instead of null': (c) => delete c.decrease,

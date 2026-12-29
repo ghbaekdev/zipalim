@@ -83,8 +83,15 @@ export type HousingSection = {
 /** 보증금과 월세를 서로 바꾸는 조건. 비율은 0~1, 이율은 연 %다. */
 export type HousingConversion = {
   allowed: boolean;
-  /** 보증금을 올려 월세를 낮춘다. 안 되거나 이율을 모르면 null */
-  increase: { ratePercent: number; maxRentShare: number | null } | null;
+  /**
+   * 보증금을 올려 월세를 낮춘다. 안 되거나 이율을 모르면 null
+   * minAddedKrw는 한 번에 올려야 하는 가장 적은 금액. 공고문에 없거나 예전 상세면 없다.
+   */
+  increase: {
+    ratePercent: number;
+    maxRentShare: number | null;
+    minAddedKrw?: number | null;
+  } | null;
   /** 보증금을 낮춰 월세를 올린다. 안 되거나 이율을 모르면 null */
   decrease: { ratePercent: number; maxDepositShare: number | null } | null;
   stepKrw: number | null;

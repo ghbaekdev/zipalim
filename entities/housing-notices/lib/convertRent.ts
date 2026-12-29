@@ -33,7 +33,8 @@ export function depositRange(unit: ConvertibleUnit, terms: ConversionTerms) {
     minKrw =
       unit.minDepositKrw ??
       depositKrw - floorTo(depositKrw * (decrease.maxDepositShare ?? 0), stepKrw);
-  return { minKrw, maxKrw, stepKrw };
+  const minAddedKrw = increase?.minAddedKrw;
+  return { minKrw, maxKrw, stepKrw, ...(minAddedKrw && { minAddedKrw }) };
 }
 
 /** 보증금을 바꿨을 때의 월세. 공고 표처럼 10원 미만은 버린다. */

@@ -9,8 +9,8 @@ import Label from '@/shared/ui/Label';
 type Props = {
   baseKrw: number;
   depositKrw: number;
-  /** 한 번에 움직이는 금액 */
-  stepKrw: number;
+  /** 칸 번호의 보증금 */
+  depositAt: (step: number) => number;
   /** 기본 보증금이 0인 칸 번호 */
   step: number;
   min: number;
@@ -21,7 +21,7 @@ type Props = {
 export default function DepositSlider({
   baseKrw,
   depositKrw,
-  stepKrw,
+  depositAt,
   step,
   min,
   max,
@@ -29,6 +29,10 @@ export default function DepositSlider({
 }: Props) {
   const id = useId();
   const added = depositKrw - baseKrw;
+  const moveLabel = (next: number, action: string) => {
+    const moved = Math.abs(depositAt(next) - depositKrw);
+    return moved ? `보증금 ${formatKrw(moved)} ${action}` : `보증금 ${action}`;
+  };
   const presets = [
     { label: '최소', value: min, disabled: min === 0 },
     { label: '기본', value: 0, disabled: false },
@@ -50,7 +54,7 @@ export default function DepositSlider({
         <Button
           type="button"
           variant="secondary"
-          aria-label={`보증금 ${formatKrw(stepKrw)} 낮추기`}
+          aria-label={moveLabel(step - 1, '낮추기')}
           disabled={step <= min}
           onClick={() => onChange(step - 1)}
           className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl disabled:cursor-not-allowed disabled:opacity-40"
@@ -63,7 +67,7 @@ export default function DepositSlider({
         <Button
           type="button"
           variant="secondary"
-          aria-label={`보증금 ${formatKrw(stepKrw)} 올리기`}
+          aria-label={moveLabel(step + 1, '올리기')}
           disabled={step >= max}
           onClick={() => onChange(step + 1)}
           className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl disabled:cursor-not-allowed disabled:opacity-40"

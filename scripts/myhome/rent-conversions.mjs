@@ -2,6 +2,7 @@
 // 이미 게시된 공고 상세에 보증금·월세 전환 조건을 채운다. 값은 rent-conversions.json에 공고문과 대조해 적는다.
 //   node --env-file=.env.local scripts/myhome/rent-conversions.mjs                          표만 출력(읽기 전용)
 //   node --env-file=.env.local scripts/myhome/rent-conversions.mjs --apply --backup <경로>  운영 DB에 쓴다
+//   --slug <공고>를 붙이면 그 공고만 다룬다.
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 
@@ -62,11 +63,17 @@ const describe = (direction, shareKey) =>
 
 async function main() {
   const { values } = parseArgs({
-    options: { apply: { type: 'boolean', default: false }, backup: { type: 'string' } },
+    options: {
+      apply: { type: 'boolean', default: false },
+      backup: { type: 'string' },
+      slug: { type: 'string' },
+    },
   });
   if (values.apply && !values.backup) throw new Error('--apply에는 --backup <경로>가 필요해요.');
 
-  const entries = JSON.parse(await readFile(new URL('rent-conversions.json', import.meta.url)));
+  const all = JSON.parse(await readFile(new URL('rent-conversions.json', import.meta.url)));
+  const entries = values.slug ? all.filter(({ slug }) => slug === values.slug) : all;
+  if (!entries.length) throw new Error(`적어 둔 전환 조건이 없어요: ${values.slug}`);
   const client = createPublicationClient();
   const slugs = entries.map(({ slug }) => slug);
   const [catalog, details] = await Promise.all([

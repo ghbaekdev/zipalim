@@ -76,7 +76,7 @@ export default function RentCalculator({ calculation, opening }: Props) {
           <DepositSlider
             baseKrw={unit.depositKrw}
             depositKrw={state.depositKrw}
-            stepKrw={range.stepKrw}
+            depositAt={steps.depositAt}
             step={state.step}
             min={steps.min}
             max={steps.max}
