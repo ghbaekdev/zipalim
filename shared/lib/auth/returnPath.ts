@@ -1,7 +1,7 @@
 export const accountPath = '/my-page';
 
 const allowedPage =
-  /^\/(?:benefits(?:\/(?:raw|personalized))?|calendar|housing(?:\/sales\/[0-9]+|\/[a-z0-9-]+)?|my-page(?:\/conditions)?)?$/;
+  /^\/(?:about|articles(?:\/[a-z0-9-]+)?|benefits(?:\/(?:raw|personalized))?|calendar|contact|guide|housing(?:\/sales\/[0-9]+|\/[a-z0-9-]+)?|map|my-page(?:\/conditions)?|privacy|terms)?$/;
 const invalidCharacter = /[\\\p{Cc}]/u;
 const internalOrigin = 'https://internal.invalid';
 

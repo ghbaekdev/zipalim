@@ -49,3 +49,21 @@ test('캘린더로 돌아갈 수 있다', () => {
   );
   assert.equal(getReturnPath('/calendar/x'), '/my-page');
 });
+
+test('returns to every public page that offers a login', () => {
+  for (const path of [
+    '/map?region=%EB%B6%80%EC%82%B0&notice=rent-1',
+    '/articles',
+    '/articles/question-pitfalls',
+    '/guide',
+    '/about',
+    '/contact',
+    '/privacy',
+    '/terms',
+  ]) {
+    assert.equal(getReturnPath(path), path);
+  }
+  for (const path of ['/map/x', '/articles/a/b', '/guide/x']) {
+    assert.equal(getReturnPath(path), '/my-page');
+  }
+});
