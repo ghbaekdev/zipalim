@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { brand } from '@/shared/lib/brand';
 import { cn } from '@/shared/lib/cn';
 import { type KakaoShareSdk, loadKakaoShare } from '@/shared/lib/kakao/loadKakaoShare';
+import { trackEvent } from '@/shared/lib/trackEvent';
 import Button from '@/shared/ui/Button';
 import KakaoSymbol from '@/shared/ui/KakaoSymbol';
 import { useToast } from '@/shared/ui/ToastProvider';
@@ -32,6 +33,11 @@ const itemClass =
 const usesShareSheet = () =>
   typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
+/** 어느 방법으로 공유했는지만 보낸다. 카카오톡은 공유창을 연 것까지만 알 수 있다. */
+function trackShare(method: 'share_sheet' | 'kakao' | 'copy_link') {
+  trackEvent('share', { method });
+}
+
 /** 공고 공유. 모바일은 기본 공유창, 그 밖에는 카카오톡·링크 복사 메뉴를 연다. */
 export default function ShareNoticeButton({ title, period, path, appKey, compact }: Props) {
   const toast = useToast();
@@ -54,6 +60,7 @@ export default function ShareNoticeButton({ title, period, path, appKey, compact
   async function openShareSheet() {
     try {
       await navigator.share({ title, url: shareUrl() });
+      trackShare('share_sheet');
     } catch (error) {
       // 공유창을 그냥 닫았다.
       if (error instanceof DOMException && error.name === 'AbortError') return;
@@ -80,6 +87,7 @@ export default function ShareNoticeButton({ title, period, path, appKey, compact
           imageUrl: new URL(brand.shareImage, window.location.origin).href,
         }),
       );
+      trackShare('kakao');
     } catch {
       toast({
         tone: 'error',
@@ -92,6 +100,7 @@ export default function ShareNoticeButton({ title, period, path, appKey, compact
     setOpen(false);
     try {
       await navigator.clipboard.writeText(shareUrl());
+      trackShare('copy_link');
       toast({ tone: 'success', message: '링크를 복사했어요.' });
     } catch {
       toast({
