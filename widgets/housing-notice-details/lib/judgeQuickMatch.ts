@@ -167,6 +167,19 @@ export function judgeQuickMatch(
   return { result: quickResult(input, profileOf(base, patch), answers) };
 }
 
+/** 나이 요건 없이 청년처럼 대상만 적은 공고라, 태어난 해가 대상을 정하는지 */
+function ageDecidesTarget(
+  input: QuickMatchInput,
+  profile: HouseholdProfile,
+  open: AssessmentItem[],
+) {
+  if (open.some(({ key }) => key === AssessmentKey.AGE)) return false;
+  const ageless = profileOf(profile, { clearHousing: ['applicantBirthYear'] });
+  return openItems(input, ageless).some(
+    ({ key, missing }) => key === AssessmentKey.TARGET && missing === 'applicantBirthYear',
+  );
+}
+
 const ranks = [AssessmentStatus.ELIGIBLE, AssessmentStatus.UNKNOWN, AssessmentStatus.INELIGIBLE];
 
 function quickResult(
@@ -179,7 +192,9 @@ function quickResult(
   const answered = order.filter((question) => answers[question] !== undefined);
   // 유형마다 결과가 다르면 가장 잘 맞는 유형의 결과를 보여준다.
   const items = answered.flatMap((question) => {
-    const matched = itemKeys[question].flatMap((key) => open.filter((item) => item.key === key));
+    const byTarget = question === QuickQuestion.AGE && ageDecidesTarget(input, profile, open);
+    const keys = byTarget ? [AssessmentKey.TARGET] : itemKeys[question];
+    const matched = keys.flatMap((key) => open.filter((item) => item.key === key));
     const best = ranks.flatMap((status) => matched.filter((item) => item.status === status));
     return best.length ? [{ ...best[0], label: labels[question] }] : [];
   });

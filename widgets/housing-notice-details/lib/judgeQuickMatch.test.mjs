@@ -106,3 +106,25 @@ test('an answer that is not an option is refused', () => {
     assert.equal(quickPatch(answers), null, JSON.stringify(answers));
   assert.deepEqual(quickPatch({}), {});
 });
+
+test('an age that only decides the target group is still shown in the result', () => {
+  const facts = { ...rent21693.facts, ageRange: null, targetGroups: ['청년', '대학생'] };
+  const input = { ...rent, facts, tracks: [] };
+  const ageItem = (age) =>
+    judge({ home: 'none', marriage: 'other', age }, { input }).result.items.find(
+      ({ label }) => label === '나이',
+    );
+  assert.equal(ageItem(1997)?.status, '적합');
+  assert.equal(ageItem(2010)?.status, '확인 필요');
+});
+
+test('a target group anyone fits does not hide an age that does not fit', () => {
+  const facts = { ...rent21693.facts, ageRange: { min: 19, max: 39 }, targetGroups: ['일반'] };
+  const input = { ...rent, facts, tracks: [] };
+  const { result } = judge({ home: 'none', marriage: 'other', age: 1950 }, { input });
+  assert.equal(result.tone, 'blocked');
+  assert.deepEqual(
+    result.items.map(({ label, status }) => [label, status]),
+    [['나이', '부적합']],
+  );
+});
