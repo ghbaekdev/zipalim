@@ -291,13 +291,21 @@ export async function fetchGhNotices(from) {
     console.warn(`GH 청약센터 일정 보완 실패: ${result.reason.message}`);
     return [];
   });
+  const pairs = (same) => (notice, entry) =>
+    same(entry.title, notice.title) &&
+    Math.abs(Date.parse(entry.announceDate) - Date.parse(notice.announceDate)) <= 86400000;
+  const samePost = pairs(sameGhTitle);
+  const similarPost = pairs((first, second) =>
+    sameGhTitle(looseGhTitle(first), looseGhTitle(second)),
+  );
+  // 제목이 같은 짝이 없는 글끼리만 표기 차이를 넘어 잇는다.
+  const unpaired = applications.filter(
+    (entry) => !notices.some((notice) => samePost(notice, entry)),
+  );
   const matched = new Set();
   const combined = notices.map((notice) => {
-    const matches = applications.filter(
-      (entry) =>
-        sameGhTitle(entry.title, notice.title) &&
-        Math.abs(Date.parse(entry.announceDate) - Date.parse(notice.announceDate)) <= 86400000,
-    );
+    const exact = applications.filter((entry) => samePost(notice, entry));
+    const matches = exact.length ? exact : unpaired.filter((entry) => similarPost(notice, entry));
     if (matches.length !== 1) return notice;
     const { slug, officialUrl, endsOn, noticeStatus, regions } = matches[0];
     matched.add(slug);
@@ -311,6 +319,10 @@ const ghTitle = (title) =>
     .replace(/\(\s*\d+\s*개\s*지구\s*\)/g, '')
     .replace(/[\s·ㆍ.,()]/g, '')
     .replace(/공고문$/, '공고');
+
+/** GH는 같은 모집을 게시판에만 연도와 '입주자 및'을 붙여 올리기도 한다. */
+const looseGhTitle = (title) =>
+  title.replace(/^\s*['‘’]?(?:20)?\d{2}년\s*/u, '').replace(/입주자\s*및\s*(?=예비\s*입주자)/u, '');
 
 function sameGhTitle(first, second) {
   const a = ghTitle(first);

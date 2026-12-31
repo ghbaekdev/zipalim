@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  fetchGhNotices,
   fetchLhNotices,
   fetchShNotices,
   fetchSocoNotices,
@@ -161,6 +162,83 @@ test('GH board accepts housing offerings and ignores private sales and result no
       ['gh-12346', '분양'],
     ],
   );
+});
+
+test('GH joins the board and application center posts of one recruitment despite their titles', async (t) => {
+  const joined = async (boardRows, applicationRows) => {
+    const board = `<table class="board-list-table"><tbody>${boardRows
+      .map(
+        ([id, title, date]) =>
+          `<tr><td>1</td><td>주택</td><td><a href="?mode=view&articleNo=${id}">${title}</a></td><td></td><td>${date}</td></tr>`,
+      )
+      .join('')}</tbody></table>`;
+    const applications = `<table><tbody>${applicationRows
+      .map(
+        ([id, title, date]) =>
+          `<tr><td>1</td><td>매입임대</td><td><a data-pbancno="${id}" data-pbanckndcd="01">${title}</a></td><td>경기도</td><td></td><td>${date}</td><td>2027.01.15</td><td>공고중</td></tr>`,
+      )
+      .join('')}</tbody></table>`;
+    t.mock.method(globalThis, 'fetch', async (input) => {
+      const { hostname, pathname } = new URL(input);
+      if (hostname === 'www.gh.or.kr') return new Response(board);
+      return new Response(
+        pathname.includes('/sr7155/')
+          ? applications
+          : '<table><tr><td><a data-pbancno="1" data-pbanckndcd="01">지난 공고</a></td></tr></table>',
+      );
+    });
+    return (await fetchGhNotices('2026-12-01')).map(({ slug, detailUrl, endsOn }) => [
+      slug,
+      detailUrl ? new URL(detailUrl).searchParams.get('pbancNo') : null,
+      endsOn,
+    ]);
+  };
+  const both = '신혼·신생아 매입임대주택Ⅱ(전세형) 입주자 및 예비입주자 모집공고';
+  const waiting = '신혼·신생아 매입임대주택Ⅱ(전세형) 예비입주자 모집공고';
+
+  for (const year of ['26년 ', "'26년 ", '2026년 ', ''])
+    assert.deepEqual(
+      await joined([[65495, year + both, '26.12.31']], [[863, waiting, '2026.12.31']]),
+      [['gh-65495', '863', '2027-01-15']],
+    );
+
+  // 두 모집이 같은 날 따로 올라오면 제목이 똑같은 것끼리 잇는다
+  assert.deepEqual(
+    await joined(
+      [
+        [1, both, '26.12.31'],
+        [2, waiting, '26.12.31'],
+      ],
+      [
+        [11, both, '2026.12.31'],
+        [12, waiting, '2026.12.31'],
+      ],
+    ),
+    [
+      ['gh-1', '11', '2027-01-15'],
+      ['gh-2', '12', '2027-01-15'],
+    ],
+  );
+  // 제목이 똑같은 짝이 있는 공고는 비슷한 제목의 다른 글에 붙이지 않는다
+  assert.deepEqual(
+    await joined(
+      [
+        [1, both, '26.12.31'],
+        [2, waiting, '26.12.31'],
+      ],
+      [[12, waiting, '2026.12.31']],
+    ),
+    [
+      ['gh-1', null, null],
+      ['gh-2', '12', '2027-01-15'],
+    ],
+  );
+  // 공고일이 다르거나 유형이 다르면 따로 둔다
+  for (const row of [
+    [863, waiting, '2026.12.24'],
+    [863, waiting.replace('Ⅱ(전세형)', 'Ⅰ'), '2026.12.31'],
+  ])
+    assert.equal((await joined([[65495, both, '26.12.31']], [row])).length, 2);
 });
 
 test('LH API reads paginated envelopes and builds a canonical URL with leading zeros', async (t) => {
