@@ -1,3 +1,4 @@
+import { HousingKindGroup } from '../../../entities/housing-notices/lib/housingKindGroup.ts';
 import { ApplicationStatus } from '../../../entities/housing-notices/model/applicationStatus.ts';
 import {
   HousingTarget,
@@ -18,6 +19,11 @@ export const housingStatuses: string[] = [
 /** 분양은 분양 목록에 따로 있다. */
 export const rentalTenures: string[] = [HousingTenure.MONTHLY, HousingTenure.JEONSE];
 
+const saleKinds: string[] = [HousingKindGroup.PUBLIC_SALE, HousingKindGroup.PRIVATE_SALE];
+export const rentalKinds: string[] = Object.values(HousingKindGroup).filter(
+  (group) => !saleKinds.includes(group),
+);
+
 const REGION = /^[가-힣]{2,30}(?:[|][가-힣]{1,30})?$/;
 
 /** 쉼표로 이은 '시도' 또는 '시도|시군구'. 모르는 값과 겹친 값은 버린다. */
@@ -27,6 +33,7 @@ export function housingRegions(source: { get: (key: string) => string | null }) 
 }
 
 const allowed = {
+  type: (value: string) => rentalKinds.includes(value),
   tenure: (value: string) => rentalTenures.includes(value),
   target: (value: string) => (Object.values(HousingTarget) as string[]).includes(value),
   status: (value: string) => housingStatuses.includes(value),

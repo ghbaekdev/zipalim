@@ -10,6 +10,7 @@ import { ConditionsOrigin } from '@/features/household-profiles/lib/conditionsOr
 import ConditionsInvite from '@/features/household-profiles/ui/ConditionsInvite';
 
 import { formatHousingLocations } from '@/entities/housing-notices/lib/formatHousingLocations';
+import { housingKindGroup } from '@/entities/housing-notices/lib/housingKindGroup';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import { HousingTarget } from '@/entities/housing-notices/model/housingDetail';
 import { AssessmentStatus } from '@/entities/housing-notices/model/housingNotice';
@@ -35,6 +36,7 @@ import {
   housingSearchParams,
   HousingSort,
   housingStatuses,
+  rentalKinds,
   rentalTenures,
 } from '../lib/housingSearchParams';
 import type { HousingViewKey } from '../lib/housingSearchParams';
@@ -94,7 +96,10 @@ export default function HousingNoticeList({
   const targets = Object.values(HousingTarget).filter((target) =>
     notices.some(({ targetGroups }) => targetGroups.includes(target)),
   );
+  const noticeKinds = notices.map(housingKindGroup);
+  const kinds = rentalKinds.filter((kind) => noticeKinds.some((own) => own === kind));
   const fields: { key: HousingViewKey; label: string; options: string[] }[] = [
+    { key: 'type', label: '주택 유형', options: kinds },
     { key: 'tenure', label: '거래 형태', options: rentalTenures },
     { key: 'target', label: '대상', options: targets },
     { key: 'status', label: '접수 상태', options: housingStatuses },
@@ -104,6 +109,7 @@ export default function HousingNoticeList({
   const filters = {
     query: view.get('q') ?? '',
     regions: housingRegions(view),
+    type: view.get('type') ?? '',
     tenure: view.get('tenure') ?? '',
     target: view.get('target') ?? '',
     status: view.get('status') ?? '',

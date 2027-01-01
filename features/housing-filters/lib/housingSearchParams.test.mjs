@@ -12,6 +12,7 @@ const keep = (input) => Object.fromEntries(housingSearchParams(new URLSearchPara
 test('keeps public filters and strips private fields from detail and return URLs', () => {
   const view = {
     region: '서울특별시|강서구',
+    type: '행복주택',
     tenure: '전세',
     target: '신혼부부',
     status: '접수 중',
@@ -45,7 +46,14 @@ test('an old bookmark opens the default list', () => {
 
 test('unknown filter values mean no filter', () => {
   assert.deepEqual(
-    keep({ tenure: '반전세', status: '접수 종료', target: '아무나', region: 'all', sort: 'x' }),
+    keep({
+      type: '아파트',
+      tenure: '반전세',
+      status: '접수 종료',
+      target: '아무나',
+      region: 'all',
+      sort: 'x',
+    }),
     {},
   );
 });
@@ -64,6 +72,8 @@ test('several regions stay in the address, unknown and repeated ones do not', ()
 
 test('the rental list has no sale filter', () => {
   assert.deepEqual(keep({ tenure: '분양' }), {});
+  assert.deepEqual(keep({ type: '공공분양' }), {});
+  assert.deepEqual(keep({ type: '민영분양' }), {});
 });
 
 test('the condition form remembers the list it came from', () => {

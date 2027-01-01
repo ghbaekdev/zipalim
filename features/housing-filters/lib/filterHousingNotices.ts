@@ -1,5 +1,6 @@
 import type { HousingNoticeSummary } from '@/entities/housing-notices/model/housingNotice';
 
+import { housingKindGroup } from '../../../entities/housing-notices/lib/housingKindGroup.ts';
 import { AssessmentStatus } from '../../../entities/housing-notices/model/housingNotice.ts';
 import { HousingSort } from './housingSearchParams.ts';
 
@@ -8,6 +9,8 @@ type Filters = {
   query: string;
   /** '시도' 또는 '시도|시군구'. 비어 있으면 모든 지역 */
   regions: string[];
+  /** 주택 유형 묶음(`HousingKindGroup`) */
+  type: string;
   tenure: string;
   target: string;
   status: string;
@@ -42,6 +45,7 @@ export function filterHousingNotices(notices: HousingNoticeSummary[], filters: F
   const matched = notices.filter(
     (notice) =>
       inRegions(notice.regions, filters.regions) &&
+      (!filters.type || housingKindGroup(notice) === filters.type) &&
       (!filters.tenure || notice.tenure === filters.tenure) &&
       (!filters.target || notice.targetGroups.some((target) => target === filters.target)) &&
       (!filters.status || notice.applicationStatus === filters.status) &&

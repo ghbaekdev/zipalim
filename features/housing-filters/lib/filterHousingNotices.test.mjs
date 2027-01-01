@@ -6,6 +6,7 @@ import { filterHousingNotices } from './filterHousingNotices.ts';
 const notice = (slug, fields) => ({
   slug,
   title: '',
+  kind: '임대',
   supplier: 'LH',
   supplyType: '',
   regions: ['서울특별시|마포구'],
@@ -20,6 +21,7 @@ const notice = (slug, fields) => ({
 const filters = {
   query: '',
   regions: [],
+  type: '',
   tenure: '',
   target: '',
   status: '',
@@ -51,6 +53,18 @@ test('several regions keep notices in any of them', () => {
     'seoul',
     'seongnam',
   ]);
+});
+
+test('a housing type keeps every name of that type', () => {
+  const notices = [
+    notice('lh', { supplyType: '매입임대' }),
+    notice('sh', { supplyType: '매입임대주택' }),
+    notice('happy', { supplyType: '행복주택(신혼희망)' }),
+    notice('blank'),
+  ];
+  assert.deepEqual(slugs(notices, { type: '매입임대·특화 임대' }), ['lh', 'sh']);
+  assert.deepEqual(slugs(notices, { type: '행복주택' }), ['happy']);
+  assert.deepEqual(slugs(notices, {}), ['lh', 'sh', 'happy', 'blank']);
 });
 
 test('tenure, target and status leave out notices without the value', () => {
