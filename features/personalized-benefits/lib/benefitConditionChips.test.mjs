@@ -6,6 +6,8 @@ import { benefitConditionChips } from './benefitConditionChips.ts';
 const profile = (patch) => ({
   applicant_residence_province: null,
   applicant_residence_district: null,
+  partner_residence_province: null,
+  partner_residence_district: null,
   marriage_status: null,
   household_size: null,
   ...patch,
@@ -37,4 +39,41 @@ test('a missing address is pointed out because local benefits depend on it', () 
     '거주지 미입력',
     '미혼',
   ]);
+});
+
+test('a partner living elsewhere gets a chip because their local benefits are listed too', () => {
+  assert.deepEqual(
+    benefitConditionChips(
+      profile({
+        applicant_residence_province: '경기도',
+        applicant_residence_district: '하남시',
+        partner_residence_province: '부산광역시',
+        partner_residence_district: '중구',
+      }),
+    ),
+    ['경기도 하남시 거주', '배우자 부산광역시 중구 거주'],
+  );
+});
+
+test('a couple at the same address shows it once', () => {
+  assert.deepEqual(
+    benefitConditionChips(
+      profile({
+        applicant_residence_province: '경기도',
+        applicant_residence_district: '하남시',
+        partner_residence_province: '경기도',
+        partner_residence_district: '하남시',
+      }),
+    ),
+    ['경기도 하남시 거주'],
+  );
+});
+
+test('only the missing side is called missing when the partner address is known', () => {
+  assert.deepEqual(
+    benefitConditionChips(
+      profile({ partner_residence_province: '부산광역시', partner_residence_district: '중구' }),
+    ),
+    ['본인 거주지 미입력', '배우자 부산광역시 중구 거주'],
+  );
 });

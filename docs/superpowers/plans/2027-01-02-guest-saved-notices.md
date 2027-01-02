@@ -243,7 +243,7 @@ test('treats guests by their conditions, not their login', () => {
 - Modify: `views/legal-documents/ui/PrivacyPolicyView.tsx`, `views/legal-documents/ui/TermsView.tsx`, `views/service-guides/ui/UsageGuideView.tsx`, `docs/architecture.md`, `docs/state-management.md`
 - Delete: `shared/lib/policyChange.ts`와 테스트, `views/legal-documents/ui/PolicyChangeNotice.tsx`, 이들을 쓰는 푸터·홈·`LegalDocument`의 줄
 
-- [ ] **Step 1:** 방침의 비회원 조건 항목, 필수 쿠키 설명, 시행일(13항과 머리)을 공지한 세 문장과 같은 뜻으로 고친다. 약관의 회원 정의·관심 공고 저장 항목과 시행일, 가이드의 로그인 안내와 "관심 공고 저장하기"도 고친다. 시행일은 `policyChange.effectiveOn`에 적힌 날이다.
+- [ ] **Step 1:** 방침의 비회원 조건 항목, 필수 쿠키 설명, 시행일(13항과 머리)을 공지한 네 문장과 같은 뜻으로 고친다. 약관의 회원 정의·관심 공고 저장 항목과 시행일, 가이드의 로그인 안내와 "관심 공고 저장하기"도 고친다. 시행일은 `policyChange.effectiveOn`에 적힌 날이다.
 - [ ] **Step 2:** 공지 문장과 바뀐 본문을 나란히 놓고 공지하지 않은 변경이 없는지 확인한다.
 - [ ] **Step 3:** `pnpm build` 뒤 `npx tsc --noEmit`, `pnpm lint`, `pnpm format:check`, 테스트 3묶음을 동시에 돌린다. Expected: 모두 통과.
 - [ ] **Step 4:** 커밋하고 시행일에 배포 승인을 묻는다. 배포 뒤 실제 카카오·네이버 로그인으로 합치기를 확인해 달라고 사용자에게 부탁한다.

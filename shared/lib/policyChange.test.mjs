@@ -13,3 +13,7 @@ test('writes the effective date the way the policy does', () => {
   const [year, month, day] = policyChange.effectiveOn.split('-').map(Number);
   assert.deepEqual(policyEffectiveLabel().match(/\d+/g).map(Number), [year, month, day]);
 });
+
+test('says what changes in the terms, not only in the privacy policy', () => {
+  assert.ok(policyChange.changes.some((change) => change.includes('이용약관')));
+});
