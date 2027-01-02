@@ -84,10 +84,13 @@ export async function readAttachment(response) {
   return Buffer.concat(chunks, total);
 }
 
+/** 원문은 외부 파일이라 인증키가 든 환경 변수를 넘기지 않는다. LD_LIBRARY_PATH는 GitHub Actions의 Python이 쓴다. */
 export function readDocument(filename) {
   return new Promise((resolve, reject) => {
     const parser = fileURLToPath(new URL('./parse-pdf.py', import.meta.url));
+    const { PATH, HOME, LANG, TMPDIR, LD_LIBRARY_PATH } = process.env;
     const child = spawn(process.env.MYHOME_PYTHON || 'python3', [parser, filename], {
+      env: { PATH, HOME, LANG, TMPDIR, LD_LIBRARY_PATH },
       signal: AbortSignal.timeout(180_000),
       stdio: ['ignore', 'pipe', 'ignore'],
     });
