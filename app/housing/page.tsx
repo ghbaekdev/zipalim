@@ -11,12 +11,11 @@ import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
 import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/getViewerHouseholdProfile';
 import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
-import { assessHousingNotice } from '@/entities/housing-notices/lib/assessHousingNotice';
+import { assessRentalNotices } from '@/entities/housing-notices/lib/assessRentalNotices';
 import { listRentalNotices } from '@/entities/housing-notices/lib/listRentalNotices';
 import { toCurrentSavedSlugs } from '@/entities/housing-notices/lib/toCurrentSavedSlugs';
 import { getSavedHousingNotices } from '@/entities/saved-housing-notices/api/getSavedHousingNotices';
 
-import { koreanToday } from '@/shared/lib/koreanToday';
 import { LIST_PREVIEW_ROWS } from '@/shared/lib/listPreview';
 
 import { requestTime } from '../_lib/requestTime';
@@ -83,19 +82,7 @@ async function HousingNotices() {
     getViewerHouseholdProfile(account?.id).catch(() => undefined),
   ]);
 
-  const notices = listRentalNotices(catalog.notices, details, now).map(
-    ({ notice, facts, summary }) => ({
-      ...summary,
-      assessment: household
-        ? assessHousingNotice(
-            facts,
-            household,
-            notice.announceDate ?? koreanToday(now),
-            notice.regions,
-          )
-        : undefined,
-    }),
-  );
+  const notices = assessRentalNotices(catalog.notices, details, household, now);
 
   return (
     <HousingNoticesView

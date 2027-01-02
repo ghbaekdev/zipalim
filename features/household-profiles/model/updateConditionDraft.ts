@@ -24,6 +24,7 @@ import {
   skipConditionStep,
 } from '../lib/conditionDraft';
 import { ConditionDraftIntent } from './conditionDraftIntent';
+import { countRemainingRentals } from './countRemainingRentals';
 
 type Request = {
   version: string | null;
@@ -42,6 +43,8 @@ type Result =
       signedOut?: never;
       version?: string | null;
       draft: ConditionDraft | null;
+      /** 지금까지 답으로 남은 임대 공고 수. 다음 질문으로 넘어갈 때만 센다. */
+      remaining?: number | null;
       preview?: { profile: HouseholdProfile; excluded: string[]; change: ConditionPatch };
     };
 
@@ -58,6 +61,12 @@ const signedIn = {
   conflict: true,
 } as const;
 const intents: readonly ConditionDraftIntent[] = Object.values(ConditionDraftIntent);
+/** 답을 담고 다음 질문이나 확인 단계로 넘어가는 동작 */
+const movingIntents: readonly ConditionDraftIntent[] = [
+  ConditionDraftIntent.NEXT,
+  ConditionDraftIntent.SKIP,
+  ConditionDraftIntent.REVIEW,
+];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function updateConditionDraft(request: Request, form: FormData): Promise<Result> {
@@ -79,7 +88,19 @@ export async function updateConditionDraft(request: Request, form: FormData): Pr
     let guestProfile: HouseholdProfile | null = null;
     if (account) current = await getHouseholdConditionDraft<ConditionDraft>(account.id);
     else ({ profile: guestProfile, ...current } = await getGuestConditions<ConditionDraft>());
-    if (current.version === requestId) return { error: null, ...current };
+    const moving = movingIntents.includes(intent);
+    if (current.version === requestId) {
+      return {
+        error: null,
+        ...current,
+        ...(moving && {
+          remaining: await countRemainingRentals(
+            account ? await getHouseholdProfile(account.id).catch(() => null) : guestProfile,
+            current.draft,
+          ),
+        }),
+      };
+    }
     if (current.version !== version) return conflict;
     const applied =
       intent === ConditionDraftIntent.DISCARD
@@ -152,7 +173,12 @@ export async function updateConditionDraft(request: Request, form: FormData): Pr
       revalidatePath('/housing/[slug]', 'page');
       revalidatePath('/benefits/personalized');
     }
-    return { error: null, version: requestId, draft };
+    return {
+      error: null,
+      version: requestId,
+      draft,
+      ...(moving && { remaining: await countRemainingRentals(applied, draft) }),
+    };
   } catch {
     return { error: '조건을 저장하지 못했어요. 다시 시도해 주세요.' };
   }

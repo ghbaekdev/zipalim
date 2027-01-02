@@ -22,6 +22,7 @@ import {
   resumeConditionStep,
   reviewStep,
 } from '../lib/conditionDraft';
+import { remainingRentalsText } from '../lib/remainingRentalsText';
 import { ConditionDraftIntent } from '../model/conditionDraftIntent';
 import {
   setConditionFlowLeaving,
@@ -39,6 +40,8 @@ type Props = {
   applied: HouseholdProfile | null;
   initialDraft: ConditionDraft | null;
   initialVersion: string | null;
+  /** 지금까지 답으로 남은 임대 공고 수. 답이 없거나 세지 못했으면 null */
+  initialRemaining: number | null;
   item?: number;
   /** 첫 화면에서 뒤로 가기를 누르면 돌아갈 주소와 그 이름 */
   exitPath: string;
@@ -67,6 +70,7 @@ export default function HouseholdProfileForm({
   applied,
   initialDraft,
   initialVersion,
+  initialRemaining,
   item,
   exitPath,
   exitLabel,
@@ -79,6 +83,7 @@ export default function HouseholdProfileForm({
   const reducedMotion = useReducedMotion();
   const [draft, setDraft] = useState(initialDraft);
   const [version, setVersion] = useState(initialVersion);
+  const [remaining, setRemaining] = useState(initialRemaining);
   const merged = mergeConditionProfile(applied, draft?.patch ?? {});
   const profile = item === undefined ? merged.profile : applied;
   const [requestedStep, setStep] = useState(
@@ -177,6 +182,7 @@ export default function HouseholdProfileForm({
       }
       if (result.version) setVersion(result.version);
       setDraft(result.draft ?? null);
+      setRemaining(result.remaining ?? null);
       if (intent === ConditionDraftIntent.REVIEW) setReviewFrom(step);
       setEditingReview(false);
       const next =
@@ -379,6 +385,15 @@ export default function HouseholdProfileForm({
             </p>
           )}
           <div className="sticky bottom-0 z-10 -mx-4 mt-auto grid gap-2 rounded-t-[1.25rem] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--color-hub-line)] md:bottom-4 md:mx-0 md:mb-4 md:rounded-3xl md:px-8 md:pt-4 md:pb-4 md:shadow-[0_0_0_1rem_var(--color-hub-canvas)]">
+            {item === undefined && (
+              // 수가 나중에 들어와도 버튼이 밀리지 않게 한 줄을 비워 둔다.
+              <p
+                role="status"
+                className="text-hub-muted min-h-5 px-1 text-sm tabular-nums md:text-right"
+              >
+                {remainingRentalsText(remaining, merged.profile.desired_regions.length > 0)}
+              </p>
+            )}
             {preview && (
               <Button
                 type="button"

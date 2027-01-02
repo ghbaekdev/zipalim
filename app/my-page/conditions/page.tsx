@@ -11,6 +11,7 @@ import {
   reviewStep,
 } from '@/features/household-profiles/lib/conditionDraft';
 import { ConditionsOrigin } from '@/features/household-profiles/lib/conditionsOrigin';
+import { countRemainingRentals } from '@/features/household-profiles/model/countRemainingRentals';
 import ConditionFlowVisit from '@/features/household-profiles/ui/ConditionFlowVisit';
 import HouseholdProfileForm from '@/features/household-profiles/ui/HouseholdProfileForm';
 import HouseholdProfileFormSkeleton from '@/features/household-profiles/ui/HouseholdProfileFormSkeleton';
@@ -122,6 +123,9 @@ async function ConditionsContent({ searchParams }: Props) {
         applied={profile}
         initialDraft={draft.draft}
         initialVersion={draft.version}
+        initialRemaining={
+          editItem === undefined ? await countRemainingRentals(profile, draft.draft) : null
+        }
         item={editItem}
         exitPath={exitPath}
         exitLabel={
