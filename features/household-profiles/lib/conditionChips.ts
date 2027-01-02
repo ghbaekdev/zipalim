@@ -6,7 +6,7 @@ import { HomeOwnership, MarriageStatus } from '../../../entities/household-profi
 /** 칩으로 보여주는 희망 지역 수. 나머지는 '외 n곳'으로 줄인다. */
 const REGION_LIMIT = 2;
 
-const marriageLabels: Record<MarriageStatus, string> = {
+export const marriageLabels: Record<MarriageStatus, string> = {
   [MarriageStatus.MARRIED]: '기혼',
   [MarriageStatus.PROSPECTIVE]: '예비부부',
   [MarriageStatus.OTHER]: '미혼',

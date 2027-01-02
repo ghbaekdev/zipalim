@@ -108,6 +108,9 @@ app → views → widgets → features → entities → shared
 | 지도 화면 상태·필터·공고 패널    | `features/housing-map/` (`ui/MapNoticePanel.tsx`)                                                             |
 | 지원 혜택 필터 상태·순수 필터    | `features/benefit-filters/model/useBenefitFilters.ts`, `lib/filterBenefits.ts`                                |
 | 지원 혜택 목록 조합·한 줄        | `views/benefits/ui/BenefitsCatalog.tsx`, `widgets/benefit-results/ui/BenefitRow.tsx`                          |
+| 전체·맞춤 혜택 탭                | `widgets/benefit-navigation/ui/BenefitTabs.tsx`                                                               |
+| 맞춤 혜택의 조건 한 줄           | `views/personalized-benefits/ui/BenefitConditionStrip.tsx`                                                    |
+| 맞춤 혜택의 지역 선택            | `features/personalized-benefits/ui/BenefitRegionSelect.tsx`                                                   |
 | 공고 상세 "내 조건과 비교"       | `widgets/housing-notice-details/ui/HousingAssessmentPanel.tsx`                                                |
 | 공고 상세의 3문항 카드           | `widgets/housing-notice-details/ui/QuickMatchCard.tsx`, `lib/judgeQuickMatch.ts`, `model/answerQuickMatch.ts` |
 | 공고 상세 배치                   | `views/housing-notices/ui/HousingNoticeCatalogView.tsx`                                                       |

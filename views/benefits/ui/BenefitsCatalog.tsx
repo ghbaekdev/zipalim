@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect } from 'react';
 
 import BenefitRow from '@/widgets/benefit-results/ui/BenefitRow';
@@ -80,6 +81,15 @@ export default function BenefitsCatalog({ benefits, regions, query = '' }: Props
             <p>검색어를 줄이거나 지역과 지원 분야를 바꿔보세요.</p>
           </div>
         )}
+        <div className="border-hub-canvas flex flex-wrap items-center gap-x-3 border-t py-2 text-[0.9375rem] sm:mx-5">
+          <p className="text-hub-muted">찾는 혜택이 없나요?</p>
+          <Link
+            href="/benefits/raw"
+            className="text-hub-blue-ink inline-flex min-h-11 items-center font-bold hover:underline"
+          >
+            보조금24 원본에서 찾기
+          </Link>
+        </div>
       </SectionCard>
     </div>
   );
