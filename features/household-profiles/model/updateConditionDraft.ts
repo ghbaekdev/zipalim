@@ -95,7 +95,7 @@ export async function updateConditionDraft(request: Request, form: FormData): Pr
         ...current,
         ...(moving && {
           remaining: await countRemainingRentals(
-            account ? await getHouseholdProfile(account.id).catch(() => null) : guestProfile,
+            account ? await getHouseholdProfile(account.id).catch(() => undefined) : guestProfile,
             current.draft,
           ),
         }),

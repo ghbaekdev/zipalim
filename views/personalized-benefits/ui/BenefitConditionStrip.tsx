@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { ConditionStep } from '@/features/household-profiles/lib/conditionDraft';
 import { benefitConditionChips } from '@/features/personalized-benefits/lib/benefitConditionChips';
 import { personalizedBenefitsUrl } from '@/features/personalized-benefits/lib/benefitPaths';
 import { BenefitAccountState } from '@/features/personalized-benefits/model/benefitViewer';
@@ -78,6 +79,18 @@ export default function BenefitConditionStrip({
               </li>
             ))}
           </ul>
+        )}
+        {profile && !profile.desired_regions.length && (
+          <p className="text-hub-muted mt-1.5 text-sm">
+            <Link
+              className={`${actionLink} inline-flex min-h-11 items-center`}
+              href={`/my-page/conditions?item=${ConditionStep.REGION}`}
+              prefetch={false}
+            >
+              희망 지역 추가
+            </Link>
+            하면 이사 후 받을 혜택도 볼 수 있어요.
+          </p>
         )}
       </div>
       {!!profile?.desired_regions.length && (

@@ -93,12 +93,13 @@ export default function ConditionQuestionFields({ profile, questions }: Props) {
               onBlur={(event) => setHouseholdSize(readHouseholdSize(event.target.value))}
             />
           </Label>
+          {/* 비어 있을 때도 숨기지 않아야 나중에 채운 안내를 낭독기가 읽는다. */}
           <p
             id="household-size-note"
             role="status"
-            className="text-hub-warning mt-2 text-sm leading-relaxed empty:hidden"
+            className="text-hub-warning text-sm leading-relaxed"
           >
-            {sizeNote}
+            {sizeNote && <span className="block pt-2">{sizeNote}</span>}
           </p>
         </div>
       )}
