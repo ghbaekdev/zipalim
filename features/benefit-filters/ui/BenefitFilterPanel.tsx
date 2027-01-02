@@ -21,7 +21,7 @@ import { countDetailFilters } from '../lib/filterBenefits';
 import { AudienceChoice, MarriageFilter } from '../model/types';
 import type { BenefitFiltersState } from '../model/useBenefitFilters';
 
-type Props = BenefitFiltersState & {
+type Props = Omit<BenefitFiltersState, 'setSort'> & {
   regions: Record<string, string[]>;
   /** 시·군·구별 자체 사업 수. 키는 `시도|시군구` */
   localCount: Record<string, number>;

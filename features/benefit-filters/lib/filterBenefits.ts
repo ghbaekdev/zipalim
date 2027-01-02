@@ -1,8 +1,26 @@
 import { audienceRelevance } from '../../../entities/benefits/lib/benefitAudience.ts';
-import type { BenefitCategory, BenefitSummary } from '../../../entities/benefits/model/types';
-import { BenefitRelevance } from '../../../entities/benefits/model/types.ts';
+import type { BenefitSummary } from '../../../entities/benefits/model/types';
+import { BenefitCategory, BenefitRelevance } from '../../../entities/benefits/model/types.ts';
 import type { BenefitFilters } from '../model/types';
-import { MarriageFilter } from '../model/types.ts';
+import { BenefitSort, MarriageFilter } from '../model/types.ts';
+
+/** 집을 구하는 사람이 먼저 찾는 분야부터 */
+const CATEGORY_PRIORITY: Record<BenefitCategory, number> = {
+  [BenefitCategory.HOUSING_LOAN]: 0,
+  [BenefitCategory.HOUSING_RENT]: 0,
+  [BenefitCategory.HOUSING_PURCHASE]: 0,
+  [BenefitCategory.HOUSING_SUPPLY]: 0,
+  [BenefitCategory.MARRIAGE_GRANT]: 1,
+  [BenefitCategory.WEDDING]: 1,
+  [BenefitCategory.HEALTH_CHECKUP]: 1,
+  [BenefitCategory.FERTILITY]: 1,
+  [BenefitCategory.CHILDBIRTH_PARENTING]: 1,
+  [BenefitCategory.LIVING_COST]: 2,
+  [BenefitCategory.ASSET_BUILDING]: 2,
+  [BenefitCategory.TAX]: 2,
+  [BenefitCategory.EMPLOYMENT]: 3,
+  [BenefitCategory.OTHER]: 3,
+};
 
 /** 시·군·구별 자체 사업 수. 키는 `시도|시군구` */
 export function countLocalBenefits(benefits: BenefitSummary[]) {
@@ -55,15 +73,20 @@ function matchBenefits(benefits: BenefitSummary[], filters: BenefitFilters, quer
 }
 
 /**
- * 조건에 맞는 혜택(최대 금액 큰 순)과 지원 분야별 건수.
+ * 조건에 맞는 혜택(고른 정렬 순)과 지원 분야별 건수.
  * 분야 건수는 분야 선택 전 결과로 세고, 고른 분야는 건수가 0이어도 선택지에 남긴다.
  */
 export function filterBenefits(benefits: BenefitSummary[], filters: BenefitFilters, query: string) {
-  const { categories } = filters;
+  const { categories, sort } = filters;
   const base = matchBenefits(benefits, filters, query);
   const shown = base
     .filter((b) => categories.size === 0 || categories.has(b.category))
-    .sort((x, y) => (y.amount_max_krw ?? -1) - (x.amount_max_krw ?? -1));
+    .sort(
+      (x, y) =>
+        (sort === BenefitSort.PRIORITY
+          ? CATEGORY_PRIORITY[x.category] - CATEGORY_PRIORITY[y.category]
+          : 0) || (y.amount_max_krw ?? -1) - (x.amount_max_krw ?? -1),
+    );
   const counts = new Map<BenefitCategory, number>();
   for (const benefit of base) counts.set(benefit.category, (counts.get(benefit.category) ?? 0) + 1);
   const categoryOptions = Array.from(new Set([...counts.keys(), ...categories])).sort(

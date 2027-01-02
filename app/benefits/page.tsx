@@ -7,7 +7,7 @@ import BenefitsCatalogLoading from '@/views/benefits/ui/BenefitsCatalogLoading';
 import BenefitsView from '@/views/benefits/ui/BenefitsView';
 
 import { filterBenefits } from '@/features/benefit-filters/lib/filterBenefits';
-import { MarriageFilter } from '@/features/benefit-filters/model/types';
+import { defaultBenefitFilters } from '@/features/benefit-filters/model/types';
 
 import { getBenefits } from '@/entities/benefits/api/getBenefits';
 import { toBenefitSummary } from '@/entities/benefits/lib/toBenefitSummary';
@@ -43,22 +43,7 @@ async function previewBenefits() {
     return null;
   }
   cacheLife('days');
-  const { shown } = filterBenefits(
-    benefits.map(toBenefitSummary),
-    {
-      audience: null,
-      sido: '',
-      sigungu: '',
-      status: MarriageFilter.ANY,
-      years: '',
-      age: '',
-      ownsHome: false,
-      includeBroad: true,
-      hideStale: true,
-      categories: new Set(),
-    },
-    '',
-  );
+  const { shown } = filterBenefits(benefits.map(toBenefitSummary), defaultBenefitFilters, '');
   return { benefits: shown.slice(0, LIST_PREVIEW_ROWS), total: shown.length };
 }
 

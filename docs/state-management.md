@@ -35,6 +35,7 @@
 ## 클라이언트 상태
 
 - 필터·탭 같은 화면 상태는 `useState`로 `features/{domain}/model/use*Filters.ts`에 모은다.
+- 지원 혜택 목록의 필터와 정렬은 주소의 검색 파라미터(`benefitSearchParams`)에 두고 `window.history.replaceState`로 바꾼다. 나이·혼인 경과 년수·주택 보유는 개인 사정이라 주소에 남기지 않고 `useState`로만 둔다.
 - 파생 값(필터 결과, 집계)은 상태로 두지 않고 렌더 중에 `features/{domain}/lib`의 순수 함수로 계산한다. `useMemo`는 쓰지 않는다 (React Compiler).
 
 ### 지도 화면 (`/map`)

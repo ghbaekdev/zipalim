@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { BenefitSort, defaultBenefitFilters as defaults } from '../model/types.ts';
 import { MarriageFilter } from '../model/types.ts';
 import { countDetailFilters, countLocalBenefits, filterBenefits } from './filterBenefits.ts';
 
@@ -21,18 +22,6 @@ const benefit = (id, over = {}) => ({
   amount_max_krw: null,
   ...over,
 });
-const defaults = {
-  audience: null,
-  sido: '',
-  sigungu: '',
-  status: MarriageFilter.ANY,
-  years: '',
-  age: '',
-  ownsHome: false,
-  includeBroad: true,
-  hideStale: true,
-  categories: new Set(),
-};
 const ids = (benefits, filters = {}, query = '') =>
   filterBenefits(benefits, { ...defaults, ...filters }, query).shown.map((b) => b.service_id);
 
@@ -45,6 +34,26 @@ test('drops incidental and stale benefits, sorts by largest amount', () => {
   ];
   assert.deepEqual(ids(list), ['d', 'a']);
   assert.deepEqual(ids(list, { hideStale: false }), ['d', 'a', 'c']);
+});
+
+test('puts housing first, then marriage, living costs and the rest, largest amount first inside', () => {
+  const list = [
+    benefit('startup', { category: 'other', amount_max_krw: 900 }),
+    benefit('job', { category: 'employment', amount_max_krw: 800 }),
+    benefit('saving', { category: 'asset_building', amount_max_krw: 700 }),
+    benefit('wedding', { category: 'wedding', amount_max_krw: 600 }),
+    benefit('rent', { category: 'housing_rent', amount_max_krw: 100 }),
+    benefit('loan', { category: 'housing_loan', amount_max_krw: 200 }),
+  ];
+  assert.deepEqual(ids(list), ['loan', 'rent', 'wedding', 'saving', 'startup', 'job']);
+  assert.deepEqual(ids(list, { sort: BenefitSort.AMOUNT }), [
+    'startup',
+    'job',
+    'saving',
+    'wedding',
+    'loan',
+    'rent',
+  ]);
 });
 
 test('region keeps national, province and the picked district', () => {

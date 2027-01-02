@@ -1,6 +1,8 @@
 import { benefitAudienceBadge } from '@/widgets/benefit-results/lib/benefitAudienceBadge';
 import BenefitOverview from '@/widgets/benefit-results/ui/BenefitOverview';
 
+import { benefitViewKeys } from '@/features/benefit-filters/lib/benefitSearchParams';
+
 import type { BenefitSummary } from '@/entities/benefits/model/types';
 
 import { cn } from '@/shared/lib/cn';
@@ -9,8 +11,6 @@ import LoadingSkeleton from '@/shared/ui/LoadingSkeleton';
 import SectionCard from '@/shared/ui/SectionCard';
 import Skeleton from '@/shared/ui/Skeleton';
 
-/** 지역·분야 필터는 주소에 남지 않는다. */
-const SEARCH_KEYS = ['q'];
 const FIELD = 'bg-hub-filter-surface rounded-xl';
 
 type Props = {
@@ -54,7 +54,7 @@ export default function BenefitsCatalogLoading({ preview }: Props) {
       </div>
       {preview ? (
         <ListPreviewSwitch
-          filterKeys={SEARCH_KEYS}
+          filterKeys={benefitViewKeys}
           preview={
             <SectionCard
               id="benefits-preview-heading"
