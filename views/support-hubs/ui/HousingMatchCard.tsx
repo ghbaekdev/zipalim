@@ -1,4 +1,3 @@
-import { HousePlus } from 'lucide-react';
 import Link from 'next/link';
 
 import {
@@ -62,33 +61,32 @@ export default function HousingMatchCard({ conditions, loading }: Props) {
   }
 
   return (
-    <section aria-labelledby="hub-housing-match" className={cardClass}>
-      <div className="flex min-w-0 items-start gap-3.5 sm:items-center sm:gap-4.5">
-        <span className="bg-hub-filter-blue-surface text-primary grid size-12 shrink-0 place-items-center rounded-2xl sm:size-15 sm:rounded-[1.25rem]">
-          <HousePlus aria-hidden="true" className="size-6.5 sm:size-8" />
-        </span>
-        <div className="grid min-w-0 gap-1 sm:gap-1.5">
-          <h2
-            id="hub-housing-match"
-            className="text-lg leading-snug font-bold tracking-tight sm:text-[1.375rem]"
-          >
-            내 조건에 맞는 주택 공고 찾기
-          </h2>
-          <p className="text-hub-muted text-sm leading-normal sm:text-base">
-            희망 지역, 혼인·자녀, 소득만 입력하면 공고별 신청 요건을 미리 확인해요.
-          </p>
-        </div>
+    <section
+      aria-labelledby="hub-housing-match"
+      className="hub-card flex items-center justify-between gap-3.5 py-4 pr-4 pl-5 sm:py-5 sm:pr-6 sm:pl-8"
+    >
+      <div className="grid min-w-0 gap-0.5 sm:gap-1">
+        <h2
+          id="hub-housing-match"
+          className="text-[1.0625rem] leading-snug font-bold tracking-tight sm:text-xl"
+        >
+          내 조건에 맞는 공고 찾기
+        </h2>
+        <p className="text-hub-muted text-sm leading-normal sm:text-base">
+          지역, 혼인·자녀, 소득만 입력해요.
+        </p>
       </div>
-      <div className={actionsClass}>
+      <div className="flex shrink-0 items-center gap-5">
+        <Link href="/housing" className={`${secondaryClass} max-sm:hidden`}>
+          전체 공고 보기
+        </Link>
         <Link
           href={housingConditionPath(new URLSearchParams())}
           prefetch={false}
-          className={primaryClass}
+          aria-label="내 조건 입력하기"
+          className="bg-primary hover:bg-primary-hover inline-flex h-12 items-center justify-center rounded-[0.875rem] px-5 font-bold text-white motion-safe:transition-colors sm:px-7"
         >
-          내 조건 입력하기
-        </Link>
-        <Link href="/housing" className={`${secondaryClass} max-sm:hidden`}>
-          전체 공고 보기
+          입력하기
         </Link>
       </div>
     </section>

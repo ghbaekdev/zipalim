@@ -12,7 +12,7 @@ type Props = {
   /** 지금 상황을 말하는 첫 문장 */
   headline: ReactNode;
   housingMatch: ReactNode;
-  /** 공고 카드들. 급한 순서로 왼쪽 칸에 쌓인다. */
+  /** 저장한 공고와 공고 카드 */
   highlights: ReactNode;
   benefits: ReactNode;
 };
@@ -26,33 +26,30 @@ export default function SupportHubView({ headline, housingMatch, highlights, ben
         {headline}
         {housingMatch}
 
-        <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div className="grid min-w-0 gap-3 sm:gap-4">{highlights}</div>
-          <div className="grid min-w-0 gap-3 sm:gap-4">
-            {/* 좁은 화면에서는 제목이 바탕에 놓이고 혜택마다 카드가 된다. */}
-            <section
-              aria-labelledby="hub-benefits"
-              className="min-w-0 sm:rounded-3xl sm:bg-white sm:px-3 sm:pt-6 sm:pb-3"
-            >
-              <div className="flex min-h-11 items-center justify-between gap-3 px-1 max-sm:pt-2 max-sm:pb-1 sm:px-5">
-                <h2 id="hub-benefits" className="text-lg font-bold tracking-tight sm:text-xl">
-                  지원 혜택
-                </h2>
-                <Link
-                  href="/benefits"
-                  aria-label="지원 혜택 전체 보기"
-                  className="text-hub-muted hover:text-hub-ink sm:text-hub-subtle inline-flex min-h-11 shrink-0 items-center text-sm sm:text-[0.9375rem]"
-                >
-                  전체 보기
-                </Link>
-              </div>
-              {benefits}
-            </section>
+        <div className="grid min-w-0 gap-3 sm:gap-4">{highlights}</div>
+
+        <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
+          <section aria-labelledby="hub-benefits" className="min-w-0">
+            <div className="flex min-h-11 items-center justify-between gap-3 px-1 pt-2 pb-1">
+              <h2 id="hub-benefits" className="text-lg font-bold tracking-tight sm:text-xl">
+                지원 혜택
+              </h2>
+              <Link
+                href="/benefits"
+                aria-label="지원 혜택 전체 보기"
+                className="text-hub-muted hover:text-hub-ink inline-flex min-h-11 shrink-0 items-center text-sm sm:text-[0.9375rem]"
+              >
+                전체 보기
+              </Link>
+            </div>
+            {benefits}
+          </section>
+          <div className="min-w-0 lg:pt-3">
             <RecentArticlesCard />
-            <ChannelFollowCard />
-            <AdSlot placement={AdPlacement.HOME} />
           </div>
         </div>
+        <ChannelFollowCard />
+        <AdSlot placement={AdPlacement.HOME} />
       </div>
     </main>
   );

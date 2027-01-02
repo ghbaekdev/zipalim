@@ -24,6 +24,7 @@ import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/get
 import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
 import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
 import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
+import { getNoticeCardFacts } from '@/entities/housing-notices/api/getNoticeCardFacts';
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
 import { SaleStatus } from '@/entities/sale-notices/model/types';
@@ -94,7 +95,7 @@ export default async function Home() {
 async function previewHighlights() {
   'use cache';
   cacheLife('listPreview');
-  const [catalog, facts, snapshot, briefs] = await readSources();
+  const [catalog, facts, snapshot, briefs, cards] = await readSources();
   if (!catalog && !snapshot) return undefined;
   return {
     partial: !catalog || !snapshot,
@@ -102,6 +103,7 @@ async function previewHighlights() {
       catalog: catalog?.notices ?? null,
       facts,
       briefs,
+      cards,
       snapshot,
       household: null,
       now: Date.now(),
@@ -194,12 +196,14 @@ function readSources() {
     getHousingDetails().catch(() => []),
     getSaleSnapshot().catch(() => null),
     getHousingBriefs().catch(() => []),
+    // 금액을 못 읽어도 이름과 날짜만으로 카드를 그린다.
+    getNoticeCardFacts().catch(() => ({})),
   ]);
 }
 
 /** 첫 문장과 공고 카드가 같은 묶음을 쓴다. 임대와 분양을 모두 못 불러오면 null이다. */
 const homeNotices = cache(async function homeNotices() {
-  const [[now, catalog, facts, snapshot, briefs], household] = await Promise.all([
+  const [[now, catalog, facts, snapshot, briefs, cards], household] = await Promise.all([
     homeSources(),
     currentHousehold(),
   ]);
@@ -210,6 +214,7 @@ const homeNotices = cache(async function homeNotices() {
       catalog: catalog?.notices ?? null,
       facts,
       briefs,
+      cards,
       snapshot,
       household,
       now,

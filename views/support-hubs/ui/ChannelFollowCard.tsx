@@ -6,7 +6,7 @@ import ChannelSymbol from '@/shared/ui/ChannelSymbol';
 /** 홈에서 공식 소식 채널로 안내한다. 채널마다 카드 한 장씩 놓인다. */
 export default function ChannelFollowCard() {
   return (
-    <section aria-label="소식 채널" className="grid gap-3 sm:gap-4">
+    <section aria-label="소식 채널" className="grid gap-3 sm:gap-4 lg:grid-cols-2">
       {brand.channels.map(({ id, handle, action, invite, url }) => (
         <a
           key={id}

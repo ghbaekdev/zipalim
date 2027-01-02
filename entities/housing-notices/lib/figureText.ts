@@ -37,11 +37,12 @@ export function amountText(
   values: (number | null)[],
   costMin: number | null = null,
   costMax: number | null = null,
+  format = formatKrw,
 ) {
   const amount = amountRange(values, costMin, costMax);
   if (!amount) return null;
   const { min, max } = amount.range;
-  return `${formatKrw(min)}${amount.complete && min === max ? '' : '부터'}`;
+  return `${format(min)}${amount.complete && min === max ? '' : '부터'}`;
 }
 
 type SaleUnits = Pick<HousingLocationUnit, 'salePriceKrw'>[];
@@ -57,11 +58,11 @@ export function listsLowestOnly(units: SaleUnits, { salePriceMaxKrw }: SaleCosts
 }
 
 /** 분양가의 최저. 집에 적힌 금액을 먼저 쓰고, 더 비싼 집이 있으면 '부터'를 붙인다. */
-export function saleText(units: SaleUnits, costs: SaleCosts) {
+export function saleText(units: SaleUnits, costs: SaleCosts, format = formatKrw) {
   const values = units.map((unit) => unit.salePriceKrw);
   // 모르는 값이 섞인 것처럼 다뤄 금액이 하나여도 '부터'를 붙인다.
-  if (listsLowestOnly(units, costs)) return amountText([...values, null]);
-  return amountText(values, costs.salePriceMinKrw, costs.salePriceMaxKrw);
+  if (listsLowestOnly(units, costs)) return amountText([...values, null], null, null, format);
+  return amountText(values, costs.salePriceMinKrw, costs.salePriceMaxKrw, format);
 }
 
 export function rentText(

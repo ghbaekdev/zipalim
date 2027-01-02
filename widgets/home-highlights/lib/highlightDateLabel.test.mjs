@@ -14,7 +14,7 @@ test('says today for a notice closing today, and counts down otherwise', () => {
   });
 });
 
-test('says tomorrow for a notice opening tomorrow, and counts down otherwise', () => {
+test('says tomorrow for a notice opening tomorrow, and names the weekday otherwise', () => {
   assert.deepEqual(highlightDateLabel('opening', 0, '2026-12-13'), {
     text: '오늘 시작',
     countdown: false,
@@ -23,9 +23,14 @@ test('says tomorrow for a notice opening tomorrow, and counts down otherwise', (
     text: '내일 시작',
     countdown: false,
   });
+  // 2026-12-17은 목요일이다. 이레 뒤는 오늘과 요일이 같아 날짜로 적는다.
   assert.deepEqual(highlightDateLabel('opening', 4, '2026-12-17'), {
-    text: 'D-4',
-    countdown: true,
+    text: '목요일 시작',
+    countdown: false,
+  });
+  assert.deepEqual(highlightDateLabel('opening', 7, '2026-12-20'), {
+    text: '12.20 시작',
+    countdown: false,
   });
 });
 

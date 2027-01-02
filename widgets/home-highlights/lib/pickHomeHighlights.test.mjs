@@ -70,14 +70,19 @@ test('puts a rental closing in three days under closing soon', () => {
         {
           key: 'sh-1',
           href: '/housing/sh-1',
-          title: '2026년 2차 행복주택 입주자 모집공고',
+          title: '행복주택',
           kind: '임대',
           typeLabel: '행복주택',
-          supplier: 'SH',
-          location: '서울특별시 서초구',
+          location: '서울 서초구',
+          prices: [],
+          area: null,
+          units: null,
+          target: null,
+          forNewlyweds: false,
+          opensOn: '2026-12-10',
+          closesOn: '2026-12-16',
           date: '2026-12-16',
           days: 3,
-          newlywed: null,
           desiredRegion: false,
         },
       ],
@@ -91,8 +96,9 @@ test('puts a sale opening tomorrow under opening soon', () => {
   const [item] = group.items;
   assert.equal(item.href, '/housing/sales/1');
   assert.equal(item.kind, '분양');
-  assert.equal(item.typeLabel, '민영');
-  assert.equal(item.supplier, null);
+  assert.equal(item.typeLabel, '민영분양');
+  assert.deepEqual(item.prices, [{ label: '분양가', amount: '6억원부터' }]);
+  assert.equal(item.units, '765세대');
   assert.equal(item.date, '2026-12-14');
   assert.equal(item.days, 1);
 });
@@ -193,7 +199,7 @@ test('sorts by date, then newlywed supply first', () => {
     all(groups).map(({ key }) => key),
     ['newlywed', 'plain', 'later'],
   );
-  assert.equal(all(groups)[0].newlywed, '신혼부부 대상');
+  assert.equal(all(groups)[0].target, '신혼부부 대상');
 });
 
 test('lists the newest announcement first under new', () => {
@@ -218,11 +224,11 @@ test('describes the newlywed supply of a sale', () => {
       ),
     }),
   );
-  assert.equal(withUnits.newlywed, '신혼부부 특공 40세대');
+  assert.equal(withUnits.target, '신혼부부 특공');
   const [town] = all(pick({ catalog: [catalogSale('lh-1', { title: '계양 신혼희망타운' })] }));
-  assert.equal(town.newlywed, '신혼부부 대상');
+  assert.equal(town.target, '신혼부부 대상');
   const [none] = all(pick({ snapshot: snapshot(sale('2')) }));
-  assert.equal(none.newlywed, null);
+  assert.equal(none.target, null);
 });
 
 test('cuts each section to five and reports the total', () => {
@@ -294,4 +300,68 @@ test('opens the organized detail and keeps two sales of one notice apart', () =>
       ['applyhome-2', '/housing/lh-1'],
     ],
   );
+});
+
+const card = (amount) => ({
+  prices: [{ label: '보증금', amount }],
+  area: '42~49㎡',
+  recruitUnits: 1200,
+});
+
+test('leads with a priced notice for newlyweds and keeps the rest in deadline order', () => {
+  const [group] = pick({
+    catalog: [
+      rental('today', { endsOn: '2026-12-13' }),
+      rental('unpriced', { title: '신혼부부 매입임대', endsOn: '2026-12-14' }),
+      rental('couple', { title: '신혼희망타운', endsOn: '2026-12-17' }),
+    ],
+    cards: { today: card('100만원'), couple: card('200만원') },
+  });
+  assert.deepEqual(
+    group.items.map(({ key }) => key),
+    ['couple', 'today', 'unpriced'],
+  );
+  assert.equal(group.items[0].units, '1,200호');
+  assert.equal(group.items[0].area, '42~49㎡');
+});
+
+test('prices a catalog sale from its organized notice', () => {
+  const [item] = all(
+    pick({
+      catalog: [catalogSale('lh-1')],
+      cards: {
+        'lh-1': {
+          prices: [{ label: '분양가', amount: '4억원부터' }],
+          area: null,
+          recruitUnits: 54,
+        },
+      },
+    }),
+  );
+  assert.deepEqual(item.prices, [{ label: '분양가', amount: '4억원부터' }]);
+  assert.equal(item.units, '54세대');
+});
+
+test('names who can apply when newlyweds cannot, unless anyone can', () => {
+  const withTargets = (targetGroups) => {
+    const notice = rental('sh-1', { pdfUrl: 'https://e.test/a.pdf', pdfHash: 'a'.repeat(64) });
+    const facts = [
+      {
+        notice_slug: 'sh-1',
+        document_version: housingDocumentVersion(notice),
+        organized_at: '',
+        facts: {
+          application: { opensAt: '2026-12-10', closesAt: '2026-12-15' },
+          regions: [{ sido: '서울특별시', sigungu: null }],
+          targetGroups,
+          tenure: null,
+        },
+      },
+    ];
+    return all(pick({ catalog: [notice], facts }))[0].target;
+  };
+  assert.equal(withTargets(['고령자']), '고령자 대상');
+  assert.equal(withTargets(['대학생', '청년', '한부모가족']), '청년 대상');
+  assert.equal(withTargets(['일반', '고령자']), null);
+  assert.equal(withTargets(['고령자', '예비신혼부부']), '신혼부부 대상');
 });
