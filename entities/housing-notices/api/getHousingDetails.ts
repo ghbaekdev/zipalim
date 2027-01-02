@@ -4,12 +4,9 @@ import 'server-only';
 import { missingTable } from '@/shared/lib/supabase/missingTable';
 import { createServerSupabase } from '@/shared/lib/supabase/serverClient';
 
-import { mentionsRolling } from '../lib/noticeState';
 import { withBirthNote } from '../lib/withBirthNote';
 import { HousingCacheTag } from '../model/cacheTags';
-import type { HousingDetail, HousingFacts } from '../model/housingDetail';
-
-const UNDEFINED_COLUMN = '42703';
+import type { HousingBlock, HousingFacts } from '../model/housingDetail';
 
 export type HousingDetailRow = {
   notice_slug: string;
@@ -27,7 +24,10 @@ export type HousingDetailRow = {
   organized_at: string;
 };
 
-type StoredRow = HousingDetailRow & { sections: HousingDetail['sections'] | null };
+type StoredRow = Omit<HousingDetailRow, 'mentionsRolling'> & {
+  mentions_rolling: boolean;
+  birth_blocks: HousingBlock[];
+};
 
 /**
  * 목록에 쓰는 검색용 값. 최근에 정리한 1,000건이면 접수 중·예정 공고를 모두 덮는다.
@@ -53,32 +53,25 @@ async function readSharedDetails() {
 
 async function readDetails(forQueue = false) {
   await io();
-  const client = createServerSupabase();
-  const read = (columns: string) =>
-    client
-      .from('housing_notice_details')
-      .select(columns)
-      .order('organized_at', { ascending: false })
-      .limit(1000)
-      .overrideTypes<StoredRow[], { merge: false }>();
+  // 본문을 포함한 result는 커서 읽지 않는다. 필요한 값은 DB가 result에서 꺼내 둔 열에 있다.
   const columns = [
-    'notice_slug, document_version, organized_at, facts:result->facts, sections:result->sections',
+    'notice_slug, document_version, schema_version, organized_at',
+    'facts, mentions_rolling, birth_blocks',
     ...(forQueue
-      ? [
-          'tenure, first_location:result->locations->0, unresolved:result->unresolved',
-          'brief_lead:result->brief->lead',
-        ]
+      ? ['tenure, first_location:locations->0, unresolved, brief_lead:brief->lead']
       : []),
   ].join(', ');
-  let { data, error } = await read(`${columns}, schema_version`);
-  // schema_version 열을 만들기 전의 DB에서는 열 없이 읽는다.
-  if (error?.code === UNDEFINED_COLUMN) ({ data, error } = await read(columns));
+  const { data, error } = await createServerSupabase()
+    .from('housing_notice_details')
+    .select(columns)
+    .order('organized_at', { ascending: false })
+    .limit(1000)
+    .overrideTypes<StoredRow[], { merge: false }>();
   if (missingTable(error)) return [];
   if (error) throw new Error(`공고 상세 목록 조회 실패: ${error.message}`);
-  // 본문은 크고 목록에서 쓰지 않아 필요한 값만 남긴다.
-  return (data ?? []).map(({ sections, ...row }) => ({
+  return (data ?? []).map(({ mentions_rolling, birth_blocks, ...row }) => ({
     ...row,
-    facts: withBirthNote({ facts: row.facts, sections: sections ?? [] }),
-    mentionsRolling: mentionsRolling(sections ?? []),
+    facts: withBirthNote({ facts: row.facts, sections: [{ blocks: birth_blocks }] }),
+    mentionsRolling: mentions_rolling,
   }));
 }

@@ -43,7 +43,7 @@ async function collectTargets(client) {
     () =>
       client
         .from('housing_notice_details')
-        .select('notice_slug, locations:result->locations')
+        .select('notice_slug, locations')
         .eq('schema_version', HOUSING_DETAIL_SCHEMA)
         .order('notice_slug'),
     '임대 상세',

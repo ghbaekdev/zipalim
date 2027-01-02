@@ -36,8 +36,8 @@ async function readSharedMatchBriefs(): Promise<HousingMatchBriefRow[]> {
   await io();
   const { data, error } = await createServerSupabase()
     .from('housing_notice_details')
-    .select('notice_slug, document_version, brief:result->brief')
-    .not('result->brief->>lead', 'is', null)
+    .select('notice_slug, document_version, brief')
+    .not('brief->>lead', 'is', null)
     .order('organized_at', { ascending: false })
     .limit(1000)
     .overrideTypes<StoredRow[], { merge: false }>();

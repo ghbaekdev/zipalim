@@ -32,9 +32,9 @@ async function readSharedBriefs(): Promise<HousingBriefRow[]> {
   const { data, error } = await createServerSupabase()
     .from('housing_notice_details')
     .select(
-      'notice_slug, document_version, min_sale_price_krw:result->facts->costs->salePriceMinKrw, tracks:result->brief->supplyTracks',
+      'notice_slug, document_version, min_sale_price_krw:facts->costs->salePriceMinKrw, tracks:brief->supplyTracks',
     )
-    .not('result->brief->>lead', 'is', null)
+    .not('brief->>lead', 'is', null)
     .order('organized_at', { ascending: false })
     .limit(1000)
     .overrideTypes<HousingBriefRow[], { merge: false }>();

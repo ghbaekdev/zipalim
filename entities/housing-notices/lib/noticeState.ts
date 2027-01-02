@@ -39,7 +39,7 @@ const ROLLING_SECTIONS: HousingSectionId[] = [
   HousingSectionId.HOW_TO_APPLY,
 ];
 
-/** 본문의 일정이나 신청 방법에 선착순이 적혀 있는지 */
+/** 본문의 일정이나 신청 방법에 선착순이 적혀 있는지. DB의 `mentions_rolling` 열도 같은 규칙이라 함께 바꾼다. */
 export function mentionsRolling(sections: HousingDetail['sections']) {
   return JSON.stringify(sections.filter(({ id }) => ROLLING_SECTIONS.includes(id))).includes(
     ROLLING_WORD,

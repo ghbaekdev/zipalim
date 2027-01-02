@@ -147,6 +147,10 @@ node --env-file=.env.local scripts/geocode/sync.mjs --dry-run  # 조회만 하�
 5. `node --env-file=.env.local scripts/geocode/sync.mjs`를 한 번 실행해 청약홈 분양과 이미 게시된 주소를 사전에 채운다(먼저 `--dry-run`으로 확인해도 된다). 이후에는 **Sync Myhome notices**가 매일 실행한다.
 6. Muse 재정리를 지켜본다. `housing_detail_submissions`의 게시·거절과 실행 요약의 대조 결과를 보고, 카카오 쿼터 사용량을 확인한다. 재정리가 끝나면 `HOUSING_DAILY_LIMIT`을 원래 값으로 돌린다.
 
+## 공고 상세 읽기 전용 열 배포 순서
+
+목록·지도·캘린더·Muse 대기 목록과 수집 스크립트가 `result` 대신 생성 열을 읽는다. 열이 없는 DB에 코드를 먼저 배포하면 공고 상세 조회가 모두 실패한다. Supabase 대시보드의 SQL Editor에서 `supabase/migrations/20270102000000_housing_detail_read_columns.sql`을 적용한 뒤 배포한다. `supabase db push`는 쓰지 않는다. 이전 코드는 새 열을 읽지 않아 적용한 뒤에도 그대로 동작하므로, 되돌릴 때는 코드만 되돌리면 된다.
+
 ## 분양 공고 저장·캘린더 배포 순서
 
 분양 공고(`applyhome-<id>`)를 관심 공고로 저장하려면 `saved_housing_notices`의 `notice_slug` 제약이 넓어져야 한다. 순서가 바뀌면 분양 저장이 제약 조건에 걸려 실패한다. Supabase 대시보드의 SQL Editor에서 `supabase/migrations/20261215000300_saved_sale_notices.sql`을 적용한 뒤 배포한다. `supabase db push`는 쓰지 않는다. 분양 공고가 저장된 뒤 코드를 이전 버전으로 되돌리면 그 공고는 마이페이지에 `확인 필요`로 남고, 새 코드를 다시 배포할 때까지 해제할 수 없다.

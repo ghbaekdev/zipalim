@@ -7,7 +7,6 @@ import { createServerSupabase } from '@/shared/lib/supabase/serverClient';
 import { HousingCacheTag } from '../model/cacheTags';
 import type { HousingLocation } from '../model/housingDetail';
 
-const UNDEFINED_COLUMN = '42703';
 /**
  * 한 번에 읽어 공용 캐시에 담는 공고 수. 전체를 한 항목에 담으면 한도(2MB)를 넘어 저장되지 않는다.
  * 2027-01-02에 잰 크기는 전체 206건 2.38MB, 20건씩 나누면 가장 큰 묶음이 0.71MB다.
@@ -57,18 +56,12 @@ async function readSharedLocations(slugs: string[]): Promise<HousingLocationRow[
   cacheLife('days');
   cacheTag(HousingCacheTag.DETAILS);
   await io();
-  const client = createServerSupabase();
-  const read = (columns: string) =>
-    client
-      .from('housing_notice_details')
-      .select(columns)
-      .in('notice_slug', slugs)
-      .order('organized_at', { ascending: false })
-      .overrideTypes<HousingLocationRow[], { merge: false }>();
-  const columns = 'notice_slug, document_version, locations:result->locations';
-  let { data, error } = await read(`${columns}, schema_version`);
-  // schema_version 열을 만들기 전의 DB에서는 열 없이 읽는다.
-  if (error?.code === UNDEFINED_COLUMN) ({ data, error } = await read(columns));
+  const { data, error } = await createServerSupabase()
+    .from('housing_notice_details')
+    .select('notice_slug, document_version, locations, schema_version')
+    .in('notice_slug', slugs)
+    .order('organized_at', { ascending: false })
+    .overrideTypes<HousingLocationRow[], { merge: false }>();
   if (missingTable(error)) return [];
   if (error) throw new Error(`공고 위치 조회 실패: ${error.message}`);
   return data ?? [];

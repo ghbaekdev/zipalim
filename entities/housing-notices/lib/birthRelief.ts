@@ -1,5 +1,5 @@
 import type { HouseholdProfile } from '../../household-profiles/model/types';
-import type { HousingBlock, HousingDetail, HousingFacts } from '../model/housingDetail';
+import type { HousingBlock, HousingFacts, HousingSection } from '../model/housingDetail';
 import { HousingBlockType } from '../model/housingDetail.ts';
 import type { AssessmentItem } from '../model/housingNotice';
 import { assessIncome } from './assessIncome.ts';
@@ -7,6 +7,7 @@ import { INELIGIBLE, unknown } from './assessmentResult.ts';
 import { countBornAfter } from './childrenBornAfter.ts';
 import { mayCoverMyIncomes } from './incomeTierLabel.ts';
 
+/** DB의 `birth_blocks` 열도 이 말로 조각을 고른다. 바꾸면 그 열도 마이그레이션으로 바꾼다. */
 const BIRTH = /출생|출산/;
 const RAISES = /가산(?!점|금)|완화|상향|올라/;
 /** 신청할 때가 아니라 살면서 다시 계약할 때의 기준이거나, 올리지 않는다는 말 */
@@ -34,14 +35,14 @@ function statementsOf(block: HousingBlock): string[] {
   }
 }
 
+/** 본문 전체나, 목록에서 읽는 출생·출산을 적은 조각(`birth_blocks` 열) */
+export type BirthSource = { facts: HousingFacts; sections: Pick<HousingSection, 'blocks'>[] };
+
 /**
  * 2023년 3월 28일 이후 태어난 자녀가 있으면 소득 기준을 올린다고 적은 공고인지.
  * 자산 기준만 올리거나 1·2인 가구에 가산하는 공고는 아니다.
  */
-export function raisesIncomeForBirths({
-  sections,
-  facts,
-}: Pick<HousingDetail, 'sections' | 'facts'>): boolean {
+export function raisesIncomeForBirths({ sections, facts }: BirthSource): boolean {
   return [
     ...sections.flatMap(({ blocks }) => blocks.flatMap(statementsOf)),
     ...facts.assets.map(({ label }) => label),
