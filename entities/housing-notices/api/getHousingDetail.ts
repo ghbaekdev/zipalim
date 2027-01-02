@@ -6,7 +6,7 @@ import { createServerSupabase } from '@/shared/lib/supabase/serverClient';
 
 import { currentHousingDetail } from '../lib/currentHousingDetail';
 import { withBirthNote } from '../lib/withBirthNote';
-import { HousingCacheTag } from '../model/cacheTags';
+import { HousingCacheTag, housingDetailTag } from '../model/cacheTags';
 import type { HousingDetail } from '../model/housingDetail';
 import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
 
@@ -21,14 +21,14 @@ export async function getHousingDetail(notice: MyhomeCatalogItem) {
 async function readDetail(slug: string) {
   'use cache';
   cacheLife('days');
-  cacheTag(HousingCacheTag.DETAILS);
+  cacheTag(HousingCacheTag.DETAIL_BODIES, housingDetailTag(slug));
   return readSharedDetail(slug);
 }
 
 async function readSharedDetail(slug: string) {
   'use cache: remote';
   cacheLife('days');
-  cacheTag(HousingCacheTag.DETAILS);
+  cacheTag(HousingCacheTag.DETAIL_BODIES, housingDetailTag(slug));
   await io();
   const { data, error } = await createServerSupabase()
     .from('housing_notice_details')

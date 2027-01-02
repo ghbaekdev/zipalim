@@ -19,7 +19,7 @@ import {
   SubmissionOutcome,
   submissionOutcome,
 } from '@/entities/housing-notices/lib/selectHousingQueue';
-import { HousingCacheTag } from '@/entities/housing-notices/model/cacheTags';
+import { HousingCacheTag, housingDetailTag } from '@/entities/housing-notices/model/cacheTags';
 import type { HousingDetail } from '@/entities/housing-notices/model/housingDetail';
 
 import { museFailure, museResponse, rejectMuseRequest } from '../_lib/museRequest';
@@ -116,6 +116,7 @@ export async function POST(request: Request) {
     if (accepted) {
       await publishHousingDetail(notice, version, result as HousingDetail);
       revalidateTag(HousingCacheTag.DETAILS, { expire: 0 });
+      revalidateTag(housingDetailTag(notice.slug), { expire: 0 });
       const { locations } = result as HousingDetail;
       after(() => geocodeLocations(notice.slug, locations));
     }

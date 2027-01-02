@@ -91,10 +91,11 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       # 게시한 목록이 화면 캐시에 바로 반영되도록 비운다. 비우지 못해도 몇 시간 안에 만료된다.
+      # 공고 상세는 이 작업이 바꾸지 않고 Muse 결과를 게시할 때 비우므로 넣지 않는다.
       - name: Refresh the site cache
         if: ${{ !cancelled() && steps.catalog.outcome != 'skipped' }}
         continue-on-error: true
-        run: node scripts/revalidate-cache.mjs housing-catalog housing-details sale-notices geocoded-addresses
+        run: node scripts/revalidate-cache.mjs housing-catalog sale-notices geocoded-addresses
         env:
           SITE_URL: ${{ secrets.SITE_URL }}
           CACHE_REVALIDATE_TOKEN: ${{ secrets.CACHE_REVALIDATE_TOKEN }}

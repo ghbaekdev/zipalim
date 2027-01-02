@@ -120,7 +120,7 @@ async function main() {
     if (error) throw new Error(`${row.notice_slug} 저장 실패: ${error.message}`);
     console.log(row.notice_slug, data.length ? '저장했어요' : '그사이 바뀌어 건너뛰었어요');
   }
-  await revalidateCache(['housing-details']);
+  await revalidateCache(['housing-details', 'housing-detail-bodies']);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main();
