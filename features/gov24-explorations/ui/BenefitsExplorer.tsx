@@ -45,6 +45,13 @@ export default function BenefitsExplorer() {
         (!orgType || item.orgType === orgType) &&
         (!q || `${item.name} ${item.org} ${item.target}`.includes(q)),
     ) ?? [];
+  const updatedOn =
+    data &&
+    new Date(data.fetchedAt).toLocaleDateString('ko-KR', {
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'Asia/Seoul',
+    });
 
   return (
     <main className="hub-page">
@@ -55,7 +62,7 @@ export default function BenefitsExplorer() {
         >
           <ArrowLeft size={16} aria-hidden="true" /> 지원 혜택
         </Link>
-        <PageHeading title="보조금24 원본 탐색">
+        <PageHeading title="보조금24에서 더 찾기">
           <Button
             onClick={retry}
             disabled={loading}
@@ -97,7 +104,7 @@ export default function BenefitsExplorer() {
                   : ''}
             </p>
             <section
-              aria-label="원본 서비스 검색"
+              aria-label="보조금24 서비스 검색"
               className="hub-card grid gap-3 p-4 sm:gap-4 sm:px-8 sm:py-6"
             >
               <CatalogSearch
@@ -126,13 +133,13 @@ export default function BenefitsExplorer() {
                 })}
                 <Select
                   className="w-fit max-w-full"
-                  aria-label="소관기관유형"
+                  aria-label="기관 종류"
                   appearance="filter"
                   highlighted={Boolean(orgType)}
                   value={orgType}
                   onValueChange={setOrgType}
                 >
-                  <SelectItem value="">소관기관유형 전체</SelectItem>
+                  <SelectItem value="">기관 종류 전체</SelectItem>
                   {data.stats.byOrgType
                     .filter(([k]) => k !== '(없음)')
                     .map(([k]) => (
@@ -151,25 +158,10 @@ export default function BenefitsExplorer() {
               unit="건"
               action={
                 <p className="text-hub-subtle text-right text-[0.8125rem] sm:text-sm">
-                  캐시 시각 {new Date(data.fetchedAt).toLocaleString('ko-KR')} · 조회수 순
+                  {updatedOn} 기준 · 조회수 순
                 </p>
               }
             >
-              <details className="sm:px-5">
-                <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">
-                  매칭 통계 자세히
-                </summary>
-                <dl className="grid grid-cols-2 gap-4 pb-4 sm:grid-cols-3">
-                  <Stat label="전체 서비스" value={data.totalCount.toLocaleString()} />
-                  <Stat label="받은 건수" value={data.loadedCount.toLocaleString()} />
-                  <Stat label="키워드 매칭" value={data.matchedCount.toLocaleString()} />
-                </dl>
-                <div className="grid gap-5 pb-4 sm:grid-cols-3">
-                  <Breakdown title="매칭 필드" rows={data.stats.byField} />
-                  <Breakdown title="소관기관유형" rows={data.stats.byOrgType} />
-                  <Breakdown title="서비스분야" rows={data.stats.byServiceField} />
-                </div>
-              </details>
               <ul className="hub-results">
                 {filtered.slice(0, 300).map((i) => (
                   <ServiceRow
@@ -231,7 +223,7 @@ function ServiceRow({
             {[i.org, i.orgType, i.field, i.supportType].filter(Boolean).join(' · ')}
           </span>
           {i.keywords.length > 0 && (
-            <span className="text-hub-muted text-sm">매칭 키워드 {i.keywords.join(' · ')}</span>
+            <span className="text-hub-muted text-sm">관련 단어 {i.keywords.join(' · ')}</span>
           )}
         </span>
         <ChevronDown
@@ -252,31 +244,6 @@ function ServiceRow({
         {open && <ServiceDetail id={i.id} url={i.url} />}
       </div>
     </li>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="bg-hub-canvas rounded-2xl px-4 py-3">
-      <dt className="text-hub-subtle text-sm">{label}</dt>
-      <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-function Breakdown({ title, rows }: { title: string; rows: [string, number][] }) {
-  return (
-    <div className="py-2 text-sm">
-      <div className="text-hub-muted mb-2 text-xs">{title}</div>
-      <ul className="space-y-0.5">
-        {rows.slice(0, 6).map(([k, n]) => (
-          <li key={k} className="flex justify-between gap-2">
-            <span className="truncate">{k}</span>
-            <span className="text-hub-muted tabular-nums">{n}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
