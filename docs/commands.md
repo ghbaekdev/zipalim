@@ -31,6 +31,8 @@ pnpm build
 pnpm start
 ```
 
+Dependabot 브랜치는 `vercel.json`에서 미리보기 배포를 끈다. Vercel 미리보기에는 Supabase 환경 변수가 없어 빌드가 실패한다.
+
 ## 코드 품질
 
 ```bash
