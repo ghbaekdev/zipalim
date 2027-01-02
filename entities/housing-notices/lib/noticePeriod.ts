@@ -142,11 +142,13 @@ export function endedPeriod(
   state: typeof NoticeState.CLOSED | typeof NoticeState.LIKELY_CLOSED,
 ): NoticePeriod {
   if (state === NoticeState.CLOSED) {
-    const { opensAt, closesAt } = housingApplicationDates(notice, detail?.facts);
+    // 정정 중에 마감된 공고는 마감으로 본 저장된 기간을 그대로 보여준다.
+    const facts = detail?.facts ?? {
+      application: { opensAt: notice.startsOn, closesAt: notice.endsOn, methods: [] },
+    };
+    const { opensAt, closesAt } = housingApplicationDates(notice, facts);
     const past =
-      !opensAt && closesAt
-        ? `${formatDate(closesAt)}까지`
-        : formatHousingPeriod(notice, detail?.facts);
+      !opensAt && closesAt ? `${formatDate(closesAt)}까지` : formatHousingPeriod(notice, facts);
     return { title: '신청이 끝난 공고예요', text: `신청 기간 ${past ?? '확인 필요'}`, badge: null };
   }
   const announced = notice.announceDate?.split('-').map(Number).join('.');

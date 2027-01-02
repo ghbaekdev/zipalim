@@ -1,7 +1,10 @@
 import { koreanToday } from '../../../shared/lib/koreanToday.ts';
 import type { HousingBriefRow } from '../../housing-notices/api/getHousingBriefs';
 import { currentHousingDetail } from '../../housing-notices/lib/currentHousingDetail.ts';
-import { housingApplicationStatus } from '../../housing-notices/lib/housingApplicationPeriod.ts';
+import {
+  housingApplicationStatus,
+  isClosedCorrection,
+} from '../../housing-notices/lib/housingApplicationPeriod.ts';
 import { indexHousingRecruitments } from '../../housing-notices/lib/indexHousingRecruitments.ts';
 import type { HousingFacts } from '../../housing-notices/model/housingDetail';
 import type { MyhomeCatalog } from '../../housing-notices/model/myhomeCatalog';
@@ -73,7 +76,9 @@ export function toSavedNoticeRows(
     }
     const current = recruitments.get(notice.notice_slug);
     const verified = catalog?.verificationUnavailable ? undefined : current;
-    const correcting = current?.pdfStatus === MyhomePdfStatus.CORRECTION_PENDING;
+    const correcting =
+      current?.pdfStatus === MyhomePdfStatus.CORRECTION_PENDING &&
+      !isClosedCorrection(current, now);
     const facts = verified && currentHousingDetail(verified, rows.get(verified.slug))?.facts;
     return {
       ...notice,

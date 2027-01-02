@@ -98,6 +98,14 @@ test('a closed notice says so with its past period and no badge', () => {
   );
 });
 
+test('a closed correction shows the saved period that closed it', () => {
+  const corrected = notice({ pdfStatus: 'correction_pending' });
+  assert.equal(
+    endedPeriod(corrected, null, NoticeState.CLOSED).text,
+    '신청 기간 2026.12.10(목) ~ 12.16(수)',
+  );
+});
+
 test('an old notice without dates does not claim that it is closed', () => {
   const old = notice({ announceDate: '2026-08-21', startsOn: null, endsOn: null });
   assert.deepEqual(endedPeriod(old, null, NoticeState.LIKELY_CLOSED), {

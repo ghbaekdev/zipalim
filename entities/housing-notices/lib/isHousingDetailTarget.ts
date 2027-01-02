@@ -1,12 +1,11 @@
-import { DAY_MS } from '../../../shared/lib/calendarDate.ts';
-import { koreanToday } from '../../../shared/lib/koreanToday.ts';
 import type { HousingFacts } from '../model/housingDetail';
 import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
 import { MyhomePdfStatus } from '../model/myhomeCatalog.ts';
-import { housingApplicationPeriod } from './housingApplicationPeriod.ts';
-
-/** 마감을 모르는 공고를 접수 중으로 볼 수 있는 공고일 이후 날수 */
-export const UNDATED_DAYS = 60;
+import {
+  housingApplicationPeriod,
+  isOldAnnouncement,
+  koreanTime,
+} from './housingApplicationPeriod.ts';
 
 export function isCapitalArea(notice: Pick<MyhomeCatalogItem, 'regions'>) {
   return notice.regions.some((region) => /^(서울|경기|인천)/.test(region.trim()));
@@ -24,10 +23,10 @@ export function isHousingDetailTarget(
   if (closesAt !== null) return closesAt >= now;
   if (opensAt !== null && opensAt > now) return true;
 
-  // 마감을 모르는 공고는 공고일로 판단한다. 날짜끼리 비교하도록 한국 날짜로 자른다.
-  const today = koreanToday(now);
-  return (
-    notice.announceDate !== null &&
-    Date.parse(today) - Date.parse(notice.announceDate) <= UNDATED_DAYS * DAY_MS
-  );
+  // 정정 중인 공고의 마감일은 화면에 쓰지 않지만, 남아 있으면 정정본을 계속 읽는다.
+  const savedClosesAt = koreanTime(notice.endsOn, '23:59:59');
+  if (savedClosesAt !== null && savedClosesAt >= now) return true;
+
+  // 마감을 모르는 공고는 공고일로 판단한다.
+  return isOldAnnouncement(notice, now) === false;
 }

@@ -76,3 +76,22 @@ test('an undated notice is a target for 60 days unless Muse found that it closed
     'a correction may have moved the old closing date',
   );
 });
+
+test('a correction is read until its saved deadline however old the announcement is', () => {
+  const old = { pdfStatus: 'correction_pending', announceDate: '2026-09-04' };
+  const target = (fields) => isHousingDetailTarget(notice({ ...old, ...fields }), null, now);
+  assert.equal(target({ endsOn: '2027-11-30' }), true);
+  assert.equal(target({ endsOn: '2026-12-11' }), false);
+  assert.equal(target({ endsOn: null }), false);
+});
+
+test('a closed correction leaves the rental list but its document is still looked for', () => {
+  const closed = notice({
+    pdfStatus: 'correction_pending',
+    endsOn: '2026-12-11',
+    checkedAt: '2026-12-12T01:00:00.000Z',
+  });
+  assert.equal(isHousingDetailTarget(closed, null, now), true);
+  assert.equal(isRentalListTarget(closed, null, now), false);
+  assert.equal(isRentalListTarget({ ...closed, checkedAt: undefined }, null, now), true);
+});

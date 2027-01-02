@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { ApplicationStatus } from '../model/applicationStatus.ts';
+import { housingApplicationStatus } from './housingApplicationPeriod.ts';
 import { isRollingNotice, NoticeState, noticeState } from './noticeState.ts';
 
 const now = Date.parse('2026-12-24T12:00:00+09:00');
@@ -35,6 +37,31 @@ test('a cancelled or correcting notice says so before anything about its period'
     { detail: detail({ closesAt: '2026-12-01' }), loadFailed: true },
   );
   assert.equal(correcting, NoticeState.CORRECTING);
+});
+
+const correcting = { pdfStatus: 'correction_pending', endsOn: '2026-12-23' };
+
+test('a checked correction whose saved deadline has passed is closed', () => {
+  const checked = { ...correcting, checkedAt: '2026-12-24T01:00:00.000Z' };
+  assert.equal(state(checked), NoticeState.CLOSED);
+  assert.equal(state({ ...checked, endsOn: '2026-12-24' }), NoticeState.CORRECTING);
+  assert.equal(state({ ...checked, endsOn: null }), NoticeState.CORRECTING);
+});
+
+test('a correction too old to be read is closed once its saved deadline has passed', () => {
+  const old = { ...correcting, announceDate: '2026-09-07' };
+  assert.equal(state(old), NoticeState.CLOSED);
+  assert.equal(state({ ...old, endsOn: '2027-11-30' }), NoticeState.CORRECTING);
+});
+
+test('a correction still waiting to be read may have moved the saved deadline', () => {
+  assert.equal(state(correcting), NoticeState.CORRECTING);
+});
+
+test('the application status of a closed correction is closed too', () => {
+  const status = (fields) => housingApplicationStatus(notice(fields), null, now);
+  assert.equal(status({ ...correcting, announceDate: '2026-09-07' }), ApplicationStatus.CLOSED);
+  assert.equal(status(correcting), ApplicationStatus.UNKNOWN);
 });
 
 test('a notice past its deadline is closed even when the detail failed to load', () => {

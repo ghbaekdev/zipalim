@@ -50,6 +50,18 @@ test('merges aliases of one recruitment and keeps the first official url found',
   assert.equal(rows[0].official_url, 'https://x');
 });
 
+test('a closed correction says both that it closed and that it was corrected', () => {
+  const closed = item('a', {
+    pdfStatus: MyhomePdfStatus.CORRECTION_PENDING,
+    documentRevision: 'lh:2',
+    endsOn: '2000-01-01',
+    checkedAt: '2000-01-02T00:00:00.000Z',
+  });
+  const [row] = toSavedNoticeRows([saved('a')], { notices: [closed] }, [], NOW);
+  assert.equal(row.status, ApplicationStatus.CLOSED);
+  assert.equal(row.correction, SavedNoticeCorrection.CORRECTED);
+});
+
 test('cancelled, correcting, unverified and unknown notices', () => {
   const cancelled = toSavedNoticeRows(
     [saved('a')],

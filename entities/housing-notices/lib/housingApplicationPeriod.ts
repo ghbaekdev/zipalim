@@ -1,9 +1,20 @@
+import { DAY_MS } from '../../../shared/lib/calendarDate.ts';
+import { koreanToday } from '../../../shared/lib/koreanToday.ts';
 import { ApplicationStatus } from '../model/applicationStatus.ts';
 import type { HousingFacts } from '../model/housingDetail';
 import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
 import { MyhomePdfStatus } from '../model/myhomeCatalog.ts';
 
 type Facts = Pick<HousingFacts, 'application'>;
+
+/** 마감을 모르는 공고를 접수 중으로 볼 수 있는 공고일 이후 날수 */
+const UNDATED_DAYS = 60;
+
+/** 공고일부터 60일이 지났는지. 날짜끼리 비교하도록 한국 날짜로 자른다. 공고일을 모르면 null */
+export function isOldAnnouncement({ announceDate }: MyhomeCatalogItem, now: number) {
+  if (!announceDate) return null;
+  return Date.parse(koreanToday(now)) - Date.parse(announceDate) > UNDATED_DAYS * DAY_MS;
+}
 
 /** 한국 시각의 날짜나 날짜·시각을 밀리초로 바꾼다. 시각이 없으면 `defaultTime`이다. */
 export function koreanTime(value: string | null | undefined, defaultTime: string) {
@@ -39,11 +50,23 @@ export function housingApplicationPeriod(notice: MyhomeCatalogItem, facts?: Fact
   };
 }
 
+/**
+ * 새 내용을 정리하지 못한 채 저장된 마감일이 지난 정정공고. 아직 읽지 않은 정정본은 마감일을
+ * 미뤘을 수 있어, 한 번 확인했거나 오래돼 더 읽지 않을 때만 마감으로 본다.
+ */
+export function isClosedCorrection(notice: MyhomeCatalogItem, now: number) {
+  if (notice.pdfStatus !== MyhomePdfStatus.CORRECTION_PENDING) return false;
+  const closesAt = koreanTime(notice.endsOn, '23:59:59');
+  if (closesAt === null || now <= closesAt) return false;
+  return Boolean(notice.checkedAt) || isOldAnnouncement(notice, now) !== false;
+}
+
 export function housingApplicationStatus(
   notice: MyhomeCatalogItem,
   facts: Facts | null | undefined,
   now: number,
 ) {
+  if (isClosedCorrection(notice, now)) return ApplicationStatus.CLOSED;
   const { opensAt, closesAt } = housingApplicationPeriod(notice, facts);
   if (closesAt !== null && now > closesAt) return ApplicationStatus.CLOSED;
   if (opensAt !== null && now < opensAt) return ApplicationStatus.UPCOMING;

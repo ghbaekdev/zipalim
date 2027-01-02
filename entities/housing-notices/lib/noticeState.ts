@@ -1,5 +1,3 @@
-import { DAY_MS } from '../../../shared/lib/calendarDate.ts';
-import { koreanToday } from '../../../shared/lib/koreanToday.ts';
 import { ApplicationStatus } from '../model/applicationStatus.ts';
 import type { HousingDetail } from '../model/housingDetail';
 import { HousingSectionId } from '../model/housingDetail.ts';
@@ -8,9 +6,11 @@ import { MyhomePdfStatus } from '../model/myhomeCatalog.ts';
 import {
   housingApplicationDates,
   housingApplicationStatus,
+  isClosedCorrection,
+  isOldAnnouncement,
   lacksDeadline,
 } from './housingApplicationPeriod.ts';
-import { isHousingDetailTarget, UNDATED_DAYS } from './isHousingDetailTarget.ts';
+import { isHousingDetailTarget } from './isHousingDetailTarget.ts';
 
 /** 공고 상세 화면이 어떤 모습이어야 하는지 */
 export const NoticeState = {
@@ -63,9 +63,8 @@ function isLikelyClosed(
   now: number,
 ) {
   const { opensAt, closesAt } = housingApplicationDates(notice, detail?.facts);
-  if (opensAt || closesAt || !notice.announceDate) return false;
-  const age = Date.parse(koreanToday(now)) - Date.parse(notice.announceDate);
-  return age > UNDATED_DAYS * DAY_MS && !isRollingNotice(notice, detail);
+  if (opensAt || closesAt) return false;
+  return isOldAnnouncement(notice, now) === true && !isRollingNotice(notice, detail);
 }
 
 /** 공고문을 찾지 못했거나 자동으로 확인하지 않는 공고. FAILED는 동기화할 때마다 다시 확인한다. */
@@ -83,7 +82,8 @@ export function noticeState({
   now: number;
 }): NoticeState {
   if (notice.pdfStatus === MyhomePdfStatus.CANCELLED) return NoticeState.CANCELLED;
-  if (notice.pdfStatus === MyhomePdfStatus.CORRECTION_PENDING) return NoticeState.CORRECTING;
+  if (notice.pdfStatus === MyhomePdfStatus.CORRECTION_PENDING)
+    return isClosedCorrection(notice, now) ? NoticeState.CLOSED : NoticeState.CORRECTING;
   if (housingApplicationStatus(notice, detail?.facts, now) === ApplicationStatus.CLOSED)
     return NoticeState.CLOSED;
   if (isLikelyClosed(notice, detail, now)) return NoticeState.LIKELY_CLOSED;
