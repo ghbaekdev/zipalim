@@ -61,7 +61,7 @@ Canonical example: `/benefits`
 ### 클라이언트에서 다시 받는 페이지 (새로고침 버튼)
 
 ```
-entities/{domain}/api/load{Domain}.ts     — 외부 API + 파일 캐시
+entities/{domain}/api/get{Domain}.ts      — 외부 API + `'use cache'`
 app/api/{name}/route.ts                   — entity 호출, toErrorResponse로 에러 처리
 features/{domain}/model/use{Domain}.ts    — fetch + reload + loading/error
 views/{domain}/ui/{Domain}View.tsx        — 조합

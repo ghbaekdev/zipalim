@@ -67,7 +67,7 @@ node --env-file=.env.local scripts/load-benefits.mjs
 - 기존 정규화 행은 `youth_relevance`와 `eligibility.youth`만 덮어쓴다.
 - 테스트: `node --test scripts/benefits/*.test.mjs`
 
-외부 API 응답 캐시는 `.cache/`에 쌓인다. 파일을 쓸 수 없는 운영(Vercel)에서는 서버 메모리에만 남는다. 화면의 "API에서 새로 받기" 버튼이나 `?refresh=1`로 갱신한다. 받은 지 1시간이 지나지 않았으면 저장한 목록을 그대로 쓴다.
+보조금24 원본 목록(`/benefits/raw`)은 `getNewlywedServices`가 한 시간 단위로 캐시한다. 화면의 "다시 불러오기"는 캐시된 목록을 다시 받는다. 바로 새로 받으려면 `gov24-services` 태그를 비운다. 상세는 이 목록에 있는 ID만 조회한다.
 
 ## 마이홈 주택 공고 동기화
 

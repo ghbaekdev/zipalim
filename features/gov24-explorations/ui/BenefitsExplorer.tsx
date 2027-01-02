@@ -28,10 +28,7 @@ import { useGov24Request } from '../model/useGov24Request';
 const LIST_URL = '/api/gov24/newlywed';
 
 export default function BenefitsExplorer() {
-  const { data, error, loading, retry } = useGov24Request<NewlywedServicesResult>(
-    LIST_URL,
-    `${LIST_URL}?refresh=1`,
-  );
+  const { data, error, loading, retry } = useGov24Request<NewlywedServicesResult>(LIST_URL);
   const [keywordOverrides, setKeywordOverrides] = useState<Record<string, boolean>>({});
   const [orgType, setOrgType] = useState('');
   const [query, setQuery] = useState('');
@@ -69,7 +66,7 @@ export default function BenefitsExplorer() {
               aria-hidden="true"
               className={loading ? 'motion-safe:animate-spin' : undefined}
             />
-            {loading ? (data ? '목록 갱신 중…' : '목록 불러오는 중…') : 'API에서 새로 받기'}
+            {loading ? (data ? '목록 갱신 중…' : '목록 불러오는 중…') : '다시 불러오기'}
           </Button>
         </PageHeading>
 

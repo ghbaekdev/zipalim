@@ -6,7 +6,7 @@ type RequestState<T> = {
   loading: boolean;
 };
 
-export function useGov24Request<T>(url: string, refreshUrl = url) {
+export function useGov24Request<T>(url: string) {
   const [state, setState] = useState<RequestState<T>>({ data: null, error: null, loading: true });
   const [attempt, setAttempt] = useState(0);
 
@@ -20,7 +20,7 @@ export function useGov24Request<T>(url: string, refreshUrl = url) {
 
     async function load() {
       try {
-        const response = await fetch(attempt > 0 ? refreshUrl : url, { signal: controller.signal });
+        const response = await fetch(url, { signal: controller.signal });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || '요청을 완료하지 못했어요.');
         if (!controller.signal.aborted) setState({ data: result, error: null, loading: false });
@@ -37,7 +37,7 @@ export function useGov24Request<T>(url: string, refreshUrl = url) {
 
     void load();
     return () => controller.abort();
-  }, [attempt, refreshUrl, url]);
+  }, [attempt, url]);
 
   return { ...state, retry };
 }
