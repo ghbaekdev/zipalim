@@ -2,7 +2,13 @@ import type { HouseholdProfile } from '@/entities/household-profiles/model/types
 
 import Button from '@/shared/ui/Button';
 
-import { conditionGroupsFor, type ConditionPatch, conditionSteps } from '../lib/conditionDraft';
+import {
+  conditionGroupsFor,
+  type ConditionPatch,
+  ConditionStep,
+  conditionSteps,
+} from '../lib/conditionDraft';
+import { householdSizeNote } from '../lib/householdSizeNote';
 import ConditionAnswers from './ConditionAnswers';
 
 type Props = {
@@ -16,6 +22,7 @@ type Props = {
 
 export default function ConditionReview({ profile, patch, excluded, hasApplied, onEdit }: Props) {
   const available = conditionSteps(profile);
+  const sizeNote = householdSizeNote(profile.marriage_status, profile.household_size);
   return (
     <>
       {conditionGroupsFor(profile).map(({ title, steps }) => (
@@ -40,6 +47,9 @@ export default function ConditionReview({ profile, patch, excluded, hasApplied, 
             highlightChanges
             emptyLabel="입력한 조건 없음"
           />
+          {sizeNote && steps.some((step) => step === ConditionStep.HOUSEHOLD) && (
+            <p className="text-hub-warning pb-2 text-sm leading-relaxed">{sizeNote}</p>
+          )}
         </section>
       ))}
       <ExcludedConditions labels={excluded} />

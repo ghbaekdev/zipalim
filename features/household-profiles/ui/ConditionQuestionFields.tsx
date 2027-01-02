@@ -11,6 +11,7 @@ import Label from '@/shared/ui/Label';
 import Reveal from '@/shared/ui/Reveal';
 
 import { ConditionStep } from '../lib/conditionDraft';
+import { householdSizeNote, readHouseholdSize } from '../lib/householdSizeNote';
 import { MarriageStatusChoice } from '../lib/parseHouseholdProfile';
 import DesiredRegionFields from './DesiredRegionFields';
 import HousingConditionFields from './HousingConditionFields';
@@ -31,7 +32,10 @@ export default function ConditionQuestionFields({ profile, questions }: Props) {
   const [marriageStatus, setMarriageStatus] = useState<MarriageStatus | ''>(
     profile?.marriage_status ?? '',
   );
+  /** 칸을 벗어난 뒤의 가구원 수. 고치는 동안은 null이라 안내를 보여주지 않는다. */
+  const [householdSize, setHouseholdSize] = useState(profile?.household_size ?? null);
   const partnered = hasPartner(marriageStatus || null);
+  const sizeNote = householdSizeNote(marriageStatus || null, householdSize);
 
   const marriageDate = (
     <Label className="grid gap-2 text-[0.9375rem] font-semibold">
@@ -84,8 +88,18 @@ export default function ConditionQuestionFields({ profile, questions }: Props) {
               pattern="[0-9]*"
               placeholder="예: 2"
               defaultValue={profile?.household_size ?? ''}
+              aria-describedby="household-size-note"
+              onChange={() => setHouseholdSize(null)}
+              onBlur={(event) => setHouseholdSize(readHouseholdSize(event.target.value))}
             />
           </Label>
+          <p
+            id="household-size-note"
+            role="status"
+            className="text-hub-warning mt-2 text-sm leading-relaxed empty:hidden"
+          >
+            {sizeNote}
+          </p>
         </div>
       )}
       {questions.includes(ConditionStep.RESIDENCE) && (
