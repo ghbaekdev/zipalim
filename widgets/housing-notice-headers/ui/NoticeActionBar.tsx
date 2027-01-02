@@ -11,7 +11,7 @@ type Props = {
 };
 
 /**
- * 좁은 화면의 공고 상세에서 하단 탭 바로 위에 붙는 저장·공유·원문.
+ * 좁은 화면의 공고 상세에서 하단 탭 대신 붙는 저장·공유·원문.
  * 막대가 가리는 높이는 main의 data-action-bar를 보고 globals.css가 더한다.
  */
 export default function NoticeActionBar({ controls, original, action }: Props) {
@@ -19,8 +19,7 @@ export default function NoticeActionBar({ controls, original, action }: Props) {
     <div
       role="group"
       aria-label="공고 동작"
-      // 탭의 둥근 모서리 뒤까지 흰 면이 이어지게 1.25rem 겹친다.
-      className="border-hub-line [&_[data-slot=button]]:bg-hub-filter-surface [&_a]:bg-hub-filter-surface fixed inset-x-0 bottom-[calc(var(--hub-bottom-nav)-1.25rem)] z-20 flex gap-2 border-t bg-white px-4 pt-2.5 pb-7.5 sm:hidden"
+      className="border-hub-line [&_[data-slot=button]]:bg-hub-filter-surface [&_a]:bg-hub-filter-surface fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t bg-white px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] sm:hidden"
     >
       <div className="flex gap-2 [&_a]:size-13 [&_button]:size-13">{controls}</div>
       {action}

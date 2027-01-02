@@ -35,7 +35,7 @@ const accountClass = `${linkClass} ${iconClass}`;
 
 const loginClass = `${baseClass} ${iconClass} max-sm:text-hub-muted sm:bg-hub-filter-blue-surface sm:text-hub-blue-ink sm:hover:bg-hub-filter-blue-hover font-bold sm:px-4`;
 
-/** 좁은 화면에서는 로고 줄만 위에 남고 메뉴는 화면 아래 탭으로 붙는다. 탭 높이는 globals.css의 --hub-tab-bar와 맞춘다. */
+/** 좁은 화면에서는 로고 줄만 위에 남고 메뉴는 화면 아래 탭으로 붙는다. 공고 상세에서는 탭 대신 NoticeActionBar가 붙는다. 탭 높이는 globals.css의 --hub-tab-bar와 맞춘다. */
 export default function SiteNavigation() {
   return (
     <header className="border-hub-line text-hub-ink max-sm:bg-hub-canvas border-b bg-white max-sm:border-transparent">
@@ -45,7 +45,7 @@ export default function SiteNavigation() {
         </Link>
         <nav
           aria-label="공통 내비게이션"
-          className="flex gap-1 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:grid max-sm:grid-cols-5 max-sm:gap-0 max-sm:rounded-t-[1.25rem] max-sm:bg-white max-sm:pb-[env(safe-area-inset-bottom)] max-sm:shadow-[0_-1px_0_var(--color-hub-line)]"
+          className="max-sm:action-bar:hidden flex gap-1 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:grid max-sm:grid-cols-5 max-sm:gap-0 max-sm:rounded-t-[1.25rem] max-sm:bg-white max-sm:pb-[env(safe-area-inset-bottom)] max-sm:shadow-[0_-1px_0_var(--color-hub-line)]"
         >
           {links.map(({ href, label, shortLabel, Icon }) => {
             const content = (

@@ -36,6 +36,8 @@
  */
 @custom-variant map-screen (body:has([data-map-screen]:not([style*='display: none'])) &);
 @custom-variant own-screen (body:has(:is([data-app-screen], [data-map-screen]):not([style*='display: none'])) &);
+/* 좁은 화면의 공고 상세. 저장·공유·원문 막대(NoticeActionBar)가 공통 탭을 대신한다. */
+@custom-variant action-bar (body:has([data-action-bar]:not([style*='display: none'])) &);
 /* 노트북처럼 세로가 짧은 화면. 한 화면에 다 담기도록 여백을 줄일 때 쓴다. */
 @custom-variant short (@media (max-height: 760px));
 
@@ -46,14 +48,13 @@
 
 @media (width < 40rem) {
   :root:not(:has(:is([data-app-screen], [data-map-screen]):not([style*='display: none']))) {
-    --hub-bottom-nav: calc(3.625rem + 1px + env(safe-area-inset-bottom));
-    --hub-tab-bar: var(--hub-bottom-nav);
+    --hub-tab-bar: calc(3.625rem + 1px + env(safe-area-inset-bottom));
     scroll-padding-bottom: var(--hub-tab-bar);
   }
 
-  /* 공고 상세(data-action-bar)는 탭 위에 저장·공유·원문 막대(NoticeActionBar)가 하나 더 붙는다. */
+  /* 공고 상세(data-action-bar)는 탭 대신 저장·공유·원문 막대(NoticeActionBar)가 붙는다. */
   :root:has([data-action-bar]:not([style*='display: none'])) {
-    --hub-tab-bar: calc(var(--hub-bottom-nav) + 4.5rem);
+    --hub-tab-bar: calc(4.5rem + 1px + env(safe-area-inset-bottom));
   }
 }
 

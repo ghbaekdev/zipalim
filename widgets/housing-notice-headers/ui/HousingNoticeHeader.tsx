@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 
+import { cn } from '@/shared/lib/cn';
 import Badge from '@/shared/ui/Badge';
 import Button from '@/shared/ui/Button';
 
@@ -68,12 +69,18 @@ export default function HousingNoticeHeader({
           </>
         )}
       </dl>
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-sm sm:mt-5 max-sm:[&>a]:grow max-sm:[&>a]:px-3 max-sm:[&>a]:whitespace-nowrap">
+      <div
+        className={cn(
+          'mt-4 flex flex-wrap items-center gap-2 text-sm sm:mt-5 max-sm:[&>a]:grow max-sm:[&>a]:px-3 max-sm:[&>a]:whitespace-nowrap',
+          !mapLink && !calendarLink && 'max-sm:hidden',
+        )}
+      >
+        {/* 좁은 화면에서는 하단 막대에 같은 버튼이 있다. */}
         {official && (
           <Button
             asChild
             variant="primary"
-            className="inline-flex min-h-13 items-center justify-center rounded-[0.875rem] px-7 max-sm:basis-full"
+            className="inline-flex min-h-13 items-center justify-center rounded-[0.875rem] px-7 max-sm:hidden"
           >
             <a href={official.url} target="_blank" rel="noreferrer">
               {official.label}
