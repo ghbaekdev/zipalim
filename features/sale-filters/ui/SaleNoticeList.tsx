@@ -4,7 +4,6 @@ import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-import { formatManwon } from '@/entities/sale-notices/lib/formatSale';
 import { saleItemKey } from '@/entities/sale-notices/lib/saleSaveKey';
 import { SaleStatus } from '@/entities/sale-notices/model/types';
 import type { SaleListItem } from '@/entities/sale-notices/model/types';
@@ -12,7 +11,6 @@ import type { SaleListItem } from '@/entities/sale-notices/model/types';
 import { AdPlacement, LIST_AD_AFTER, LIST_AD_MIN_RESULTS } from '@/shared/lib/adPlacements';
 import { cn } from '@/shared/lib/cn';
 import AdSlot from '@/shared/ui/AdSlot';
-import Badge from '@/shared/ui/Badge';
 import Button from '@/shared/ui/Button';
 import FilterResetButton from '@/shared/ui/FilterResetButton';
 import SearchForm from '@/shared/ui/SearchForm';
@@ -29,6 +27,7 @@ import {
   saleStatuses,
 } from '../lib/saleSearchParams';
 import type { SaleViewKey } from '../lib/saleSearchParams';
+import SaleNoticeOverview from './SaleNoticeOverview';
 
 type Props = { sales: SaleListItem[] };
 
@@ -78,7 +77,7 @@ export default function SaleNoticeList({ sales }: Props) {
         prefetch={false}
         className="grid min-w-0 items-start gap-2 py-4 focus-visible:-outline-offset-2 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-x-5"
       >
-        <SaleOverview sale={sale} />
+        <SaleNoticeOverview sale={sale} />
       </Link>
     </li>
   ));
@@ -174,54 +173,5 @@ export default function SaleNoticeList({ sales }: Props) {
         <ul className="hub-results empty:hidden">{rows.slice(adIndex)}</ul>
       </SectionCard>
     </div>
-  );
-}
-
-type SaleOverviewProps = { sale: SaleListItem };
-
-function SaleOverview({ sale }: SaleOverviewProps) {
-  return (
-    <>
-      <div className="grid min-w-0 gap-1">
-        <h3 className="hub-result-title">
-          {sale.title}
-          {sale.isNew && (
-            <Badge tone="new" className="relative -top-px ml-1.5 inline-block align-middle">
-              NEW
-            </Badge>
-          )}
-        </h3>
-        <p className="text-hub-subtle text-sm tabular-nums">
-          {[
-            sale.kind,
-            sale.location,
-            sale.totalUnits !== null && `${sale.totalUnits.toLocaleString('ko-KR')}세대`,
-            sale.minPriceManwon !== null && `${formatManwon(sale.minPriceManwon)}~`,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-        {sale.newlywed && <p className="text-sm tabular-nums">{sale.newlywed}</p>}
-        {sale.marks.length > 0 && (
-          <p className="mt-1 flex flex-wrap gap-1.5">
-            {sale.marks.map((mark) => (
-              <Badge key={mark} tone="blue">
-                {mark}
-              </Badge>
-            ))}
-          </p>
-        )}
-      </div>
-      <div className="text-hub-muted flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm tabular-nums lg:self-center">
-        <span className="flex lg:w-full">
-          <Badge tone={sale.status === SaleStatus.OPEN && !sale.nextOpening ? 'blue' : 'neutral'}>
-            {sale.nextOpening ?? sale.status}
-          </Badge>
-        </span>
-        {sale.schedule.map((text) => (
-          <span key={text}>{text}</span>
-        ))}
-      </div>
-    </>
   );
 }

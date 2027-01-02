@@ -7,7 +7,8 @@ import PageHeading from './PageHeading';
 
 type Props = {
   title: string;
-  label: string;
+  /** 불러오는 중이라는 안내. 본문을 이미 보여주고 있으면 넣지 않는다. */
+  label?: string;
   description?: string;
   /** 실제 화면의 본문 폭. container: hub-container, reading: hub-reading */
   width?: 'container' | 'reading';
@@ -27,7 +28,7 @@ export default function PageLoading({
   children,
 }: Props) {
   return (
-    <main className="hub-page" aria-busy="true">
+    <main className="hub-page" aria-busy={label ? true : undefined}>
       <div
         className={cn(width === 'reading' ? 'hub-reading' : 'hub-container', 'hub-page-content')}
       >
@@ -35,7 +36,7 @@ export default function PageLoading({
           {aside}
         </PageHeading>
         {children ?? <LoadingSkeleton label={label} />}
-        {children && (
+        {children && label && (
           <p role="status" className="sr-only">
             {label}
           </p>

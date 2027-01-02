@@ -9,13 +9,10 @@ import { type ReactNode, useState } from 'react';
 import { ConditionsOrigin } from '@/features/household-profiles/lib/conditionsOrigin';
 import ConditionsInvite from '@/features/household-profiles/ui/ConditionsInvite';
 
-import { formatHousingLocations } from '@/entities/housing-notices/lib/formatHousingLocations';
 import { housingKindGroup } from '@/entities/housing-notices/lib/housingKindGroup';
-import { ApplicationStatus } from '@/entities/housing-notices/model/applicationStatus';
 import { HousingTarget } from '@/entities/housing-notices/model/housingDetail';
 import { AssessmentStatus } from '@/entities/housing-notices/model/housingNotice';
 import type { HousingNoticeSummary } from '@/entities/housing-notices/model/housingNotice';
-import { MyhomeKind } from '@/entities/housing-notices/model/types';
 
 import { AdPlacement, LIST_AD_AFTER, LIST_AD_MIN_RESULTS } from '@/shared/lib/adPlacements';
 import { cn } from '@/shared/lib/cn';
@@ -40,6 +37,7 @@ import {
   rentalTenures,
 } from '../lib/housingSearchParams';
 import type { HousingViewKey } from '../lib/housingSearchParams';
+import HousingNoticeOverview from './HousingNoticeOverview';
 import RegionFilter from './RegionFilter';
 
 type Props = {
@@ -50,9 +48,6 @@ type Props = {
   /** 공고 slug별로 줄 끝에 붙일 동작(저장 버튼 등). 없으면 자리를 두지 않는다. */
   actions?: Record<string, ReactNode>;
 };
-
-const koreanDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
-const formatDate = (value: number) => koreanDate.format(value).replaceAll('-', '. ');
 
 /** '내 조건에 맞는 공고만' 한 줄: 필터 칩과 같은 면, 켜지면 연파랑 */
 const CONDITION_ROW =
@@ -135,7 +130,7 @@ export default function HousingNoticeList({
         prefetch={false}
         className="grid min-w-0 items-start gap-2 py-4 focus-visible:-outline-offset-2 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-x-5"
       >
-        <NoticeOverview notice={notice} />
+        <HousingNoticeOverview notice={notice} />
         {useMyConditions && <NoticeAssessment notice={notice} />}
       </Link>
       {actions && <div className="pl-1 max-lg:mt-1 max-sm:-mr-3">{actions[notice.slug]}</div>}
@@ -326,52 +321,6 @@ export default function HousingNoticeList({
 }
 
 type NoticeProps = { notice: HousingNoticeSummary };
-
-function NoticeOverview({ notice }: NoticeProps) {
-  const { summary: location } = formatHousingLocations(notice.regions);
-  const period = [
-    notice.opensAt !== null && `${formatDate(notice.opensAt)} 시작`,
-    notice.closesAt !== null && `${formatDate(notice.closesAt)} 마감`,
-  ].filter(Boolean);
-  return (
-    <>
-      <div className="grid min-w-0 gap-1">
-        <h3 className="hub-result-title">
-          {notice.title}
-          {notice.isNew && <NewBadge />}
-        </h3>
-        <p className="text-hub-subtle text-sm">
-          {[
-            notice.supplier,
-            location,
-            notice.supplyType || (notice.kind === MyhomeKind.RENT ? '공공임대' : '공공분양'),
-            notice.tenure,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      </div>
-      <div className="text-hub-muted flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm tabular-nums lg:col-start-2 lg:row-span-2 lg:grid lg:justify-items-start lg:self-center">
-        <Badge tone={notice.applicationStatus === ApplicationStatus.OPEN ? 'blue' : 'neutral'}>
-          {notice.applicationStatus}
-        </Badge>
-        {period.length ? (
-          <span>{period.join(' · ')}</span>
-        ) : (
-          notice.announceDate && <span>공고일 {notice.announceDate.replaceAll('-', '. ')}</span>
-        )}
-      </div>
-    </>
-  );
-}
-
-function NewBadge() {
-  return (
-    <Badge tone="new" className="relative -top-px ml-1.5 inline-block align-middle">
-      NEW
-    </Badge>
-  );
-}
 
 function NoticeAssessment({ notice: { assessment } }: NoticeProps) {
   if (!assessment) return null;

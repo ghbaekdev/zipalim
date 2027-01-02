@@ -3,14 +3,17 @@ import Skeleton from '@/shared/ui/Skeleton';
 type Props = {
   /** 없으면 문장을 불러오는 중이다 */
   title?: string;
+  /** 미리 만든 문장. 본문이 스트리밍되면 HTML에 둘 다 남으므로 h1은 본문에만 쓴다. */
+  preview?: boolean;
 };
 
 /** 첫 화면 맨 위에서 지금 상황을 한 문장으로 말한다. */
-export default function HomeHeadline({ title }: Props) {
+export default function HomeHeadline({ title, preview }: Props) {
+  const Title = preview ? 'p' : 'h1';
   return (
     <header className="grid gap-1.5 px-1 pt-1 pb-2 sm:gap-2 sm:pb-3">
       {title ? (
-        <h1 className="hub-page-heading">{title}</h1>
+        <Title className="hub-page-heading">{title}</Title>
       ) : (
         <>
           {/* 본문이 스트리밍되면 HTML에 둘 다 남으므로 h1은 문장에만 쓴다. */}

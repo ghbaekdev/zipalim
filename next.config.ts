@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   // Vercel에서 요청 사이에 남지 않는 기본 메모리 캐시를 대신한다 (docs/state-management.md)
   cacheHandlers: { default: require.resolve('./cache-handlers/memory.mjs') },
+  cacheLife: {
+    // 목록 화면의 첫 HTML에 넣는 공고. 접수 상태가 날짜에 따라 바뀌므로 짧게 둔다.
+    listPreview: { stale: 300, revalidate: 600, expire: 3600 },
+  },
   // useMemo/useCallback 대신 컴파일러가 메모이제이션한다 (docs/conventions.md)
   reactCompiler: true,
   partialPrefetching: true,

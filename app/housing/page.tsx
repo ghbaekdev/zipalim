@@ -1,7 +1,11 @@
+import { cacheLife } from 'next/cache';
 import { Suspense } from 'react';
 
 import HousingNoticesLoading from '@/views/housing-notices/ui/HousingNoticesLoading';
 import HousingNoticesView from '@/views/housing-notices/ui/HousingNoticesView';
+
+import { filterHousingNotices } from '@/features/housing-filters/lib/filterHousingNotices';
+import { HousingSort } from '@/features/housing-filters/lib/housingSearchParams';
 
 import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
 import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/getViewerHouseholdProfile';
@@ -13,6 +17,7 @@ import { toCurrentSavedSlugs } from '@/entities/housing-notices/lib/toCurrentSav
 import { getSavedHousingNotices } from '@/entities/saved-housing-notices/api/getSavedHousingNotices';
 
 import { koreanToday } from '@/shared/lib/koreanToday';
+import { LIST_PREVIEW_ROWS } from '@/shared/lib/listPreview';
 
 import { requestTime } from '../_lib/requestTime';
 import { pageMetadata } from '../_lib/seo';
@@ -23,12 +28,43 @@ export const metadata = pageMetadata(
   '청년과 신혼부부가 신청할 수 있는 전국 공공임대 공고와 모집 일정을 확인하세요.',
 );
 
-export default function Page() {
+export default async function Page() {
   return (
-    <Suspense fallback={<HousingNoticesLoading />}>
+    <Suspense fallback={<HousingNoticesLoading preview={await previewNotices()} />}>
       <HousingNotices />
     </Suspense>
   );
+}
+
+/** 필터를 고르지 않은 목록의 앞부분. 미리 렌더링한 화면에 들어가며, 못 불러와도 빌드는 이어 간다. */
+async function previewNotices() {
+  'use cache';
+  cacheLife('listPreview');
+  try {
+    const [catalog, details] = await Promise.all([
+      getMyhomeCatalog(),
+      getHousingDetails().catch(() => []),
+    ]);
+    if (!catalog) return null;
+    const { visible } = filterHousingNotices(
+      listRentalNotices(catalog.notices, details, Date.now()).map(({ summary }) => summary),
+      {
+        query: '',
+        regions: [],
+        type: '',
+        tenure: '',
+        target: '',
+        status: '',
+        sort: HousingSort.LATEST,
+        hideIneligible: false,
+      },
+    );
+    return visible.length
+      ? { notices: visible.slice(0, LIST_PREVIEW_ROWS), total: visible.length }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 async function HousingNotices() {

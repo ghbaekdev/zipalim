@@ -81,6 +81,7 @@ app/{route}/page.tsx                      — 같은 컴포넌트를 Suspense fa
 ```
 
 - 제목·설명·탭처럼 고정된 글자는 스켈레톤 대신 그대로 그린다. 설명 문구는 View 파일에서 상수로 export해 함께 쓴다.
+- 검색에 내는 목록(홈·주택 공고·분양·지원 혜택)은 fallback에 필터하지 않은 목록의 앞부분(`LIST_PREVIEW_ROWS`줄)을 넣어 첫 HTML에 내용이 있게 한다. 불러오지 못했을 때만 스켈레톤을 그린다. 줄 모양은 본문과 같은 `*Overview` 컴포넌트를 쓴다. 주소에 필터가 있으면 `ListPreviewSwitch`가 그리기 전에 스켈레톤으로 바꾼다. 홈은 저장한 공고나 내 조건이 있던 브라우저를 `HomeMemory`(localStorage, 내용은 적지 않음)로 알아보고 같은 방법으로 바꾼다.
 - 공용 조각: `shared/ui/Skeleton`(막대), `LoadingSkeleton`(목록·카탈로그 행), `PageLoading`(제목 + 본문)
 - `loading.tsx`는 하위 경로까지 감싼다. 하위 경로의 모양이 다르면 route group으로 나눈다(예: `app/my-page/(overview)/loading.tsx`).
 - 공고 상세(`/housing/[slug]`, `/housing/sales/[id]`)는 검색 로봇이 받는 첫 HTML에 본문이 있어야 하므로 로딩 화면을 두지 않고 `export const instant = false`로 기다린다. 상위인 `app/housing`에도 `loading.tsx`를 두지 않고, 목록의 로딩은 `page.tsx`의 Suspense fallback으로만 보여준다.

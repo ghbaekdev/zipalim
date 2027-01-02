@@ -17,6 +17,8 @@ const allowed = {
   sort: (value: string) => value === SaleSort.DEADLINE,
 };
 export type SaleViewKey = keyof typeof allowed;
+/** 목록의 내용이나 순서를 바꾸는 주소 값 */
+export const saleViewKeys = ['q', ...Object.keys(allowed)];
 
 /** 분양 목록 화면의 상태로 쓰는 값만 남긴다. 모르는 키와 값은 버린다. */
 export function saleSearchParams(source: { get: (key: string) => string | null }) {

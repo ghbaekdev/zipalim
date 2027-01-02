@@ -41,6 +41,8 @@ const allowed = {
   conditions: (value: string) => value === CONDITIONS_ON,
 };
 export type HousingViewKey = keyof typeof allowed | 'region';
+/** 목록의 내용이나 순서를 바꾸는 주소 값 */
+export const housingViewKeys = ['q', 'region', ...Object.keys(allowed)];
 
 /** 목록 화면의 상태로 쓰는 값만 남긴다. 모르는 키와 값은 버린다. */
 export function housingSearchParams(source: { get: (key: string) => string | null }) {

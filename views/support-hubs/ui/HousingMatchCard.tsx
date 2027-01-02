@@ -6,9 +6,16 @@ import {
   housingConditionPath,
 } from '@/features/housing-filters/lib/housingSearchParams';
 
+import { STORED_VALUE } from '@/shared/lib/storedValue';
+import Skeleton from '@/shared/ui/Skeleton';
+
+import ConditionChipList from './ConditionChipList';
+
 type Props = {
   /** 저장한 조건을 줄인 칩. 조건이 없으면 넘기지 않는다. */
   conditions?: string[];
+  /** 조건이 있던 사람에게 조건을 읽는 동안 보여준다. 칩 자리는 지난번 높이만큼 비운다. */
+  loading?: boolean;
 };
 
 const cardClass =
@@ -20,8 +27,8 @@ const secondaryClass =
   'text-hub-muted hover:text-hub-ink inline-flex min-h-11 items-center justify-center text-[0.9375rem] font-medium';
 
 /** 홈 첫 카드. 조건이 없으면 입력을 권하고, 있으면 저장한 조건을 요약해 맞춤 공고로 보낸다. */
-export default function HousingMatchCard({ conditions }: Props) {
-  if (conditions) {
+export default function HousingMatchCard({ conditions, loading }: Props) {
+  if (conditions || loading) {
     return (
       <section aria-labelledby="hub-housing-match" className={cardClass}>
         <div className="grid min-w-0 gap-3">
@@ -31,18 +38,12 @@ export default function HousingMatchCard({ conditions }: Props) {
           >
             내 조건
           </h2>
-          {conditions.length > 0 && (
-            <ul aria-label="저장한 조건" className="flex flex-wrap gap-1.5">
-              {conditions.map((condition) => (
-                <li
-                  key={condition}
-                  className="bg-hub-canvas text-hub-muted rounded-lg px-2.5 py-1.5 text-[0.8125rem] font-medium"
-                >
-                  {condition}
-                </li>
-              ))}
-            </ul>
+          {loading && (
+            <div aria-hidden="true" style={{ height: `var(${STORED_VALUE})` }}>
+              <Skeleton className="bg-hub-canvas h-full w-64 max-w-full rounded-lg" />
+            </div>
           )}
+          {conditions && conditions.length > 0 && <ConditionChipList conditions={conditions} />}
         </div>
         <div className={actionsClass}>
           <Link
