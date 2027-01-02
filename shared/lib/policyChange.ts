@@ -4,7 +4,7 @@
  */
 export const policyChange = {
   /** 알림을 배포하는 날 */
-  announcedOn: '2027-01-04',
+  announcedOn: '2027-01-02',
   effectiveOn: '2027-02-03',
   changes: [
     '로그인하지 않고 저장한 공고의 번호와 저장한 시각을 이용자 브라우저의 쿠키에 90일 동안 담습니다.',
