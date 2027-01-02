@@ -27,6 +27,23 @@ const nextConfig: NextConfig = {
     // 서비스 워커를 고치면 다음 방문부터 바로 새 파일을 쓰게 한다.
     return [
       {
+        source: '/:path*',
+        headers: [
+          // 다른 사이트가 이 사이트의 화면을 끼워 넣어 누르게 속이지 못하게 한다.
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+      // 여기 값이 route handler가 정한 값을 덮으므로, 더 엄격한 값을 스스로 정하는 주소는 뺀다.
+      {
+        source: '/((?!api/).*)',
+        headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'self'" }],
+      },
+      {
+        source: '/((?!auth/|my-page/withdrawal/).*)',
+        headers: [{ key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }],
+      },
+      {
         source: '/sw.js',
         headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }],
       },
