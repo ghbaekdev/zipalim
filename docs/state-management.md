@@ -20,7 +20,7 @@
 - 데이터를 게시한 곳에서 태그를 비운다. 앱 안(route handler)에서는 `revalidateTag(tag, { expire: 0 })`, 적재 스크립트에서는 `scripts/revalidate-cache.mjs`가 `POST /api/revalidate`를 호출한다.
 - 게시할 때마다 태그를 비우므로 공개 데이터는 `cacheLife('days')`로 둔다. 짧게 두면 바뀌지 않은 데이터를 Supabase에서 다시 받아 전송량만 늘어난다.
 - `'use cache'`는 `cache-handlers/memory.mjs`(서버 메모리, 최대 10분), `'use cache: remote'`는 Vercel Runtime Cache에 담긴다. Vercel에서는 Next.js 기본 메모리 캐시가 요청 사이에 남지 않아 요청마다 Supabase를 다시 읽었고, 2026-12에 무료 전송량 5GB를 넘겼다.
-- Runtime Cache는 읽은 양(8KB 단위)만큼 요금이 나오므로 `'use cache: remote'`만 쓰지 않고 메모리 캐시를 앞에 둔다. 한 항목은 2MB를 넘을 수 없다.
+- Runtime Cache는 읽은 양(8KB 단위)만큼 요금이 나오므로 `'use cache: remote'`만 쓰지 않고 메모리 캐시를 앞에 둔다. 한 항목은 2MB를 넘을 수 없다. 넘으면 오류 없이 저장만 거절되고(로그의 `Failed to set … 413`) 매번 Supabase를 다시 읽으므로, 공고별 위치(`getHousingLocations`)는 20건씩 나눠 담는다.
 - `revalidateTag(tag, 'max')`는 쓰지 않는다. 이전 값을 한 번 더 주는데, 메모리 캐시가 그 값을 다시 10분 담는다.
 - 태그를 비워도 다른 서버의 메모리에는 이전 값이 최대 10분 남는다.
 - 목록 화면(홈·주택 공고·분양·지도·캘린더)은 `await requestTime()` 다음에 캐시한 데이터를 읽는다. `Promise.all`로 함께 읽으면 미리 렌더링할 때 읽은 값이 페이지 캐시에 들어가고, 그때 이전 값을 읽었으면 다음에 태그를 비우거나 하루가 지날 때까지 남는다.
