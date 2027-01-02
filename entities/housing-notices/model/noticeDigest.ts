@@ -1,3 +1,5 @@
+import type { NoticePrice } from '../lib/noticePrices';
+
 /** 남은 날 배지. '특별공급 마감 D-3'에서 label은 '특별공급 마감', text는 'D-3' */
 export type NoticeCountdown = {
   text: string;
@@ -10,6 +12,8 @@ export type NoticeCountdown = {
 export type NoticeDigest = {
   /** '보증금 5,000만원부터 · 월 25만원부터'. 모르면 null */
   price: string | null;
+  /** 카드에 나눠 적는 금액. 만원 아래는 버린다. 모르면 비운다. */
+  prices: NoticePrice[];
   countdown: NoticeCountdown | null;
   /** 상세 머리의 신청 기간. '2027.01.11(월) 10:00 ~ 01.13(수) 17:00' */
   period: string;

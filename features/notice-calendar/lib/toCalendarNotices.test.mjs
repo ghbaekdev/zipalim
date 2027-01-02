@@ -191,13 +191,13 @@ test('임대 지역이 여러 곳이면 첫 지역과 나머지 개수만 쓴다
   assert.equal(n.regions.length, 3);
 });
 
-test('청약홈 분양은 applyhome 키, 접수 기간, SaleKind를 갖는다', () => {
+test('청약홈 분양은 applyhome 키, 접수 기간, 분양 유형을 갖는다', () => {
   const [n] = toCalendarNotices(input({ sales: [applyhome] }));
   assert.equal(n.key, 'applyhome-100');
   assert.equal(n.href, '/housing/sales/100');
   assert.equal(n.kind, '분양');
   assert.equal(n.title, '트리븐 가흥');
-  assert.equal(n.typeLabel, '민영');
+  assert.equal(n.typeLabel, '민영분양');
   assert.equal(n.location, '경북 영주시 가흥동');
   assert.deepEqual(n.regions, ['경상북도|영주시']);
   assert.equal(n.opensOn, '2026-12-14');
@@ -366,7 +366,7 @@ test('정리하지 않은 청약홈 공고도 남은 날과 분양가를 적는�
   };
   const [notice] = toCalendarNotices(input({ sales: [sale] }));
   assert.deepEqual(notice.countdown, { text: 'D-1', urgent: true });
-  assert.equal(notice.price, '분양가 4억원부터');
+  assert.deepEqual(notice.prices, [{ label: '분양가', amount: '4억원부터' }]);
 });
 
 test('마감 시각이 지난 공고는 마감일이 오늘이어도 끝난 공고로 표시한다', () => {

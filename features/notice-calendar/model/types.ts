@@ -1,3 +1,4 @@
+import type { NoticePrice } from '@/entities/housing-notices/lib/noticePrices';
 import type { NoticeCountdown } from '@/entities/housing-notices/model/noticeDigest';
 import type { NoticeMatch } from '@/entities/housing-notices/model/noticeMatch';
 import type { MyhomeKind } from '@/entities/housing-notices/model/types';
@@ -11,7 +12,9 @@ export type CalendarNotice = {
   href: string;
   kind: MyhomeKind;
   title: string;
-  /** 임대는 카탈로그의 supplyType, 분양(청약홈·카탈로그)은 SaleKind. 없으면 null */
+  /** 카드에 쓰는 짧은 이름. '강변역 강변 스카이타워' */
+  name: string;
+  /** '행복주택', '민영분양'. 없으면 null */
   typeLabel: string | null;
   location: string;
   /** '시도|시군구' 또는 '시도' */
@@ -24,8 +27,8 @@ export type CalendarNotice = {
   closed: boolean;
   /** 상세와 같은 남은 날. 끝났거나 날짜를 모르면 null */
   countdown: NoticeCountdown | null;
-  /** 상세와 같은 가장 낮은 금액. 모르면 null */
-  price: string | null;
+  /** 가장 낮은 금액. 만원 아래는 버린다. 모르면 비운다. */
+  prices: NoticePrice[];
   /** 마감일 없이 선착순으로 받는지. closesOn이 있어도 목록 게시 기한이라 마감일로 쓰지 않는다. */
   rolling: boolean;
   /** 마감일은 모르지만 공고문을 정리했고 아직 받는다고 볼 수 있는지 */

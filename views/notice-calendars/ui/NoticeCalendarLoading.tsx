@@ -1,7 +1,7 @@
 import PageHeading from '@/shared/ui/PageHeading';
 import Skeleton from '@/shared/ui/Skeleton';
 
-const rows = Array.from({ length: 4 }, (_, index) => index);
+const cards = Array.from({ length: 6 }, (_, index) => index);
 
 export default function NoticeCalendarLoading() {
   return (
@@ -21,12 +21,13 @@ export default function NoticeCalendarLoading() {
           </div>
           <div className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_21.5rem] lg:gap-6">
             <Skeleton className="h-36 rounded-2xl bg-white lg:order-last lg:h-96" />
-            <div className="hub-card grid content-start gap-7 p-5 sm:px-6">
-              {rows.map((row) => (
-                <div key={row} className="grid gap-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-5 w-3/4" />
-                  <Skeleton className="h-4 w-1/2" />
+            <div className="grid grid-cols-2 content-start gap-3">
+              {cards.map((card) => (
+                <div key={card} className="hub-card grid min-h-48 content-start gap-3 p-4.5">
+                  <Skeleton className="bg-hub-soft h-6 w-20 rounded-lg" />
+                  <Skeleton className="h-5 w-4/5" />
+                  <Skeleton className="bg-hub-soft h-4 w-full" />
+                  <Skeleton className="h-5 w-3/5" />
                 </div>
               ))}
             </div>

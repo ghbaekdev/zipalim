@@ -26,7 +26,7 @@ type Props = {
 };
 
 /** 한 번에 보여주는 날 수 */
-const PAGE = 7;
+const PAGE = 4;
 
 /** 날짜별 공고 목록. 오늘이면 접수 중인 공고부터, 다른 날을 고르면 그날부터 보여준다. */
 export default function CalendarAgenda({
@@ -49,7 +49,7 @@ export default function CalendarAgenda({
   const empty = isToday ? !open.length && !always.length && !listed.length : !listed.length;
 
   return (
-    <div className="grid min-w-0 content-start gap-4">
+    <div className="grid min-w-0 content-start gap-6">
       {!isToday && (
         <Button
           type="button"

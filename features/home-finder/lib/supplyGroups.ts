@@ -7,10 +7,11 @@ import {
 } from '../../../entities/housing-notices/lib/assessHousehold.ts';
 import { AssetClass, labelClasses } from '../../../entities/housing-notices/lib/assetClass.ts';
 import {
+  amountRows,
   amountText,
   areaText,
+  payingRows,
   rentText,
-  unitAmounts,
 } from '../../../entities/housing-notices/lib/figureText.ts';
 import type { Figure } from '../../../entities/housing-notices/model/figure';
 import type { HousingTarget } from '../../../entities/housing-notices/model/housingDetail';
@@ -133,6 +134,9 @@ export function hasYouthIncome(
 /** 고른 묶음의 머리 숫자. 모르는 값의 칸은 뺀다. */
 export function groupFigures(group: SupplyGroup, homes: FinderHome[], basis: PriceBasis): Figure[] {
   const mine = groupHomes(group, homes);
+  const all = amountRows(mine);
+  // 전세금으로 견주는 공고는 월세 없는 집이 기준이라 빼지 않는다.
+  const rows = basis === PriceBasis.DEPOSIT ? all : payingRows(all);
   return [
     {
       label: [`${group.label} 집`, group.incomeCondition].filter(Boolean).join(' · '),
@@ -141,9 +145,9 @@ export function groupFigures(group: SupplyGroup, homes: FinderHome[], basis: Pri
     { label: '면적', value: areaText(mine.map(({ exclusiveAreaM2 }) => exclusiveAreaM2)) },
     {
       label: basis === PriceBasis.DEPOSIT ? '전세금' : '보증금',
-      value: amountText(mine.flatMap((home) => unitAmounts(home, 'depositKrw'))),
+      value: amountText(rows.map((row) => row.depositKrw)),
     },
-    { label: '월세', value: rentText(mine.flatMap((home) => unitAmounts(home, 'monthlyRentKrw'))) },
+    { label: '월세', value: rentText(rows.map((row) => row.monthlyRentKrw)) },
   ].flatMap(({ label, value }) => (value === null ? [] : [{ label, value }]));
 }
 

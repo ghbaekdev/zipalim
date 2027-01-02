@@ -394,6 +394,23 @@ test('머리 숫자는 고른 유형의 집만 센다', () => {
   assert.equal(texts(happy, '신혼부부', 'deposit')[2], '전세금 1억 143만원부터');
 });
 
+test('전세형이 섞인 월세 공고의 머리 숫자는 월세를 내는 집끼리 본다', () => {
+  // rent-20935: '보증금 666만원부터, 월세 0원부터'로 나왔다.
+  const rows = [
+    ['경암부향', '신혼부부', 39, null, 25_856_000, 0],
+    ['산북부향', '신혼부부', 27, null, 6_664_000, 55_970],
+    ['산북부향', '청년', 27, null, 6_664_000, 55_970],
+  ];
+  const plan = finderPlan(homesOf(rows), happyTargets, 'rent');
+  const group = groupNamed(plan, '신혼부부');
+  assert.deepEqual(
+    groupFigures(group, plan.homes, 'rent')
+      .filter(({ label }) => /보증금|월세/.test(label))
+      .map(({ label, value }) => `${label} ${value}`),
+    ['보증금 666만 4,000원', '월세 5만 5,970원'],
+  );
+});
+
 test('모르는 숫자는 0으로 적지 않고 칸을 뺀다', () => {
   const plan = finderPlan(
     homesOf([...happyRows, ['고척', '장애인', null, null, null, null]]),

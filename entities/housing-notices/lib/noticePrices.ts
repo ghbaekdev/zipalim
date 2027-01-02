@@ -1,6 +1,6 @@
 import type { HousingFacts, HousingLocationUnit } from '../model/housingDetail';
 import { HousingTenure } from '../model/housingDetail.ts';
-import { amountText, hasPricedHome, saleText } from './figureText.ts';
+import { amountText, hasPricedHome, payingRows, saleText } from './figureText.ts';
 import { formatKrw } from './formatHousingFacts.ts';
 
 type Amounts = Pick<HousingLocationUnit, 'depositKrw' | 'monthlyRentKrw' | 'salePriceKrw'>;
@@ -33,9 +33,7 @@ export function noticePrices(
     if (units.length && !hasPricedHome(places)) return [];
     return priced(PriceLabel.SALE, saleText(units, costs, format));
   }
-  // 전세형과 월세형을 함께 모집하면 월세를 내는 집끼리 본다. 섞으면 '보증금 666만원, 월세 0원'처럼 없는 집이 된다.
-  const paying = units.filter((unit) => (unit.monthlyRentKrw ?? 0) > 0);
-  const homes = paying.length ? paying : units;
+  const homes = payingRows(units);
   const deposit = amountText(
     homes.map((unit) => unit.depositKrw),
     costs.depositMinKrw,
@@ -45,7 +43,7 @@ export function noticePrices(
   const rents = homes.map((unit) => unit.monthlyRentKrw);
   const rent = amountText(rents, costs.monthlyRentMinKrw, costs.monthlyRentMaxKrw, format);
   const isFree = rents.some((amount) => amount !== null)
-    ? !paying.length
+    ? rents.includes(0)
     : costs.monthlyRentMinKrw === 0;
   const paysRent = rent !== null && !isFree;
   // 전세형인데 월세도 받는 집은 전세라고 적지 않는다.

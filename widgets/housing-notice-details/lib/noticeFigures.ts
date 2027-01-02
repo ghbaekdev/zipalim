@@ -9,12 +9,13 @@ import type {
 } from '@/entities/housing-notices/model/housingDetail';
 
 import {
+  amountRows,
   amountText,
   areaText,
   hasPricedHome,
+  payingRows,
   rentText,
   saleText,
-  unitAmounts,
 } from '../../../entities/housing-notices/lib/figureText.ts';
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { totalUnits } from '../../../entities/housing-notices/lib/mergeTieredUnits.ts';
@@ -50,6 +51,7 @@ export function noticeFigures(
       { label: '모집', value: recruitText(facts, places) },
     ]);
   const units = places.flatMap((place) => place.units);
+  const rows = payingRows(amountRows(units));
   const isSale = tenure === HousingTenure.SALE;
   const labels = rentLabels(pricedTenure(facts), places, depositOptions);
   const prices = isSale
@@ -63,7 +65,7 @@ export function noticeFigures(
         {
           label: labels.deposit,
           value: amountText(
-            units.flatMap((unit) => unitAmounts(unit, 'depositKrw')),
+            rows.map((row) => row.depositKrw),
             rentCosts?.depositMinKrw,
             rentCosts?.depositMaxKrw,
           ),
@@ -71,7 +73,7 @@ export function noticeFigures(
         {
           label: labels.rent,
           value: rentText(
-            units.flatMap((unit) => unitAmounts(unit, 'monthlyRentKrw')),
+            rows.map((row) => row.monthlyRentKrw),
             rentCosts?.monthlyRentMinKrw,
             rentCosts?.monthlyRentMaxKrw,
           ),

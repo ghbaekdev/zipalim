@@ -22,6 +22,23 @@ export function unitAmounts(
   return unit.tiers.length ? unit.tiers.map((tier) => tier[key]) : [unit[key]];
 }
 
+/**
+ * 전세형과 월세형을 함께 모집하면 월세가 없는 줄을 뺀다. 최저가를 섞어 고르면
+ * '보증금 666만원, 월세 0원'처럼 없는 집이 된다. 월세를 내는 줄이 없으면 그대로 둔다.
+ */
+export function payingRows<T extends { monthlyRentKrw: number | null }>(rows: T[]): T[] {
+  const mixed = rows.some(({ monthlyRentKrw }) => (monthlyRentKrw ?? 0) > 0);
+  return mixed ? rows.filter(({ monthlyRentKrw }) => monthlyRentKrw !== 0) : rows;
+}
+
+/** 소득 구간·순위로 금액이 갈리는 집을 구간마다 한 줄로 편다. */
+export const amountRows = (
+  units: Pick<NoticeUnit, 'depositKrw' | 'monthlyRentKrw' | 'tiers'>[],
+): Pick<NoticeUnit, 'depositKrw' | 'monthlyRentKrw'>[] =>
+  units.flatMap<Pick<NoticeUnit, 'depositKrw' | 'monthlyRentKrw'>>((unit) =>
+    unit.tiers.length ? unit.tiers : [unit],
+  );
+
 /** 단지의 값 중 아는 것. 하나도 모르면 facts의 값. 가장 낮은 값을 모르면 null */
 function amountRange(values: (number | null)[], costMin: number | null, costMax: number | null) {
   const known = values.filter((value) => value !== null);

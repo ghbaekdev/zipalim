@@ -99,6 +99,28 @@ test('월세가 0이면 없음이고 모르면 칸을 뺀다', () => {
   );
 });
 
+test('전세형과 월세형을 함께 모집하면 월세를 내는 집끼리 가장 낮은 금액을 적는다', () => {
+  // 군산시 국민임대(rent-20935): 전세형이 섞여 '666만 4,000원부터, 0원부터'로 나왔다.
+  const units = [
+    unit({ depositKrw: 25_856_000, monthlyRentKrw: 0 }),
+    unit({ depositKrw: 6_664_000, monthlyRentKrw: 55_970 }),
+    unit({ depositKrw: 9_330_000, monthlyRentKrw: 82_630 }),
+  ];
+  assert.deepEqual(texts(facts(), [place(units)]).slice(0, 2), [
+    '보증금 666만 4,000원부터',
+    '월세 5만 5,970원부터',
+  ]);
+  // 전세형의 보증금이 더 싸도 섞지 않는다.
+  const cheapJeonse = [
+    unit({ depositKrw: 1_000_000, monthlyRentKrw: 0 }),
+    unit({ depositKrw: 5_000_000, monthlyRentKrw: 100_000 }),
+  ];
+  assert.deepEqual(texts(facts(), [place(cheapJeonse)]).slice(0, 2), [
+    '보증금 500만원',
+    '월세 10만원',
+  ]);
+});
+
 test('분양은 분양가, 면적, 모집이고 costs보다 주택형 줄의 최저가를 먼저 쓴다', () => {
   const sale = facts({
     tenure: '분양',

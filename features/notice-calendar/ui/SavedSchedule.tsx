@@ -48,7 +48,7 @@ export default function SavedSchedule({ notices, today, loginHref, savedFailed }
               >
                 <span className="min-w-0">
                   <span className="line-clamp-1 text-[0.9375rem] font-bold group-hover:underline">
-                    {notice.title}
+                    {notice.name}
                   </span>
                   <span className="text-hub-muted text-[0.8125rem] tabular-nums">
                     {label} {shortDay(on)}

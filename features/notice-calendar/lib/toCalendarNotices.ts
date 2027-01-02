@@ -8,11 +8,14 @@ import type { SaleSnapshot } from '@/entities/sale-notices/model/types';
 
 import { assessHousingNotice } from '../../../entities/housing-notices/lib/assessHousingNotice.ts';
 import { currentHousingDetail } from '../../../entities/housing-notices/lib/currentHousingDetail.ts';
+import { formatManwon } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { formatHousingLocations } from '../../../entities/housing-notices/lib/formatHousingLocations.ts';
 import { isCapitalArea } from '../../../entities/housing-notices/lib/isHousingDetailTarget.ts';
 import { dateCountdown } from '../../../entities/housing-notices/lib/noticeCountdown.ts';
-import { noticePriceText } from '../../../entities/housing-notices/lib/noticePriceText.ts';
+import { noticePrices } from '../../../entities/housing-notices/lib/noticePrices.ts';
 import { isRollingNotice } from '../../../entities/housing-notices/lib/noticeState.ts';
+import { shortNoticeTitle } from '../../../entities/housing-notices/lib/shortNoticeTitle.ts';
+import { supplyTypeLabel } from '../../../entities/housing-notices/lib/supplyTypeLabel.ts';
 import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/toHousingNoticeSummary.ts';
 import { ApplicationStatus } from '../../../entities/housing-notices/model/applicationStatus.ts';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
@@ -21,6 +24,7 @@ import { MyhomePdfStatus } from '../../../entities/housing-notices/model/myhomeC
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
 import { applyhomeLinks } from '../../../entities/sale-notices/lib/applyhomeLinks.ts';
 import { listSales } from '../../../entities/sale-notices/lib/listSales.ts';
+import { saleKindLabel } from '../../../entities/sale-notices/lib/saleKindLabel.ts';
 import { saleSaveKey, savedSaleKeys } from '../../../entities/sale-notices/lib/saleSaveKey.ts';
 import { SaleStatus } from '../../../entities/sale-notices/model/types.ts';
 import { koreanToday } from '../../../shared/lib/koreanToday.ts';
@@ -71,7 +75,7 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
   const matchOf = (href: string, closed: boolean) =>
     closed ? null : (input.matches?.get(href) ?? null);
   const today = koreanToday(now);
-  /** 화면에 적는 상태·남은 날·금액. 정리한 상세가 있으면 상세와 같은 값을 쓴다. */
+  /** 화면에 적는 상태·남은 날·금액. 정리한 상세가 있으면 그 값을 쓴다. */
   const shown = (
     href: string,
     status: ApplicationStatus,
@@ -92,7 +96,7 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
           : status),
       closed: status === ApplicationStatus.CLOSED,
       countdown: digest ? digest.countdown : dateCountdown(status, dates, today),
-      price: digest?.price ?? null,
+      prices: digest?.prices ?? [],
       rolling,
       ongoing,
       trackStarts: digest?.trackStarts ?? [],
@@ -140,7 +144,8 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
         href,
         kind: MyhomeKind.RENT,
         title: notice.title,
-        typeLabel: notice.supplyType || null,
+        name: shortNoticeTitle(notice.title),
+        typeLabel: supplyTypeLabel(notice.supplyType) || null,
         location: formatHousingLocations(summary.regions).summary,
         regions: summary.regions,
         ...dates,
@@ -172,7 +177,8 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
       href: item.href,
       kind: MyhomeKind.SALE,
       title: item.title,
-      typeLabel: item.kind,
+      name: shortNoticeTitle(item.title),
+      typeLabel: saleKindLabel(item.kind),
       location: item.location,
       regions: item.regions,
       opensOn: item.opensOn,
@@ -192,15 +198,15 @@ export function toCalendarNotices(input: Input): CalendarNotice[] {
           ...shared,
           ...values,
           status: item.nextOpening ?? values.status,
-          price:
-            values.price ??
-            (item.minPriceManwon === null || closed
-              ? null
-              : noticePriceText(
+          prices:
+            values.prices.length || item.minPriceManwon === null || closed
+              ? values.prices
+              : noticePrices(
                   HousingTenure.SALE,
                   { salePriceMinKrw: item.minPriceManwon * MANWON },
                   [],
-                )),
+                  formatManwon,
+                ),
           key,
           saved: isSaved,
           mapHref: mapHrefs.get(key) ?? null,

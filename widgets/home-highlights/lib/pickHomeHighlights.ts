@@ -14,10 +14,12 @@ import { matchNoticeRegions } from '../../../entities/housing-notices/lib/matchN
 import { PriceLabel } from '../../../entities/housing-notices/lib/noticePrices.ts';
 import { shortNoticeTitle } from '../../../entities/housing-notices/lib/shortNoticeTitle.ts';
 import { shortRegion } from '../../../entities/housing-notices/lib/shortRegion.ts';
+import { supplyTypeLabel } from '../../../entities/housing-notices/lib/supplyTypeLabel.ts';
 import { toHousingNoticeSummary } from '../../../entities/housing-notices/lib/toHousingNoticeSummary.ts';
 import { ApplicationStatus } from '../../../entities/housing-notices/model/applicationStatus.ts';
 import { HousingTarget } from '../../../entities/housing-notices/model/housingDetail.ts';
 import { listSales } from '../../../entities/sale-notices/lib/listSales.ts';
+import { saleKindLabel } from '../../../entities/sale-notices/lib/saleKindLabel.ts';
 import { saleItemKey } from '../../../entities/sale-notices/lib/saleSaveKey.ts';
 import { SaleKind, SaleStatus } from '../../../entities/sale-notices/model/types.ts';
 import { DAY_MS } from '../../../shared/lib/calendarDate.ts';
@@ -170,8 +172,7 @@ function rentals({ catalog, facts: detailRows, cards, now }: Input): Candidate[]
           href: `/housing/${notice.slug}`,
           title: shortNoticeTitle(notice.title),
           kind: HighlightKind.RENT,
-          // '행복주택(신혼희망)', '청년안심주택(민간임대)'의 괄호는 좁은 카드에서 줄을 넘긴다.
-          typeLabel: notice.supplyType.replace(/\(.*\)$/, '') || HighlightKind.RENT,
+          typeLabel: supplyTypeLabel(notice.supplyType) || HighlightKind.RENT,
           location: cardLocation(summary.regions),
           prices: card?.prices ?? [],
           area: card?.area ?? null,
@@ -203,7 +204,7 @@ function sales({ catalog, briefs, cards, snapshot, household, now }: Input): Can
           href: sale.href,
           title: shortNoticeTitle(sale.title),
           kind: HighlightKind.SALE,
-          typeLabel: sale.kind === SaleKind.PRIVATE ? '민영분양' : sale.kind,
+          typeLabel: saleKindLabel(sale.kind),
           location: cardLocation(sale.regions),
           prices: sale.minPriceManwon
             ? [

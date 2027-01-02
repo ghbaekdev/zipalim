@@ -1,3 +1,4 @@
+import { payingRows } from '../../../entities/housing-notices/lib/figureText.ts';
 import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFacts.ts';
 import { noticePriceText } from '../../../entities/housing-notices/lib/noticePriceText.ts';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
@@ -53,10 +54,10 @@ type RentPair = { depositKrw: number; monthlyRentKrw: number };
 
 /**
  * 보증금이 가장 낮은 집의 보증금과 월세. 보증금과 월세의 최저를 따로 고르면 없는 조합이 되므로 같은 집에서 짝을 맞춘다.
- * 보증금이 같으면 월세가 낮은 집이다. 둘 다 아는 집이 없으면 null
+ * 월세가 없는 전세형이 섞이면 월세를 내는 집에서 고른다. 보증금이 같으면 월세가 낮은 집이다. 둘 다 아는 집이 없으면 null
  */
 export function rentPair(units: MapUnit[]): (RentPair & { more: boolean }) | null {
-  const pairs = units.flatMap(({ depositKrw, monthlyRentKrw }) =>
+  const pairs = payingRows(units).flatMap(({ depositKrw, monthlyRentKrw }) =>
     depositKrw === null || monthlyRentKrw === null ? [] : [{ depositKrw, monthlyRentKrw }],
   );
   const [first] = pairs.toSorted(

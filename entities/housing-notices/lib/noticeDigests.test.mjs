@@ -38,6 +38,10 @@ const digest = (fields = {}, application = {}, row = {}, brief = undefined) => {
 test('접수 중이면 마감까지 남은 날과 금액, 요약 첫 문장을 준다', () => {
   assert.deepEqual(digest({}, {}, {}, { lead: '신혼부부 집이 있어요.', supplyTracks: [] }), {
     price: '보증금 5,000만원부터 · 월 25만원부터',
+    prices: [
+      { label: '보증금', amount: '5,000만원부터' },
+      { label: '월세', amount: '25만원부터' },
+    ],
     countdown: { text: 'D-3', urgent: true },
     period: '2026.12.20(일) ~ 12.28(월)',
     statusText: null,

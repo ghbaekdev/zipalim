@@ -7,9 +7,11 @@ import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
 import { MyhomePdfStatus } from '../model/myhomeCatalog.ts';
 import type { NoticeDigest } from '../model/noticeDigest';
 import { currentHousingDetail } from './currentHousingDetail.ts';
+import { formatManwon } from './formatHousingFacts.ts';
 import { housingApplicationDates, housingApplicationStatus } from './housingApplicationPeriod.ts';
 import { OPENS, toCountdown } from './noticeCountdown.ts';
 import { groupName, noticePeriod } from './noticePeriod.ts';
+import { noticePrices } from './noticePrices.ts';
 import { noticePriceText } from './noticePriceText.ts';
 import { isRollingNotice } from './noticeState.ts';
 
@@ -52,15 +54,17 @@ export function noticeDigests({
       const period = noticePeriod(notice, detail, now, tracks);
       const upcoming = status === ApplicationStatus.UPCOMING;
       const { opensAt } = housingApplicationDates(notice, row.facts);
+      const priced = [
+        row.facts.tenure,
+        row.facts.costs,
+        (places?.schema_version === HOUSING_DETAIL_SCHEMA && places.locations) || [],
+      ] as const;
       return [
         [
           `/housing/${notice.slug}`,
           {
-            price: noticePriceText(
-              row.facts.tenure,
-              row.facts.costs,
-              (places?.schema_version === HOUSING_DETAIL_SCHEMA && places.locations) || [],
-            ),
+            price: noticePriceText(...priced),
+            prices: noticePrices(...priced, formatManwon),
             countdown: period.badge
               ? toCountdown(
                   period.badge,
