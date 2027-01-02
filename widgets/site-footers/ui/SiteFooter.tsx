@@ -4,6 +4,7 @@ import { visibleArticles } from '@/entities/housing-articles/lib/listArticles';
 
 import { brand } from '@/shared/lib/brand';
 import ChannelSymbol from '@/shared/ui/ChannelSymbol';
+import PolicyChangeLink from '@/shared/ui/PolicyChangeLink';
 
 const linkClass = 'hover:text-hub-ink flex min-h-11 items-center';
 
@@ -15,6 +16,7 @@ export default function SiteFooter() {
   return (
     <footer className="bg-hub-filter-surface text-hub-muted own-screen:hidden text-sm">
       <div className="hub-container pt-6 pb-[calc(2.5rem+var(--hub-tab-bar))] sm:pt-8">
+        <PolicyChangeLink className={`${linkClass} text-hub-ink font-semibold`} />
         <nav aria-label="서비스 안내" className="flex flex-wrap gap-x-6">
           <Link href="/about" className={linkClass}>
             서비스 소개

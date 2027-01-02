@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import PolicyChangeNotice from './PolicyChangeNotice';
+
 type Props = {
   title: string;
   /** 시행일. 화면에 보이는 그대로 적는다. */
@@ -18,6 +20,7 @@ export default function LegalDocument({ title, effectiveDate, summary, children 
           <p className="text-hub-muted mt-2 leading-relaxed">{summary}</p>
           <p className="text-hub-subtle mt-2 text-sm">시행일 {effectiveDate}</p>
         </header>
+        <PolicyChangeNotice />
         <div className="hub-card divide-hub-canvas divide-y px-5 sm:px-8">{children}</div>
       </article>
     </main>

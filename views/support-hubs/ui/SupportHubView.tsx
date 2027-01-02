@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { AdPlacement } from '@/shared/lib/adPlacements';
 import AdSlot from '@/shared/ui/AdSlot';
+import PolicyChangeLink from '@/shared/ui/PolicyChangeLink';
 
 import ChannelFollowCard from './ChannelFollowCard';
 import RecentArticlesCard from './RecentArticlesCard';
@@ -21,6 +22,7 @@ export default function SupportHubView({ headline, housingMatch, highlights, ben
   return (
     <main className="hub-page">
       <div className="hub-container hub-page-content flex flex-col gap-3 sm:gap-4">
+        <PolicyChangeLink className="text-hub-muted hover:text-hub-ink -mt-2 flex min-h-11 items-center self-start px-1 text-sm underline underline-offset-3" />
         {headline}
         {housingMatch}
 
