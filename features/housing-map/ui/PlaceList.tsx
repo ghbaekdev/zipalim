@@ -3,25 +3,35 @@ import { MyhomeKind } from '@/entities/housing-notices/model/types';
 import Select, { SelectItem } from '@/shared/ui/Select';
 
 import { formatDistance } from '../lib/describeMapNotice';
-import { pinLabel, unitCount, unitsOf } from '../lib/pinText';
+import { hasUnits, placeLabel, unitCount, unitsOf } from '../lib/pinText';
 import { PlaceSort, sortPlaces } from '../lib/selectedPlaces';
 import { ownStation } from '../lib/stationLabel';
-import type { MapNotice } from '../model/types';
+import type { MapListNotice, PlaceUnitsState } from '../model/types';
+import PlaceUnitsStatus from './PlaceUnitsStatus';
 import RentNoteLine from './RentNoteLine';
 
 type Props = {
-  notice: MapNotice;
+  notice: MapListNotice;
   /** 보여줄 단지의 순번 */
   places: number[];
   /** 보여줄 공급 유형. null이면 모두 */
   types: string[] | null;
+  units: PlaceUnitsState;
   sort: PlaceSort;
   onSortChange: (sort: PlaceSort) => void;
   onSelect: (place: number) => void;
 };
 
 /** 고른 공고의 단지 목록. 줄을 누르면 단지 카드로 바뀐다. */
-export default function PlaceList({ notice, places, types, sort, onSortChange, onSelect }: Props) {
+export default function PlaceList({
+  notice,
+  places,
+  types,
+  units,
+  sort,
+  onSortChange,
+  onSelect,
+}: Props) {
   const sale = notice.kind === MyhomeKind.SALE;
   const { group } = notice;
   return (
@@ -56,17 +66,19 @@ export default function PlaceList({ notice, places, types, sort, onSortChange, o
         </Select>
       </div>
       <RentNoteLine notice={notice} />
-      <ul className="divide-hub-canvas -mx-3 divide-y">
+      <PlaceUnitsStatus units={units} rows={4} />
+      {/* 금액으로 정렬하므로 금액을 받을 때까지 기다린다. */}
+      <ul hidden={units.loading} className="divide-hub-canvas -mx-3 divide-y">
         {sortPlaces(notice, places, types, sort).map((index) => {
           const item = notice.places[index];
           const station = ownStation(item);
-          const count = unitCount(unitsOf(item, types));
+          const count = hasUnits(item) ? unitCount(unitsOf(item, types)) : null;
           const meta = [
             station && `${station.name} 직선 ${formatDistance(station.distanceM)}`,
             count !== null && `${count.toLocaleString('ko-KR')}${sale ? '세대' : '호'}`,
             !item.position && '위치 없음',
           ].filter(Boolean);
-          const label = pinLabel(notice, item, types);
+          const label = placeLabel(notice, item, types);
           return (
             <li key={index}>
               <button

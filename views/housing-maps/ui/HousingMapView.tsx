@@ -19,11 +19,11 @@ import {
   toMapSearch,
   usableMapFilters,
 } from '@/features/housing-map/lib/mapSearchParams';
-import { pinLabel, pinName } from '@/features/housing-map/lib/pinText';
+import { placeLabel, placeName } from '@/features/housing-map/lib/pinText';
 import { PlaceSort, sortPlaces } from '@/features/housing-map/lib/selectedPlaces';
 import { MapSort } from '@/features/housing-map/lib/sortMapResults';
 import { MapNoticeStatus } from '@/features/housing-map/model/types';
-import type { MapNotice } from '@/features/housing-map/model/types';
+import type { MapListNotice } from '@/features/housing-map/model/types';
 import { useHousingMap } from '@/features/housing-map/model/useHousingMap';
 import MapFilterBar from '@/features/housing-map/ui/MapFilterBar';
 import MapNoticeList from '@/features/housing-map/ui/MapNoticeList';
@@ -40,13 +40,19 @@ import { MatchTone } from '@/entities/housing-notices/model/noticeMatch';
 import { type MapPoint, MapPointMark, MapPointTone } from '@/shared/lib/kakao/mapPoint';
 import Button from '@/shared/ui/Button';
 import KakaoMap from '@/shared/ui/KakaoMap';
+import LoadingSkeleton from '@/shared/ui/LoadingSkeleton';
 import Select, { SelectItem } from '@/shared/ui/Select';
 import { useToast } from '@/shared/ui/ToastProvider';
 
 import { HOUSING_MAP_TITLE } from './HousingMapLoading';
 
 type Props = {
-  notices: MapNotice[];
+  /** 접수 중·예정 공고와, 주소가 가리킨 접수 종료 공고 */
+  notices: MapListNotice[];
+  /** 접수 종료를 포함한 모든 공고의 지역. 필터 창에서 고른다. */
+  regions: string[];
+  /** notices에 접수 종료 공고가 모두 있는지 */
+  closedIncluded: boolean;
   /** 카카오 지도 JavaScript 키. 없으면 지도 자리에 안내를 그린다. */
   appKey: string | undefined;
   /** 내 조건의 희망 지역. 처음 지도 범위를 정할 때 쓴다. */
@@ -67,7 +73,7 @@ function parsePinId(id: string) {
   return { key: id.slice(0, at), place: Number(id.slice(at + 1)) };
 }
 /** 관심 공고는 별, 상세에서 신청할 수 있어 보인다고 나오는 공고는 체크 */
-function pinMark({ saved, match }: MapNotice) {
+function pinMark({ saved, match }: MapListNotice) {
   if (saved) return MapPointMark.SAVED;
   return match?.tone === MatchTone.GOOD ? MapPointMark.MATCH : undefined;
 }
@@ -76,7 +82,9 @@ function pinMark({ saved, match }: MapNotice) {
 const INVITE_AFTER_MS = 10_000;
 
 export default function HousingMapView({
-  notices,
+  notices: first,
+  regions,
+  closedIncluded,
   appKey,
   desiredRegions,
   today,
@@ -93,10 +101,11 @@ export default function HousingMapView({
     return {
       filters,
       selection,
-      fitTo: initialMapBounds(notices, selection, desiredRegions, filters),
+      fitTo: initialMapBounds(first, selection, desiredRegions, filters),
     };
   });
-  const map = useHousingMap(notices, initial);
+  const map = useHousingMap(first, initial, { closedIncluded, desiredRegions });
+  const { notices } = map;
   const toast = useToast();
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
@@ -131,10 +140,10 @@ export default function HousingMapView({
         return {
           id: pinId(notice.key, index),
           position: item.position,
-          label: pinLabel(notice, item, types),
+          label: placeLabel(notice, item, types),
           tone: index === selected.place ? MapPointTone.ACTIVE : MapPointTone.DEFAULT,
           approximate: item.approximate,
-          accessibleName: pinName(notice, item, types),
+          accessibleName: placeName(notice, item, types),
         };
       })
     : map.matching.flatMap(({ notice, places }) => {
@@ -143,13 +152,13 @@ export default function HousingMapView({
         return places.map((index) => ({
           id: pinId(notice.key, index),
           position: notice.places[index].position!,
-          label: pinLabel(notice, notice.places[index], own),
+          label: placeLabel(notice, notice.places[index], own),
           tone: notice.key === map.hovered ? MapPointTone.ACTIVE : MapPointTone.DEFAULT,
           mark: closed ? undefined : pinMark(notice),
           approximate: notice.places[index].approximate,
           faded: closed,
           accessibleName: [
-            pinName(notice, notice.places[index], own),
+            placeName(notice, notice.places[index], own),
             notice.title,
             closed && MapNoticeStatus.CLOSED,
             notice.saved && '관심 공고',
@@ -223,6 +232,9 @@ export default function HousingMapView({
 
   const filterBarProps = {
     notices,
+    regions,
+    closedLoading: map.closed.loading,
+    onClosedNeeded: map.requestClosed,
     filters: map.filters,
     onChange: map.setFilters,
     hasConditions,
@@ -239,7 +251,7 @@ export default function HousingMapView({
             ConditionsOrigin.MAP,
             toMapSearch(map.filters, { notice: null, place: null }),
           )}
-          noticeRegions={notices.map((notice) => notice.regions)}
+          noticeRegions={first.map((notice) => notice.regions)}
           origin={ConditionsOrigin.MAP}
           revealAfterMs={INVITE_AFTER_MS}
         />
@@ -274,6 +286,7 @@ export default function HousingMapView({
               notice={selected.notice}
               place={selected.place}
               places={map.shownPlaces}
+              units={map.units}
               showsAll={map.showsAll}
               onShowsAllChange={map.setShowsAll}
               onPlaceChange={choosePlace}
@@ -340,7 +353,26 @@ export default function HousingMapView({
                 </Select>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                {map.results.length ? (
+                {map.closed.failed && (
+                  <div role="status" className="flex items-center justify-between gap-3 px-5 py-2">
+                    <p className="text-hub-muted text-sm">접수 종료 공고를 불러오지 못했어요.</p>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="min-h-11 shrink-0 cursor-pointer rounded-xl px-4 text-sm font-semibold"
+                      onClick={map.closed.retry}
+                    >
+                      다시 시도
+                    </Button>
+                  </div>
+                )}
+                {map.closed.loading && !map.results.length ? (
+                  <LoadingSkeleton
+                    label="접수 종료 공고를 불러오는 중이에요."
+                    variant="preview"
+                    className="px-5"
+                  />
+                ) : map.results.length ? (
                   <MapNoticeList
                     entries={map.results}
                     hovered={map.hovered}

@@ -7,6 +7,9 @@ import { noticeMatches } from '@/widgets/housing-notice-details/lib/noticeMatche
 
 import { mapNoticePath } from '@/features/housing-map/lib/mapNoticePath';
 import { toMapNotices } from '@/features/housing-map/lib/toMapNotices';
+import { calendarMonthRange } from '@/features/notice-calendar/lib/calendarDays';
+import { calendarSearchParams } from '@/features/notice-calendar/lib/calendarSearchParams';
+import { noticesForMonth } from '@/features/notice-calendar/lib/noticesForMonth';
 import { toCalendarNotices } from '@/features/notice-calendar/lib/toCalendarNotices';
 
 import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
@@ -33,15 +36,15 @@ export const metadata = pageMetadata(
   '임대·분양 공고의 접수 시작일과 마감일을 달력에서 확인하세요.',
 );
 
-export default function Page() {
+export default function Page({ searchParams }: PageProps<'/calendar'>) {
   return (
     <Suspense fallback={<NoticeCalendarLoading />}>
-      <NoticeCalendar />
+      <NoticeCalendar searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function NoticeCalendar() {
+async function NoticeCalendar({ searchParams }: Pick<PageProps<'/calendar'>, 'searchParams'>) {
   // 공고 목록이 페이지 캐시에 하루 동안 굳지 않게, 요청을 받은 뒤에 읽는다.
   const now = await requestTime();
   // 상세·위치·분양·주소 사전을 못 불러와도 카탈로그만으로 화면은 연다.
@@ -103,10 +106,22 @@ async function NoticeCalendar() {
     now,
   });
 
+  const today = koreanToday(now);
+  const range = calendarMonthRange(notices, today);
+  const params = await searchParams;
+  const requested = calendarSearchParams({ get: (key) => [params[key]].flat()[0] ?? null }, today);
+  const month =
+    requested.month >= range.from && requested.month <= range.to
+      ? requested.month
+      : today.slice(0, 7);
+
   return (
     <NoticeCalendarView
-      notices={notices}
-      today={koreanToday(now)}
+      // 끝난 공고가 대부분이라 고른 달에 필요한 것만 보낸다. 지난달로 넘기면 그 달로 다시 그린다.
+      notices={noticesForMonth(notices, month, today)}
+      loadedMonth={month}
+      range={range}
+      today={today}
       signedIn={Boolean(account)}
       hasConditions={Boolean(household)}
       conditionsFailed={household === undefined}

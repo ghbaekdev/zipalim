@@ -12,7 +12,6 @@ import ConditionsInvite from '@/features/household-profiles/ui/ConditionsInvite'
 import { loginPath } from '@/shared/lib/auth/loginPath';
 
 import { agendaDays } from '../lib/calendarAgenda';
-import { calendarMonthRange } from '../lib/calendarDays';
 import {
   calendarHref,
   calendarSearchParams,
@@ -25,6 +24,7 @@ import {
   usableCalendarView,
 } from '../lib/calendarSearchParams';
 import type { CalendarView } from '../lib/calendarSearchParams';
+import { coversMonth } from '../lib/noticesForMonth';
 import type { CalendarNotice } from '../model/types';
 import CalendarAgenda from './CalendarAgenda';
 import CalendarFilters from './CalendarFilters';
@@ -33,6 +33,10 @@ import SavedSchedule from './SavedSchedule';
 
 type Props = {
   notices: CalendarNotice[];
+  /** 지난달 가운데 일정을 받은 달(YYYY-MM). 이번 달부터는 늘 있다. */
+  loadedMonth: string;
+  /** 일정이 있는 가장 이른 달과 늦은 달 */
+  range: { from: string; to: string };
   /** 한국 날짜(YYYY-MM-DD) */
   today: string;
   signedIn: boolean;
@@ -50,6 +54,8 @@ const STRIP_DAYS = 7;
 
 export default function NoticeCalendar({
   notices,
+  loadedMonth,
+  range: months,
   today,
   signedIn,
   hasConditions,
@@ -57,7 +63,6 @@ export default function NoticeCalendar({
   savedFailed,
 }: Props) {
   const router = useRouter();
-  const months = calendarMonthRange(notices, today);
   const lastStripMonth = shiftDate(today, STRIP_DAYS - 1).slice(0, 7);
   const range = { ...months, to: months.to > lastStripMonth ? months.to : lastStripMonth };
   const savedVisible = signedIn && !savedFailed;
@@ -149,6 +154,7 @@ export default function NoticeCalendar({
             days={days}
             date={view.date}
             today={today}
+            loading={!coversMonth(view.month, loadedMonth, today)}
             filtered={hasCalendarFilter(view)}
             onToday={() => changeDate(today)}
             onReset={resetFilters}

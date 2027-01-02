@@ -4,29 +4,19 @@ import { Suspense } from 'react';
 import HousingMapLoading from '@/views/housing-maps/ui/HousingMapLoading';
 import HousingMapView from '@/views/housing-maps/ui/HousingMapView';
 
-import { noticeMapDetails } from '@/widgets/housing-notice-details/lib/noticeMapDetails';
-import { noticeMatches } from '@/widgets/housing-notice-details/lib/noticeMatches';
-
 import { mapNoticePath } from '@/features/housing-map/lib/mapNoticePath';
-import { toMapNotices } from '@/features/housing-map/lib/toMapNotices';
+import { mapSearchParams } from '@/features/housing-map/lib/mapSearchParams';
+import { toMapListNotice } from '@/features/housing-map/lib/toMapListNotice';
+import { MapNoticeStatus } from '@/features/housing-map/model/types';
 
-import { getCurrentAccount } from '@/entities/accounts/api/getCurrentAccount';
-import { getGeocodedAddresses } from '@/entities/geocoded-addresses/api/getGeocodedAddresses';
-import { getViewerHouseholdProfile } from '@/entities/household-profiles/api/getViewerHouseholdProfile';
-import { getHousingBriefs } from '@/entities/housing-notices/api/getHousingBriefs';
-import { getHousingDetails } from '@/entities/housing-notices/api/getHousingDetails';
-import { getHousingLocations } from '@/entities/housing-notices/api/getHousingLocations';
-import { getHousingMatchBriefs } from '@/entities/housing-notices/api/getHousingMatchBriefs';
-import { getMyhomeCatalog } from '@/entities/housing-notices/api/getMyhomeCatalog';
 import { getMyhomeNotice } from '@/entities/housing-notices/api/getMyhomeNotice';
-import { noticeDigests } from '@/entities/housing-notices/lib/noticeDigests';
-import { toCurrentSavedSlugs } from '@/entities/housing-notices/lib/toCurrentSavedSlugs';
 import { getSaleSnapshot } from '@/entities/sale-notices/api/getSaleSnapshot';
 import { APPLYHOME_KEY_PREFIX, saleSaveKey } from '@/entities/sale-notices/lib/saleSaveKey';
-import { getSavedHousingNotices } from '@/entities/saved-housing-notices/api/getSavedHousingNotices';
 
+import { preloadKakaoMap } from '@/shared/lib/kakao/preloadKakaoMap';
 import { koreanToday } from '@/shared/lib/koreanToday';
 
+import { readMapNotices } from '../_lib/readMapNotices';
 import { requestTime } from '../_lib/requestTime';
 import { pageMetadata } from '../_lib/seo';
 
@@ -59,55 +49,37 @@ async function noticeTitle(key: string): Promise<string | undefined> {
   return snapshot?.notices.find(({ id }) => saleSaveKey(id) === key)?.title;
 }
 
-export default function Page() {
+export default function Page({ searchParams }: PageProps<'/map'>) {
+  preloadKakaoMap(process.env.KAKAO_JAVASCRIPT_KEY);
   return (
     <Suspense fallback={<HousingMapLoading />}>
-      <HousingMap />
+      <HousingMap searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function HousingMap() {
+async function HousingMap({ searchParams }: Pick<PageProps<'/map'>, 'searchParams'>) {
   // 공고 목록이 페이지 캐시에 하루 동안 굳지 않게, 요청을 받은 뒤에 읽는다.
   const now = await requestTime();
-  // 상세·위치·분양·주소 사전을 못 불러와도 카탈로그만으로 화면은 연다.
-  const [catalog, details, briefs, matchBriefs, locations, snapshot, geocoded, account] =
-    await Promise.all([
-      getMyhomeCatalog(),
-      getHousingDetails().catch(() => []),
-      getHousingBriefs().catch(() => []),
-      getHousingMatchBriefs().catch(() => []),
-      getHousingLocations().catch(() => []),
-      getSaleSnapshot().catch(() => null),
-      getGeocodedAddresses().catch(() => []),
-      getCurrentAccount(),
-    ]);
-  if (!catalog) throw new Error('주택 공고 목록이 없어요.');
-  // 로그인하지 않았으면 이 브라우저에 담아 둔 조건으로 비교한다.
-  const [saved, household] = await Promise.all([
-    account ? getSavedHousingNotices(account.id).catch(() => undefined) : [],
-    getViewerHouseholdProfile(account?.id).catch(() => undefined),
+  const [{ notices, account, household }, params] = await Promise.all([
+    readMapNotices(now),
+    searchParams,
   ]);
-
-  const sources = { catalog: catalog.notices, facts: details, briefs: matchBriefs, now };
-  const notices = toMapNotices({
-    catalog: catalog.notices,
-    facts: details,
-    briefs,
-    locations,
-    snapshot,
-    geocoded,
-    household: household ?? null,
-    matches: noticeMatches({ ...sources, household: household ?? null }),
-    digests: noticeDigests({ ...sources, locations }),
-    details: noticeMapDetails({ ...sources, locations, household: household ?? null }),
-    savedSlugs: toCurrentSavedSlugs(catalog.notices, saved ?? []),
-    now,
+  const { filters, selection } = mapSearchParams({
+    get: (key) => [params[key]].flat()[0] ?? null,
   });
+  // 접수 종료 공고는 기본 화면에서 숨기므로 주소가 가리킬 때만 보낸다. 나머지는 화면이 필요할 때 받는다.
+  const closedIncluded = filters.statuses.includes(MapNoticeStatus.CLOSED);
+  const first = notices.filter(
+    ({ key, status }) =>
+      closedIncluded || status !== MapNoticeStatus.CLOSED || key === selection.notice,
+  );
 
   return (
     <HousingMapView
-      notices={notices}
+      notices={first.map(toMapListNotice)}
+      regions={[...new Set(notices.flatMap((notice) => notice.regions))]}
+      closedIncluded={closedIncluded}
       appKey={process.env.KAKAO_JAVASCRIPT_KEY}
       desiredRegions={household?.desired_regions ?? []}
       today={koreanToday(now)}

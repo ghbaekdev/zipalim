@@ -8,6 +8,10 @@ import PageHeading from '@/shared/ui/PageHeading';
 
 type Props = {
   notices: CalendarNotice[];
+  /** 지난달 가운데 일정을 받은 달(YYYY-MM). 이번 달부터는 늘 있다. */
+  loadedMonth: string;
+  /** 일정이 있는 가장 이른 달과 늦은 달 */
+  range: { from: string; to: string };
   /** 한국 날짜(YYYY-MM-DD) */
   today: string;
   signedIn: boolean;

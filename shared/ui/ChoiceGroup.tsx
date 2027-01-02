@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'motion/react';
 import { ToggleGroup } from 'radix-ui';
 import { useId } from 'react';
 
@@ -52,18 +51,9 @@ export default function ChoiceGroup<T extends string>({
           <ToggleGroup.Item
             key={option.value}
             value={option.value}
-            className="bg-hub-filter-surface text-hub-muted data-[state=off]:hover:bg-hub-filter-hover focus-visible:outline-ring data-[state=on]:text-hub-blue-ink relative min-h-12 cursor-pointer rounded-xl px-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed data-[state=on]:font-bold sm:text-[0.9375rem]"
+            className="bg-hub-filter-surface text-hub-muted data-[state=off]:hover:bg-hub-filter-hover focus-visible:outline-ring data-[state=on]:text-hub-blue-ink data-[state=on]:bg-hub-filter-blue-surface min-h-12 cursor-pointer rounded-xl px-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed data-[state=on]:font-bold data-[state=on]:shadow-[inset_0_0_0_2px_var(--color-primary)] motion-safe:transition-[background-color,box-shadow] sm:text-[0.9375rem]"
           >
-            {option.value === value && (
-              // layoutDependency: 위쪽 입력이 펼쳐져 묶음이 밀릴 때는 배경이 따로 움직이지 않는다.
-              <motion.span
-                layoutId={`${id}-selected`}
-                layoutDependency={value}
-                aria-hidden="true"
-                className="bg-hub-filter-blue-surface absolute inset-0 rounded-xl shadow-[inset_0_0_0_2px_var(--color-primary)]"
-              />
-            )}
-            <span className="relative">{option.label}</span>
+            {option.label}
           </ToggleGroup.Item>
         ))}
       </ToggleGroup.Root>

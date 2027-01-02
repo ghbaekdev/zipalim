@@ -1,6 +1,6 @@
 import { matchNoticeRegions } from '../../../entities/housing-notices/lib/matchNoticeRegions.ts';
 import type { Bounds } from '../../../shared/lib/geo/bounds.ts';
-import type { MapNotice } from '../model/types.ts';
+import type { MapListNotice } from '../model/types.ts';
 import { filterMapNotices } from './filterMapNotices.ts';
 import { placesBounds } from './mapBounds.ts';
 import { type MapFilters, type MapSelection, resolveSelection } from './mapSearchParams.ts';
@@ -14,7 +14,7 @@ export const SEOUL_BOUNDS: Bounds = { south: 37.41, west: 126.76, north: 37.71, 
  * 필터가 숨기는 공고(기본으로 숨기는 접수 종료 등)로는 맞추지 않는다.
  */
 export function initialMapBounds(
-  notices: MapNotice[],
+  notices: MapListNotice[],
   selection: MapSelection,
   desiredRegions: string[],
   filters: MapFilters,

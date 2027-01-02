@@ -1,9 +1,9 @@
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
-import type { MapNotice } from '../model/types.ts';
+import type { MapListNotice, MapPlace } from '../model/types.ts';
 import { filterMapNotices } from './filterMapNotices.ts';
 import { emptyMapFilters } from './mapSearchParams.ts';
 import type { MapFilters } from './mapSearchParams.ts';
-import { unitCount, unitsOf } from './pinText.ts';
+import { hasUnits, unitCount, unitsOf } from './pinText.ts';
 
 export const PlaceSort = { DEPOSIT: 'deposit', RENT: 'rent', STATION: 'station' } as const;
 export type PlaceSort = (typeof PlaceSort)[keyof typeof PlaceSort];
@@ -13,7 +13,7 @@ export type PlaceSort = (typeof PlaceSort)[keyof typeof PlaceSort];
  * 맞는 집이 하나도 없으면(주소로 바로 열었을 때 등) 단지가 사라지지 않게 묶음을 모두 보여준다.
  * 위치를 모르는 단지도 목록에 있어야 하므로 필터를 고르지 않았으면 함께 돌려준다.
  */
-export function selectedPlaces(notice: MapNotice, showsAll: boolean, filters: MapFilters) {
+export function selectedPlaces(notice: MapListNotice, showsAll: boolean, filters: MapFilters) {
   const group =
     showsAll || !notice.group ? notice.places.map((_, index) => index) : notice.group.places;
   const { areaMin, areaMax, priceMin, priceMax } = filters;
@@ -22,7 +22,9 @@ export function selectedPlaces(notice: MapNotice, showsAll: boolean, filters: Ma
   const types = showsAll ? null : (notice.group?.types ?? null);
   const own = {
     ...notice,
-    places: notice.places.map((place) => ({ ...place, units: unitsOf(place, types) })),
+    places: notice.places.map((place) =>
+      hasUnits(place) ? { ...place, units: unitsOf(place, types) } : place,
+    ),
   };
   const unitFilters = {
     ...emptyMapFilters,
@@ -40,7 +42,7 @@ export function selectedPlaces(notice: MapNotice, showsAll: boolean, filters: Ma
 const LAST = Number.MAX_SAFE_INTEGER;
 
 /** 단지에서 가장 낮은 값. 모르면 맨 뒤 */
-function sortValue(notice: MapNotice, index: number, types: string[] | null, sort: PlaceSort) {
+function sortValue(notice: MapListNotice, index: number, types: string[] | null, sort: PlaceSort) {
   const place = notice.places[index];
   if (sort === PlaceSort.STATION) return place.station?.distanceM ?? LAST;
   const key =
@@ -49,13 +51,14 @@ function sortValue(notice: MapNotice, index: number, types: string[] | null, sor
       : sort === PlaceSort.RENT
         ? 'monthlyRentKrw'
         : 'depositKrw';
+  if (!hasUnits(place)) return LAST;
   const known = unitsOf(place, types).flatMap((unit) => unit[key] ?? []);
   return known.length ? Math.min(...known) : LAST;
 }
 
 /** 단지의 순번을 고른 순서로. 값이 같으면 공고에 적힌 순서다. */
 export const sortPlaces = (
-  notice: MapNotice,
+  notice: MapListNotice,
   places: number[],
   types: string[] | null,
   sort: PlaceSort,
@@ -77,7 +80,7 @@ export type PlaceRow = {
 };
 
 /** 단지 카드의 줄. 모든 값이 같은 줄은 호수를 더해 합친다. 하나라도 호수를 모르면 null */
-export function placeRows(place: Parameters<typeof unitsOf>[0], types: string[] | null) {
+export function placeRows(place: Pick<MapPlace, 'units'>, types: string[] | null) {
   const units = unitsOf(place, types);
   const merged = Map.groupBy(units, (unit) => JSON.stringify({ ...unit, count: null }));
   const rows = [...merged].map(([key, same]) => ({

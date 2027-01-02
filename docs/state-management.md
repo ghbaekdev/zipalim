@@ -37,8 +37,10 @@
 
 ### 지도 화면 (`/map`)
 
-- `app/map/page.tsx`가 공고·상세·위치·분양·주소 사전을 받아 `toMapNotices`로 합친 목록을 한 번에 넘긴다. 필터와 범위 계산은 클라이언트에서 한다.
-- 마감한 공고도 기한 없이 '접수 종료'로 넘긴다. 접수 상태를 고르지 않으면 `filterMapNotices`가 숨기고, `notice`로 직접 연 공고는 필터와 상관없이 보인다. 청약홈 분양은 `scripts/applyhome/sync.mjs`가 120일 수집 범위 밖의 이전 공고를 이어 붙여 남긴다.
+- `readMapNotices`가 공고·상세·위치·분양·주소 사전을 `toMapNotices`로 합치고, `app/map/page.tsx`는 접수 중·예정 공고만 `toMapListNotice`로 줄여 넘긴다. 필터와 범위 계산은 클라이언트에서 한다.
+- 주택형별 금액(`units`)은 공고 하나에 수백~수천 줄이라 처음에 보내지 않는다. 핀 글자와 목록 요약은 서버에서 만들고, 면적·분양가 필터에는 `homes`를 쓴다. 공고를 고르면 `useMapUnits`가 `/api/housing/map/units/[key]`에서 받아 붙인다.
+- 접수 종료 공고는 필터로 고르거나 주소가 가리킬 때 `useClosedMapNotices`가 `/api/housing/map/closed`에서 받는다. 처음 연 주소에 `status=접수 종료`나 종료된 `notice`가 있으면 서버가 처음부터 넣는다.
+- 마감한 공고도 기한 없이 '접수 종료'로 남긴다. 접수 상태를 고르지 않으면 `filterMapNotices`가 숨기고, `notice`로 직접 연 공고는 필터와 상관없이 보인다. 청약홈 분양은 `scripts/applyhome/sync.mjs`가 120일 수집 범위 밖의 이전 공고를 이어 붙여 남긴다.
 - 상태는 `features/housing-map/model/useHousingMap.ts` 한 곳에 둔다.
 
 | 상태                                                | 위치                                                                                               |
@@ -52,6 +54,7 @@
 
 ### 공고 캘린더 (`/calendar`)
 
+- 끝난 공고가 대부분이라 `noticesForMonth`로 이번 달부터의 일정과 고른 지난달의 일정만 넘긴다. 달을 넘기면 서버 컴포넌트를 다시 받으므로 따로 API를 두지 않는다. 받는 동안은 `coversMonth`로 알아보고 목록 자리에 스켈레톤을 그린다.
 - `app/calendar/page.tsx`가 임대·분양 공고와 저장 목록을 받아 `toCalendarNotices`로 합친 목록을 넘긴다. 날짜 계산과 필터는 클라이언트에서 한다.
 - 달·날짜·종류·지역·저장·내 조건 필터는 주소의 검색 파라미터(`calendarSearchParams`)에 둔다. 바꿀 때마다 `useOptimistic`으로 화면을 먼저 바꾸고 `router.replace(..., { scroll: false })`로 주소를 바꾸므로, 지도와 달리 매번 서버 컴포넌트를 다시 요청한다. 주소를 바꾸는 것이라 공고 상세에서 뒤로 가면 보던 달과 날짜로 돌아온다. 캘린더 UI는 `react-day-picker`를 쓴다.
 

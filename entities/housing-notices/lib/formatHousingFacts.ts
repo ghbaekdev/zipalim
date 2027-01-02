@@ -4,6 +4,8 @@ import type { MyhomeCatalogItem } from '../model/myhomeCatalog';
 import { housingApplicationDates } from './housingApplicationPeriod.ts';
 
 const UNSETTLED = '확인 필요';
+/** toLocaleString은 부를 때마다 포맷터를 새로 만들어 금액이 수천 개인 공고에서 느리다. */
+const number = new Intl.NumberFormat('ko-KR');
 
 /** 공고 금액은 줄이지 않고 억·만 단위로 끊어 쓴다. */
 export function formatKrw(value: number) {
@@ -13,7 +15,7 @@ export function formatKrw(value: number) {
     [value % 10_000, ''],
   ] as const;
   const text = parts.flatMap(([amount, unit]) =>
-    amount ? [`${amount.toLocaleString('ko-KR')}${unit}`] : [],
+    amount ? [`${number.format(amount)}${unit}`] : [],
   );
   return `${text.join(' ') || 0}원`;
 }

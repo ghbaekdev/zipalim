@@ -4,14 +4,14 @@ import { Star } from 'lucide-react';
 
 import { cn } from '@/shared/lib/cn';
 
-import { describeMapNotice, noticeTiming } from '../lib/describeMapNotice';
+import { noticeTiming } from '../lib/describeMapNotice';
 import { nearestStation } from '../lib/stationLabel';
-import type { MapNotice } from '../model/types';
+import type { MapListNotice } from '../model/types';
 import MatchLine from './MatchLine';
 import StationLine from './StationLine';
 
 type Props = {
-  entries: { notice: MapNotice }[];
+  entries: { notice: MapListNotice }[];
   /** 핀에 마우스를 올린 공고. 그 줄도 강조한다. */
   hovered: string | null;
   onHover: (key: string | null) => void;
@@ -24,7 +24,7 @@ export default function MapNoticeList({ entries, hovered, onHover, onSelect }: P
     <ul className="divide-hub-canvas divide-y md:px-2">
       {entries.map(({ notice }) => {
         const timing = noticeTiming(notice);
-        const [first, second] = describeMapNotice(notice);
+        const [first, second] = notice.summary;
         const station = nearestStation(notice.places);
         return (
           <li key={notice.key}>

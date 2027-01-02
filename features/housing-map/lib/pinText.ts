@@ -2,7 +2,7 @@ import { formatKrw } from '../../../entities/housing-notices/lib/formatHousingFa
 import { noticePriceText } from '../../../entities/housing-notices/lib/noticePriceText.ts';
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
-import type { MapNotice, MapPlace, MapUnit } from '../model/types.ts';
+import type { MapListPlace, MapNotice, MapPlace, MapUnit } from '../model/types.ts';
 
 const MANWON = 10_000;
 const EOK = 100_000_000;
@@ -16,7 +16,7 @@ export function shortKrw(krw: number) {
 }
 
 /** 고른 유형의 집만. types가 null이거나 이 단지에 그 유형이 없으면 모두 */
-export function unitsOf(place: MapPlace, types: string[] | null): MapUnit[] {
+export function unitsOf(place: Pick<MapPlace, 'units'>, types: string[] | null): MapUnit[] {
   const own = types && place.units.filter(({ supplyType }) => types.includes(supplyType));
   return own?.length ? own : place.units;
 }
@@ -25,6 +25,10 @@ export function unitCount(units: MapUnit[]) {
   const counts = units.flatMap(({ count }) => (count === null ? [] : [count]));
   return counts.length ? counts.reduce((sum, count) => sum + count, 0) : null;
 }
+
+/** 주택형을 받았는지. 받기 전에는 서버가 만들어 보낸 글자를 쓴다. */
+export const hasUnits = (place: MapListPlace): place is MapListPlace & MapPlace =>
+  place.units !== undefined;
 
 type Key = 'depositKrw' | 'salePriceKrw';
 
@@ -106,3 +110,10 @@ export function pinName(notice: PricedNotice, place: MapPlace, types: string[] |
     .filter(Boolean)
     .join(', ');
 }
+
+/** 고른 유형의 핀 글자. 주택형을 받기 전에는 처음 보낸 글자 */
+export const placeLabel = (notice: PricedNotice, place: MapListPlace, types: string[] | null) =>
+  hasUnits(place) ? pinLabel(notice, place, types) : place.label;
+
+export const placeName = (notice: PricedNotice, place: MapListPlace, types: string[] | null) =>
+  hasUnits(place) ? pinName(notice, place, types) : place.accessibleName;

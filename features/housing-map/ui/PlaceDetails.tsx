@@ -4,18 +4,21 @@ import { MyhomeKind } from '@/entities/housing-notices/model/types';
 
 import Button from '@/shared/ui/Button';
 
+import { hasUnits } from '../lib/pinText';
 import { type PlaceRow, placeRows } from '../lib/selectedPlaces';
 import { ownStation } from '../lib/stationLabel';
 import { APPLYHOME_KEY_PREFIX } from '../model/types';
-import type { MapNotice, MapPlace } from '../model/types';
+import type { MapListNotice, MapListPlace, PlaceUnitsState } from '../model/types';
+import PlaceUnitsStatus from './PlaceUnitsStatus';
 import RentNoteLine from './RentNoteLine';
 import StationLine from './StationLine';
 
 type Props = {
-  notice: Pick<MapNotice, 'key' | 'href' | 'rentNote' | 'kind' | 'tenure' | 'listsLowestOnly'>;
-  place: MapPlace;
+  notice: Pick<MapListNotice, 'key' | 'href' | 'rentNote' | 'kind' | 'tenure' | 'listsLowestOnly'>;
+  place: MapListPlace;
   /** 보여줄 공급 유형. null이면 모두 */
   types: string[] | null;
+  units: PlaceUnitsState;
 };
 
 /** 카카오맵 링크 주소에서 쉼표는 값 구분자라 이름에서 뺀다. */
@@ -23,12 +26,13 @@ const linkName = (name: string) => encodeURIComponent(name.replaceAll(',', ' '))
 const area = (value: number) => `${value.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}㎡`;
 
 /** 단지 한 곳의 주택형별 금액, 주소, 역, 길찾기. 접힌 시트에서도 보이게 금액을 먼저 둔다. */
-export default function PlaceDetails({ notice, place, types }: Props) {
-  const { position, approximate, sourcePage } = place;
+export default function PlaceDetails({ notice, place, types, units }: Props) {
+  const { position, approximate, sourcePage = null } = place;
   const station = ownStation(place);
-  const rows = placeRows(place, types);
+  const rows = hasUnits(place) ? placeRows(place, types) : [];
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <PlaceUnitsStatus units={units} rows={2} />
       {rows.length > 0 && (
         <ul aria-label="주택형별 금액" className="bg-hub-canvas rounded-2xl px-4">
           {rows.map((row) => (

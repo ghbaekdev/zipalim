@@ -1,7 +1,7 @@
 import { HousingTenure } from '../../../entities/housing-notices/model/housingDetail.ts';
 import { MyhomeKind } from '../../../entities/housing-notices/model/types.ts';
 import { MapNoticeStatus } from '../model/types.ts';
-import type { MapNotice } from '../model/types.ts';
+import type { MapListNotice } from '../model/types.ts';
 
 export type MapFilters = {
   /** '시도' 또는 '시도|시군구' */
@@ -133,10 +133,10 @@ export function toMapSearch(filters: MapFilters, selection: MapSelection): URLSe
 }
 
 /** 없는 공고면 null, 없는 주소 순번이면 고르지 않은 것으로 본다. */
-export function resolveSelection(
-  notices: MapNotice[],
+export function resolveSelection<T extends Pick<MapListNotice, 'key'> & { places: unknown[] }>(
+  notices: T[],
   selection: MapSelection,
-): { notice: MapNotice; place: number | null } | null {
+): { notice: T; place: number | null } | null {
   const notice = notices.find(({ key }) => key === selection.notice);
   if (!notice) return null;
   const { place } = selection;

@@ -14,11 +14,16 @@ import { shortRegion } from '@/shared/lib/geo/shortRegion';
 
 import { areaValue, MapFilterSection, priceValue } from '../lib/mapFilterOptions';
 import { type MapFilters, toMapSearch } from '../lib/mapSearchParams';
-import type { MapNotice } from '../model/types';
+import type { MapListNotice } from '../model/types';
 import MapFilterSheet from './MapFilterSheet';
 
 type Props = {
-  notices: MapNotice[];
+  notices: MapListNotice[];
+  /** 고를 수 있는 지역. 접수 종료 공고를 받기 전에도 모두 있다. */
+  regions: string[];
+  closedLoading: boolean;
+  /** 접수 종료를 골라 그 공고가 필요해졌을 때 */
+  onClosedNeeded: () => void;
   filters: MapFilters;
   onChange: (next: MapFilters) => void;
   hasConditions: boolean;
@@ -51,6 +56,9 @@ const appliedCount = (filters: MapFilters) =>
 /** 지도 화면의 필터 칩 세 개. 지역과 필터를 누르면 모든 필터를 담은 창이 열린다. */
 export default function MapFilterBar({
   notices,
+  regions,
+  closedLoading,
+  onClosedNeeded,
   filters,
   onChange,
   hasConditions,
@@ -124,6 +132,9 @@ export default function MapFilterBar({
       </button>
       <MapFilterSheet
         notices={notices}
+        regions={regions}
+        closedLoading={closedLoading}
+        onClosedNeeded={onClosedNeeded}
         filters={filters}
         openAt={openAt}
         onOpenChange={setOpenAt}

@@ -44,6 +44,25 @@ export type MapPlace = {
   sourcePage: number | null;
 };
 
+/** 면적·분양가 필터가 보는 값. 단지마다 같은 집은 한 번만 적는다. */
+export type MapHome = Pick<MapUnit, 'exclusiveAreaM2' | 'salePriceKrw' | 'minSalePriceKrw'>;
+
+/** 공고를 고르면 받는, 주소 한 곳의 주택형별 금액 */
+export type MapPlaceUnits = Pick<MapPlace, 'units' | 'sourcePage'>;
+
+/** 고른 공고의 주택형별 금액을 받는 상태 */
+export type PlaceUnitsState = { loading: boolean; failed: boolean; retry: () => void };
+
+/** 지도를 열 때 보내는 주소 한 곳. 핀과 필터에 쓰는 값만 있고, 주택형별 금액은 공고를 고른 뒤에 채운다. */
+export type MapListPlace = Omit<MapPlace, keyof MapPlaceUnits> &
+  Partial<MapPlaceUnits> & {
+    homes: MapHome[];
+    /** 핀의 글자. 묶음이 있는 공고는 묶음의 금액 */
+    label: string;
+    /** 화면 읽기 도구가 읽는 핀 이름 */
+    accessibleName: string;
+  };
+
 /** 단지가 많은 공고에서 먼저 보여줄 유형의 집 */
 export type MapGroup = {
   /** '신혼부부' */
@@ -118,4 +137,11 @@ export type MapNotice = {
   savable: boolean;
   saved: boolean;
   places: MapPlace[];
+};
+
+/** 지도를 열 때 보내는 공고. 주택형은 공고 하나에 수백 줄이라 빼고 보낸다. */
+export type MapListNotice = Omit<MapNotice, 'places'> & {
+  places: MapListPlace[];
+  /** 목록 줄의 요약 두 줄 */
+  summary: [string, string];
 };

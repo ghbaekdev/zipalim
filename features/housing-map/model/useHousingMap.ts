@@ -6,14 +6,25 @@ import { inBounds } from '@/shared/lib/geo/bounds';
 import type { Bounds } from '@/shared/lib/geo/bounds';
 
 import { filterMapNotices } from '../lib/filterMapNotices';
+import { initialMapBounds } from '../lib/initialMapBounds';
 import { placesBounds } from '../lib/mapBounds';
 import { resolveSelection, toMapSearch } from '../lib/mapSearchParams';
 import type { MapFilters, MapSelection } from '../lib/mapSearchParams';
 import { selectedPlaces } from '../lib/selectedPlaces';
 import { MapSort, sortMapResults } from '../lib/sortMapResults';
-import type { MapNotice } from './types';
+import { MapNoticeStatus } from './types';
+import type { MapListNotice } from './types';
+import { useClosedMapNotices } from './useClosedMapNotices';
+import { useMapUnits } from './useMapUnits';
 
 type Initial = { filters: MapFilters; selection: MapSelection; fitTo: Bounds | null };
+
+type Options = {
+  /** 서버가 접수 종료 공고를 모두 보냈는지 */
+  closedIncluded: boolean;
+  /** 내 조건의 희망 지역 */
+  desiredRegions: string[];
+};
 
 /** 지도 범위를 옮겨 달라는 요청. 같은 범위로 다시 옮길 때도 request가 바뀐다. */
 type MapFit = { bounds: Bounds | null; request: number };
@@ -37,8 +48,15 @@ function visiblePart(bounds: Bounds): Bounds {
   return { ...bounds, south: (bounds.south + bounds.north) / 2 };
 }
 
+/** 주소가 가리킨 접수 종료 공고는 처음부터 있어 겹칠 수 있다. */
+function withClosed(first: MapListNotice[], closed: MapListNotice[]) {
+  if (!closed.length) return first;
+  const known = new Set(first.map(({ key }) => key));
+  return [...first, ...closed.filter(({ key }) => !known.has(key))];
+}
+
 /** 주소가 가리키는 단지가 먼저 보여줄 묶음에 없는지 */
-function isOutsideGroup(notices: MapNotice[], selection: MapSelection) {
+function isOutsideGroup(notices: MapListNotice[], selection: MapSelection) {
   const found = resolveSelection(notices, selection);
   const group = found?.notice.group;
   return Boolean(group && found.place !== null && !group.places.includes(found.place));
@@ -48,11 +66,15 @@ function isOutsideGroup(notices: MapNotice[], selection: MapSelection) {
  * 지도 화면의 상태. 필터와 고른 공고·주소는 주소의 검색 파라미터에 함께 적고,
  * 지도 범위와 "이 지역에서 다시 찾기"로 정한 목록 범위는 이 훅의 상태에만 둔다.
  */
-export function useHousingMap(notices: MapNotice[], initial: Initial) {
+export function useHousingMap(
+  first: MapListNotice[],
+  initial: Initial,
+  { closedIncluded, desiredRegions }: Options,
+) {
   const [filters, setFilterState] = useState(initial.filters);
   const [selection, setSelection] = useState(initial.selection);
   /** 고른 공고의 단지를 묶음과 상관없이 모두 보여줄지 */
-  const [showsAll, setShowsAllState] = useState(() => isOutsideGroup(notices, initial.selection));
+  const [showsAll, setShowsAllState] = useState(() => isOutsideGroup(first, initial.selection));
   const [sort, setSort] = useState<MapSort>(MapSort.DEADLINE);
   const [hovered, setHovered] = useState<string | null>(null);
   const [fit, setFit] = useState<MapFit>({ bounds: initial.fitTo, request: 0 });
@@ -64,7 +86,28 @@ export function useHousingMap(notices: MapNotice[], initial: Initial) {
   /** 다음에 지도가 멈춘 범위를 목록 범위로 바로 쓴다(처음 열 때, 지역을 바꿀 때). */
   const [followNext, setFollowNext] = useState(true);
 
-  const selected = resolveSelection(notices, selection);
+  /** 필터 창에서 접수 종료를 고르는 중인지. 적용하기 전에 건수를 보여주려고 미리 받는다. */
+  const [closedRequested, setClosedRequested] = useState(false);
+  const wantsClosed = (wanted: MapFilters, target: MapSelection) =>
+    wanted.statuses.includes(MapNoticeStatus.CLOSED) ||
+    (target.notice !== null && !resolveSelection(first, target));
+  const closedNotices = useClosedMapNotices(
+    closedIncluded,
+    closedRequested || wantsClosed(filters, selection),
+    (closed) => {
+      // 뒤로 가기로 돌아오는 등 처음 주소가 접수 종료 공고를 가리켰으면, 그 공고로 지도를 다시 맞춘다.
+      if (!wantsClosed(initial.filters, initial.selection)) return;
+      const all = withClosed(first, closed);
+      setShowsAllState(isOutsideGroup(all, selection));
+      setFollowNext(true);
+      moveMap(initialMapBounds(all, selection, desiredRegions, filters));
+    },
+  );
+  const notices = withClosed(first, closedNotices.closed);
+
+  const resolved = resolveSelection(notices, selection);
+  const units = useMapUnits(resolved?.notice ?? null);
+  const selected = resolved && units.notice && { ...resolved, notice: units.notice };
   /** 고른 공고에서 보여줄 단지의 순번 */
   const shownPlaces = selected ? selectedPlaces(selected.notice, showsAll, filters) : [];
   const matching = filterMapNotices(notices, filters, null);
@@ -139,7 +182,7 @@ export function useHousingMap(notices: MapNotice[], initial: Initial) {
     fitPlaces(selected.notice, all);
   }
 
-  function fitPlaces(notice: MapNotice, all: boolean) {
+  function fitPlaces(notice: MapListNotice, all: boolean) {
     moveMap(
       placesBounds(selectedPlaces(notice, all, filters).map((index) => notice.places[index])),
     );
@@ -167,6 +210,10 @@ export function useHousingMap(notices: MapNotice[], initial: Initial) {
   }
 
   return {
+    notices,
+    closed: closedNotices,
+    requestClosed: () => setClosedRequested(true),
+    units,
     filters,
     setFilters,
     selected,

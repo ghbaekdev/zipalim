@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 
 import Button from '@/shared/ui/Button';
+import LoadingSkeleton from '@/shared/ui/LoadingSkeleton';
 
 import type { AgendaDay } from '../lib/calendarAgenda';
 import { listedDays, openNotices } from '../lib/calendarAgenda';
@@ -17,6 +18,8 @@ type Props = {
   /** 고른 날 YYYY-MM-DD */
   date: string;
   today: string;
+  /** 지난달의 일정을 기다리는 중인지 */
+  loading: boolean;
   filtered: boolean;
   onToday: () => void;
   onReset: () => void;
@@ -31,6 +34,7 @@ export default function CalendarAgenda({
   days,
   date,
   today,
+  loading,
   filtered,
   onToday,
   onReset,
@@ -56,7 +60,11 @@ export default function CalendarAgenda({
           오늘로 돌아가기
         </Button>
       )}
-      {empty ? (
+      {loading ? (
+        <div className="hub-card px-5 py-3">
+          <LoadingSkeleton label="공고 일정을 불러오는 중이에요." variant="preview" />
+        </div>
+      ) : empty ? (
         <div
           role="status"
           className="hub-card grid justify-items-center gap-3 px-5 py-12 text-center text-[0.9375rem]"

@@ -1,9 +1,9 @@
 import { cn } from '@/shared/lib/cn';
 
-import type { MapNotice } from '../model/types';
+import type { MapListNotice } from '../model/types';
 
 type Props = {
-  notice: Pick<MapNotice, 'group' | 'places'>;
+  notice: Pick<MapListNotice, 'group' | 'places'>;
   showsAll: boolean;
   onChange: (showsAll: boolean) => void;
   className?: string;

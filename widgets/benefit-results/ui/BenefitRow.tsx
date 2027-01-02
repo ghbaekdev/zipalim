@@ -11,7 +11,7 @@ type BenefitRowProps = { benefit: BenefitSummary; audience: BenefitAudience | nu
 
 /**
  * 지원 혜택 목록의 한 줄. 펼치면 조건·기관·신청 방법을 보여준다.
- * 줄이 수백 개라 Collapsible은 쓰지 않는다. 접혀 있어도 줄마다 높이를 재서 화면이 몇 초 멈춘다.
+ * 줄이 수백 개라 화면 밖의 줄은 그리지 않고(content-visibility), Collapsible은 쓰지 않는다. 접혀 있어도 줄마다 높이를 재서 화면이 몇 초 멈춘다.
  */
 export default function BenefitRow({ benefit: b, audience }: BenefitRowProps) {
   const [open, setOpen] = useState(false);
@@ -27,7 +27,10 @@ export default function BenefitRow({ benefit: b, audience }: BenefitRowProps) {
   const audienceBadge = benefitAudienceBadge(b, audience);
 
   return (
-    <li id={`benefit-${b.service_id}`} className="target:bg-hub-canvas scroll-mt-4 sm:rounded-2xl">
+    <li
+      id={`benefit-${b.service_id}`}
+      className="target:bg-hub-canvas scroll-mt-4 [contain-intrinsic-size:auto_8.75rem] [content-visibility:auto] sm:rounded-2xl lg:[contain-intrinsic-size:auto_7rem]"
+    >
       <button
         type="button"
         aria-expanded={open}

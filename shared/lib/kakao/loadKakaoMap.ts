@@ -2,6 +2,9 @@ const SCRIPT_ID = 'kakao-maps-sdk';
 /** 스크립트를 받고 `kakao.maps.load`가 불릴 때까지 기다리는 최대 시간 */
 const LOAD_TIMEOUT_MS = 10_000;
 
+export const kakaoMapSdkUrl = (appKey: string) =>
+  `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&autoload=false`;
+
 let pending: Promise<typeof kakao> | null = null;
 
 /**
@@ -33,7 +36,7 @@ function insertScript(appKey: string): Promise<typeof kakao> {
     const script = document.createElement('script');
     script.id = SCRIPT_ID;
     script.async = true;
-    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&autoload=false`;
+    script.src = kakaoMapSdkUrl(appKey);
     script.onerror = () => fail(new Error('카카오 지도 SDK를 받지 못했어요'));
     script.onload = () => {
       const sdk = window.kakao;

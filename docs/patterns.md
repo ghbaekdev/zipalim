@@ -56,7 +56,7 @@ app/{route}/page.tsx                      — 조회 + <View data={...} />
 
 Canonical example: `/benefits`
 
-목록이 수백 줄이면 한 줄과 필터에 쓰는 값만 보내고(`toBenefitSummary`), 펼친 줄의 내용은 `/api/benefits/[serviceId]`에서 받는다. 줄마다 `shared/ui/Collapsible`을 쓰면 접혀 있어도 높이를 재서 화면이 멈추므로 `button aria-expanded`로 여닫는다.
+목록이 수백 줄이면 한 줄과 필터에 쓰는 값만 보내고(`toBenefitSummary`), 펼친 줄의 내용은 `/api/benefits/[serviceId]`에서 받는다. 화면 밖의 줄은 `content-visibility: auto`로 그리기를 미룬다. 줄마다 `shared/ui/Collapsible`을 쓰면 접혀 있어도 높이를 재서 화면이 멈추므로 `button aria-expanded`로 여닫는다.
 
 ### 클라이언트에서 다시 받는 페이지 (새로고침 버튼)
 

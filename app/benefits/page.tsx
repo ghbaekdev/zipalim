@@ -15,6 +15,7 @@ import { toBenefitSummary } from '@/entities/benefits/lib/toBenefitSummary';
 import { LIST_PREVIEW_ROWS } from '@/shared/lib/listPreview';
 import { parseSearchQuery } from '@/shared/lib/parseSearchQuery';
 
+import { requestTime } from '../_lib/requestTime';
 import { pageMetadata } from '../_lib/seo';
 
 export const metadata = pageMetadata(
@@ -62,6 +63,8 @@ async function previewBenefits() {
 }
 
 async function BenefitsContent({ searchParams }: Pick<PageProps<'/benefits'>, 'searchParams'>) {
+  // 요청을 기다리지 않고 읽으면 Next.js가 같은 목록을 HTML에 한 번 더 넣는다.
+  await requestTime();
   const [benefits, params] = await Promise.all([getBenefits(), searchParams]);
   return (
     <BenefitsCatalog

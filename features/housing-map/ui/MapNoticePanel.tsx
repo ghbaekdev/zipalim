@@ -7,20 +7,22 @@ import { type ReactNode, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 import Button from '@/shared/ui/Button';
 
-import { describeMapNotice, formatNoticePeriod, noticeTiming } from '../lib/describeMapNotice';
+import { formatNoticePeriod, noticeTiming } from '../lib/describeMapNotice';
 import { PlaceSort } from '../lib/selectedPlaces';
-import type { MapNotice } from '../model/types';
+import type { MapListNotice, PlaceUnitsState } from '../model/types';
 import MapMatchLink from './MapMatchLink';
 import PlaceDetails from './PlaceDetails';
 import PlaceGroupToggle from './PlaceGroupToggle';
 import PlaceList from './PlaceList';
 
 type Props = {
-  notice: MapNotice;
+  notice: MapListNotice;
   /** 고른 단지의 순번. 공고만 골랐으면 null */
   place: number | null;
   /** 목록과 핀에 보일 단지의 순번 */
   places: number[];
+  /** 주택형별 금액을 받는 상태 */
+  units: PlaceUnitsState;
   showsAll: boolean;
   onShowsAllChange: (showsAll: boolean) => void;
   /** null이면 단지 카드에서 공고로 돌아간다. */
@@ -43,6 +45,7 @@ export default function MapNoticePanel({
   notice,
   place,
   places,
+  units,
   showsAll,
   onShowsAllChange,
   onPlaceChange,
@@ -88,7 +91,7 @@ export default function MapNoticePanel({
                 {card.name || card.address}
               </h2>
             </header>
-            <PlaceDetails notice={notice} place={card} types={types} />
+            <PlaceDetails notice={notice} place={card} types={types} units={units} />
           </div>
         ) : (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -112,13 +115,14 @@ export default function MapNoticePanel({
                 <h3 id="map-notice-place" className="text-[1.0625rem] font-extrabold">
                   {only.name || '주택 위치'}
                 </h3>
-                <PlaceDetails notice={notice} place={only} types={types} />
+                <PlaceDetails notice={notice} place={only} types={types} units={units} />
               </section>
             ) : (
               <PlaceList
                 notice={notice}
                 places={places}
                 types={types}
+                units={units}
                 sort={sort}
                 onSortChange={setSort}
                 onSelect={onPlaceChange}
@@ -143,7 +147,7 @@ export default function MapNoticePanel({
 }
 
 /** 상태, 제목, 신청 기간, 대표 숫자 */
-function NoticeHead({ notice, showsAll }: { notice: MapNotice; showsAll: boolean }) {
+function NoticeHead({ notice, showsAll }: { notice: MapListNotice; showsAll: boolean }) {
   const { group } = notice;
   const timing = noticeTiming(notice);
   const period = notice.period ?? formatNoticePeriod(notice.opensOn, notice.closesOn);
@@ -206,7 +210,7 @@ function NoticeHead({ notice, showsAll }: { notice: MapNotice; showsAll: boolean
         </dl>
       ) : (
         <p className="text-[0.9375rem] leading-relaxed font-semibold tabular-nums">
-          {describeMapNotice(notice).filter(Boolean).join(' · ')}
+          {notice.summary.filter(Boolean).join(' · ')}
         </p>
       )}
     </>

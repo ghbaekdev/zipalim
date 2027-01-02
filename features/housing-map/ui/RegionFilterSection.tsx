@@ -8,28 +8,22 @@ import { toggleRegion } from '@/shared/lib/geo/toggleRegion';
 import { filterMapNotices } from '../lib/filterMapNotices';
 import { MapFilterSection } from '../lib/mapFilterOptions';
 import type { MapFilters } from '../lib/mapSearchParams';
-import type { MapNotice } from '../model/types';
+import type { MapListNotice } from '../model/types';
 import ChoiceGrid from './ChoiceGrid';
 import FilterSection from './FilterSection';
 
 type Props = {
-  notices: MapNotice[];
+  notices: MapListNotice[];
+  /** 고를 수 있는 지역. '시도|시군구' 또는 '시도' */
+  regions: string[];
   draft: MapFilters;
   onChange: (regions: string[]) => void;
 };
 
-export default function RegionFilterSection({ notices, draft, onChange }: Props) {
+export default function RegionFilterSection({ notices, regions, draft, onChange }: Props) {
   const byProvince = new Map<string, Set<string>>();
-  for (const notice of notices) {
-    for (const region of notice.regions) {
-      const [province, district] = region.split('|');
-      const districts = byProvince.get(province) ?? new Set<string>();
-      if (district) districts.add(district);
-      byProvince.set(province, districts);
-    }
-  }
   // 고른 값이 지금 공고에 없어도 무엇으로 걸렀는지 보이게 한다.
-  for (const region of draft.regions) {
+  for (const region of [...regions, ...draft.regions]) {
     const [province, district] = region.split('|');
     const districts = byProvince.get(province) ?? new Set<string>();
     if (district) districts.add(district);

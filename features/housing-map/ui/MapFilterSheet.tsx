@@ -17,14 +17,19 @@ import {
 import { emptyMapFilters } from '../lib/mapSearchParams';
 import type { MapFilters } from '../lib/mapSearchParams';
 import { MapNoticeStatus } from '../model/types';
-import type { MapNotice } from '../model/types';
+import type { MapListNotice } from '../model/types';
 import AreaFilterSection from './AreaFilterSection';
 import ChoiceGrid from './ChoiceGrid';
 import FilterSection from './FilterSection';
 import RegionFilterSection from './RegionFilterSection';
 
 type Props = {
-  notices: MapNotice[];
+  notices: MapListNotice[];
+  /** 고를 수 있는 지역. 접수 종료 공고를 받기 전에도 모두 있다. */
+  regions: string[];
+  closedLoading: boolean;
+  /** 접수 종료를 골라 그 공고가 필요해졌을 때 */
+  onClosedNeeded: () => void;
   filters: MapFilters;
   /** null이면 닫혀 있다. */
   openAt: MapFilterSection | null;
@@ -41,7 +46,7 @@ const SECTIONS = [
 ];
 
 /** 모든 필터를 한 번에 고르는 창. 넓은 화면은 왼쪽 창, 좁은 화면은 아래 시트다. */
-export default function MapFilterSheet({ notices, filters, openAt, onOpenChange, onApply }: Props) {
+export default function MapFilterSheet({ openAt, onOpenChange, onApply, ...body }: Props) {
   return (
     <Dialog.Root open={openAt !== null} onOpenChange={(open) => !open && onOpenChange(null)}>
       <Dialog.Portal>
@@ -52,8 +57,7 @@ export default function MapFilterSheet({ notices, filters, openAt, onOpenChange,
         >
           {openAt && (
             <SheetBody
-              notices={notices}
-              filters={filters}
+              {...body}
               initialSection={openAt}
               onApply={(next) => {
                 onApply(next);
@@ -67,21 +71,27 @@ export default function MapFilterSheet({ notices, filters, openAt, onOpenChange,
   );
 }
 
-type SheetBodyProps = {
-  notices: MapNotice[];
-  filters: MapFilters;
+type SheetBodyProps = Omit<Props, 'openAt' | 'onOpenChange'> & {
   initialSection: MapFilterSection;
-  onApply: (next: MapFilters) => void;
 };
 
 /** 창을 열 때마다 새로 그려서, 적용하지 않고 닫으면 고르던 값은 버린다. */
-function SheetBody({ notices, filters, initialSection, onApply }: SheetBodyProps) {
+function SheetBody({
+  notices,
+  regions,
+  closedLoading,
+  onClosedNeeded,
+  filters,
+  initialSection,
+  onApply,
+}: SheetBodyProps) {
   const [draft, setDraft] = useState(filters);
   const [current, setCurrent] = useState<MapFilterSection>(initialSection);
   const scroller = useRef<HTMLDivElement>(null);
   /** 탭이나 칩으로 옮긴 뒤에는 손으로 스크롤하기 전까지 그 탭을 켜 둔다. 마지막 구역은 끝까지 올라오지 않기 때문이다. */
   const pinned = useRef(true);
   const count = filterMapNotices(notices, draft, null).length;
+  const counting = closedLoading && draft.statuses.includes(MapNoticeStatus.CLOSED);
 
   useEffect(() => {
     scrollToSection(scroller.current, initialSection, 'instant');
@@ -146,6 +156,7 @@ function SheetBody({ notices, filters, initialSection, onApply }: SheetBodyProps
       >
         <RegionFilterSection
           notices={notices}
+          regions={regions}
           draft={draft}
           onChange={(regions) => update({ regions })}
         />
@@ -185,9 +196,10 @@ function SheetBody({ notices, filters, initialSection, onApply }: SheetBodyProps
             separated
             options={Object.values(MapNoticeStatus).map((value) => ({ value, label: value }))}
             isPressed={(value) => draft.statuses.includes(value as MapNoticeStatus)}
-            onPress={(value) =>
-              update({ statuses: toggle(draft.statuses, value as MapNoticeStatus) })
-            }
+            onPress={(value) => {
+              if (value === MapNoticeStatus.CLOSED) onClosedNeeded();
+              update({ statuses: toggle(draft.statuses, value as MapNoticeStatus) });
+            }}
           />
         </FilterSection>
         <AreaFilterSection draft={draft} onChange={update} />
@@ -222,12 +234,14 @@ function SheetBody({ notices, filters, initialSection, onApply }: SheetBodyProps
         </button>
         <button
           type="button"
-          disabled={count === 0}
+          disabled={count === 0 && !counting}
           onClick={() => onApply(draft)}
           className="bg-primary enabled:hover:bg-primary-hover focus-visible:outline-ring disabled:bg-hub-soft disabled:text-hub-muted min-h-13 cursor-pointer rounded-[0.875rem] text-base font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default"
         >
           <span aria-live="polite">
-            {count ? (
+            {counting ? (
+              '공고 수를 세는 중이에요'
+            ) : count ? (
               <>
                 공고 <span className="tabular-nums">{count}</span>건 보기
               </>
